@@ -14,6 +14,8 @@ class LoginViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var isLoggedIn: Bool = false
 
+    private let authEndpoint = AuthEndpoint()
+
     var isFormValid: Bool {
         !email.isEmpty && email.contains("@") && password.count >= 6
     }
@@ -28,8 +30,11 @@ class LoginViewModel: ObservableObject {
         errorMessage = nil
 
         do {
-            let response = try await NetworkManager.shared.login(email: email, password: password)
+            let response = try await authEndpoint.login(email: email, password: password)
             KeychainManager.shared.saveToken(response.accessToken)
+            if let refreshToken = response.refreshToken {
+                KeychainManager.shared.saveRefreshToken(refreshToken)
+            }
             APIClient.shared.setAccessToken(response.accessToken)
             isLoggedIn = true
         } catch let error as NetworkError {

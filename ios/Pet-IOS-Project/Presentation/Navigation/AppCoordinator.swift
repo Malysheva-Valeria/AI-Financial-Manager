@@ -14,7 +14,8 @@ enum AppState {
     case loading          // Checking Keychain on launch
     case notAuthenticated // No valid token — show Login/Register
     case onboarding       // Just registered — choose tracking mode
-    case authenticated    // Token present — show main app
+    case locked           // Valid token, but biometric lock is enabled and unverified
+    case authenticated    // Token present (and unlocked, if applicable) — show main app
 }
 
 @MainActor
@@ -23,11 +24,21 @@ final class AppCoordinator: ObservableObject {
 
     // Called once on app launch to resolve initial state
     func checkAuthStatus() {
-        if let token = KeychainManager.shared.loadToken(), !token.isEmpty {
-            APIClient.shared.setAccessToken(token)
-            state = .authenticated
-        } else {
+        guard let token = KeychainManager.shared.loadToken(), !token.isEmpty else {
             state = .notAuthenticated
+            return
+        }
+        APIClient.shared.setAccessToken(token)
+        state = BiometricLockSettings.isEnabled && BiometricAuthManager.shared.canUseBiometrics
+            ? .locked
+            : .authenticated
+    }
+
+    /// Prompts Face ID / Touch ID; advances to `.authenticated` on success.
+    func unlockWithBiometrics() async {
+        let reason = "Unlock \(AppConfig.appName) to access your finances"
+        if await BiometricAuthManager.shared.authenticate(reason: reason) {
+            state = .authenticated
         }
     }
 
@@ -45,6 +56,7 @@ final class AppCoordinator: ObservableObject {
 
     func didLogout() {
         KeychainManager.shared.deleteToken()
+        KeychainManager.shared.deleteRefreshToken()
         APIClient.shared.clearAccessToken()
         state = .notAuthenticated
     }

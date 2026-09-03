@@ -45,6 +45,9 @@ struct RootView: View {
             case .onboarding:
                 OnboardingView()
 
+            case .locked:
+                LockedView()
+
             case .authenticated:
                 MainTabView()
             }

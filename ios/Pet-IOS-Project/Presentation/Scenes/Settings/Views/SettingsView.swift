@@ -62,6 +62,15 @@ struct SettingsView: View {
                                 .tint(.appAccent)
                                 .foregroundColor(.appTextPrimary)
                         }
+
+                        // Security
+                        if viewModel.canUseBiometrics {
+                            SettingsSection(title: "Security") {
+                                Toggle("Unlock with \(viewModel.biometryName)", isOn: $viewModel.biometricLockEnabled)
+                                    .tint(.appAccent)
+                                    .foregroundColor(.appTextPrimary)
+                            }
+                        }
                         
                         // Save error
                         if let saveError = viewModel.saveError {

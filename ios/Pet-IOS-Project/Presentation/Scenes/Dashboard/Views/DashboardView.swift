@@ -19,6 +19,14 @@ struct DashboardView: View {
                 
                 ScrollView {
                     VStack(spacing: 24) {
+                        if let errorMessage = viewModel.errorMessage {
+                            Text(errorMessage)
+                                .font(.caption)
+                                .foregroundColor(.appError)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal)
+                        }
+
                         // Safe-to-Spend Card
                         SafeToSpendCard(
                             amount: viewModel.safeToSpend,

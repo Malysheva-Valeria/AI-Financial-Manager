@@ -2,6 +2,67 @@
 //  BiometricAuthManager.swift
 //  Pet-IOS-Project
 //
-//  Created by Валерія Малишева on 15.01.2026.
-//
 
+import Foundation
+import LocalAuthentication
+
+/// Wraps LAContext to expose Face ID / Touch ID availability and prompts.
+final class BiometricAuthManager {
+
+    static let shared = BiometricAuthManager()
+
+    private init() {}
+
+    enum BiometryKind {
+        case none
+        case touchID
+        case faceID
+
+        var displayName: String {
+            switch self {
+            case .none: return "Biometric Authentication"
+            case .touchID: return "Touch ID"
+            case .faceID: return "Face ID"
+            }
+        }
+    }
+
+    /// The kind of biometry available on this device, without prompting the user.
+    var availableBiometry: BiometryKind {
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
+            return .none
+        }
+        switch context.biometryType {
+        case .faceID: return .faceID
+        case .touchID: return .touchID
+        default: return .none
+        }
+    }
+
+    var canUseBiometrics: Bool {
+        availableBiometry != .none
+    }
+
+    /// Prompts the user for Face ID / Touch ID.
+    /// - Returns: `true` if authentication succeeded, `false` on any failure or cancellation.
+    @discardableResult
+    func authenticate(reason: String) async -> Bool {
+        let context = LAContext()
+        var error: NSError?
+
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
+            return false
+        }
+
+        return await withCheckedContinuation { continuation in
+            context.evaluatePolicy(
+                .deviceOwnerAuthenticationWithBiometrics,
+                localizedReason: reason
+            ) { success, _ in
+                continuation.resume(returning: success)
+            }
+        }
+    }
+}

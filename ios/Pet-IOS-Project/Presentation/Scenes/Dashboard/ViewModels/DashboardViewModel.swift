@@ -44,8 +44,12 @@ class DashboardViewModel: ObservableObject {
         } catch let error as NetworkError {
             if case .httpError(404, _) = error {
                 hasBudget = false
+            } else {
+                errorMessage = error.localizedDescription
             }
-        } catch {}
+        } catch {
+            errorMessage = "Couldn't load safe-to-spend. Please try again."
+        }
     }
 
     private func loadCurrentBudget() async {
@@ -56,14 +60,22 @@ class DashboardViewModel: ObservableObject {
         } catch let error as NetworkError {
             if case .httpError(404, _) = error {
                 hasBudget = false
+            } else {
+                errorMessage = error.localizedDescription
             }
-        } catch {}
+        } catch {
+            errorMessage = "Couldn't load your budget. Please try again."
+        }
     }
 
     private func loadTransactions() async {
         do {
             transactions = try await fetchTransactionsUseCase.executeForCurrentMonth()
-        } catch {}
+        } catch let error as NetworkError {
+            errorMessage = error.localizedDescription
+        } catch {
+            errorMessage = "Couldn't load transactions. Please try again."
+        }
     }
 
     func sync() async {

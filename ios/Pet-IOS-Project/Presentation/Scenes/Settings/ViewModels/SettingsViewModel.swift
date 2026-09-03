@@ -15,6 +15,12 @@ class SettingsViewModel: ObservableObject {
     @Published var isLoggedOut: Bool = false
     @Published var userEmail: String = ""
     @Published var saveError: String?
+    @Published var biometricLockEnabled: Bool = BiometricLockSettings.isEnabled {
+        didSet { BiometricLockSettings.isEnabled = biometricLockEnabled }
+    }
+
+    let canUseBiometrics = BiometricAuthManager.shared.canUseBiometrics
+    var biometryName: String { BiometricAuthManager.shared.availableBiometry.displayName }
 
     private let logoutUseCase = LogoutUseCase()
     private let userEndpoint = UserEndpoint()

@@ -12,6 +12,7 @@
 		D76EBD022F1FFC4E00529C47 /* AppColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = D76EBCFA2F1FFC4E00529C47 /* AppColors.swift */; };
 		D79670382F1A460D00FF58D0 /* APIConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966F972F1A460D00FF58D0 /* APIConfig.swift */; };
 		D79670392F1A460D00FF58D0 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966F982F1A460D00FF58D0 /* AppConfig.swift */; };
+		88CC62422F87B42A4BE5CCA1 /* BiometricLockSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCD911DD3D18073BB6F785DD /* BiometricLockSettings.swift */; };
 		D796703B2F1A460D00FF58D0 /* AppAssembly.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966F9B2F1A460D00FF58D0 /* AppAssembly.swift */; };
 		D796703C2F1A460D00FF58D0 /* DIContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966F9C2F1A460D00FF58D0 /* DIContainer.swift */; };
 		D796703D2F1A460D00FF58D0 /* Resolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966F9D2F1A460D00FF58D0 /* Resolver.swift */; };
@@ -29,6 +30,7 @@
 		D796800C2F1A460D00FF58D0 /* ChatBubbleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79670012F1A460D00FF58D0 /* ChatBubbleView.swift */; };
 		D796704F2F1A460D00FF58D0 /* BudgetEndpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966FB92F1A460D00FF58D0 /* BudgetEndpoint.swift */; };
 		D79670502F1A460D00FF58D0 /* TransactionEndpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966FBA2F1A460D00FF58D0 /* TransactionEndpoint.swift */; };
+		7735D6EC81838185748BC583 /* AuthEndpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E8DA7727754954A778B2D95 /* AuthEndpoint.swift */; };
 		D79670542F1A460D00FF58D0 /* BiometricAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966FC12F1A460D00FF58D0 /* BiometricAuthManager.swift */; };
 		D79670552F1A460D00FF58D0 /* KeychainManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966FC22F1A460D00FF58D0 /* KeychainManager.swift */; };
 		D79670562F1A460D00FF58D0 /* Budget.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966FC52F1A460D00FF58D0 /* Budget.swift */; };
@@ -57,6 +59,7 @@
 		D79670812F1A460D00FF58D0 /* LoginViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79670042F1A460D00FF58D0 /* LoginViewModel.swift */; };
 		D79670822F1A460D00FF58D0 /* RegisterViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79670052F1A460D00FF58D0 /* RegisterViewModel.swift */; };
 		D79670832F1A460D00FF58D0 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79670072F1A460D00FF58D0 /* LoginView.swift */; };
+		1E4EB845C2B8EDC4E0787987 /* LockedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B6FDEDEB45C2D7F8AAFC4D /* LockedView.swift */; };
 		D79670842F1A460D00FF58D0 /* RegisterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79670082F1A460D00FF58D0 /* RegisterView.swift */; };
 		D79670852F1A460D00FF58D0 /* BudgetChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D796700B2F1A460D00FF58D0 /* BudgetChartView.swift */; };
 		D79670862F1A460D00FF58D0 /* CategoryProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D796700C2F1A460D00FF58D0 /* CategoryProgressView.swift */; };
@@ -90,7 +93,6 @@
 		D7A77A332F20DF9E00B98469 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D796702C2F1A460D00FF58D0 /* SettingsView.swift */; };
 		D7A77A342F20DFA200B98469 /* TrackingModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D796702D2F1A460D00FF58D0 /* TrackingModeView.swift */; };
 		D7A77A362F20E2DC00B98469 /* AddTransactionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A77A352F20E2DC00B98469 /* AddTransactionViewModel.swift */; };
-		D7D6A3A12F4F201700D7A5EF /* NetworkManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7D6A3A02F4F201700D7A5EF /* NetworkManager.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -118,6 +120,7 @@
 		D7966D502F1A44D100FF58D0 /* MockNetworkService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockNetworkService.swift; sourceTree = "<group>"; };
 		D7966F972F1A460D00FF58D0 /* APIConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIConfig.swift; sourceTree = "<group>"; };
 		D7966F982F1A460D00FF58D0 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
+		CCD911DD3D18073BB6F785DD /* BiometricLockSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricLockSettings.swift; sourceTree = "<group>"; };
 		D7966F9B2F1A460D00FF58D0 /* AppAssembly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppAssembly.swift; sourceTree = "<group>"; };
 		D7966F9C2F1A460D00FF58D0 /* DIContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DIContainer.swift; sourceTree = "<group>"; };
 		D7966F9D2F1A460D00FF58D0 /* Resolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Resolver.swift; sourceTree = "<group>"; };
@@ -135,6 +138,7 @@
 		D796800B2F1A460D00FF58D0 /* UserEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserEndpoint.swift; sourceTree = "<group>"; };
 		D7966FB92F1A460D00FF58D0 /* BudgetEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetEndpoint.swift; sourceTree = "<group>"; };
 		D7966FBA2F1A460D00FF58D0 /* TransactionEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransactionEndpoint.swift; sourceTree = "<group>"; };
+		2E8DA7727754954A778B2D95 /* AuthEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthEndpoint.swift; sourceTree = "<group>"; };
 		D7966FC12F1A460D00FF58D0 /* BiometricAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricAuthManager.swift; sourceTree = "<group>"; };
 		D7966FC22F1A460D00FF58D0 /* KeychainManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainManager.swift; sourceTree = "<group>"; };
 		D7966FC52F1A460D00FF58D0 /* Budget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Budget.swift; sourceTree = "<group>"; };
@@ -170,6 +174,7 @@
 		D79670042F1A460D00FF58D0 /* LoginViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginViewModel.swift; sourceTree = "<group>"; };
 		D79670052F1A460D00FF58D0 /* RegisterViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegisterViewModel.swift; sourceTree = "<group>"; };
 		D79670072F1A460D00FF58D0 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		78B6FDEDEB45C2D7F8AAFC4D /* LockedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockedView.swift; sourceTree = "<group>"; };
 		D79670082F1A460D00FF58D0 /* RegisterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegisterView.swift; sourceTree = "<group>"; };
 		D796700B2F1A460D00FF58D0 /* BudgetChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetChartView.swift; sourceTree = "<group>"; };
 		D796700C2F1A460D00FF58D0 /* CategoryProgressView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryProgressView.swift; sourceTree = "<group>"; };
@@ -216,7 +221,6 @@
 		D7CB9F282F19783300BC25B4 /* AppGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGroup.swift; sourceTree = "<group>"; };
 		D7CB9F292F19783A00BC25B4 /* SharedKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedKeychain.swift; sourceTree = "<group>"; };
 		D7CB9F2B2F19784C00BC25B4 /* WidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetData.swift; sourceTree = "<group>"; };
-		D7D6A3A02F4F201700D7A5EF /* NetworkManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -314,6 +318,7 @@
 			children = (
 				D7966F972F1A460D00FF58D0 /* APIConfig.swift */,
 				D7966F982F1A460D00FF58D0 /* AppConfig.swift */,
+				CCD911DD3D18073BB6F785DD /* BiometricLockSettings.swift */,
 			);
 			path = Configuration;
 			sourceTree = "<group>";
@@ -383,7 +388,6 @@
 		D7966FB22F1A460D00FF58D0 /* Core */ = {
 			isa = PBXGroup;
 			children = (
-				D7D6A3A02F4F201700D7A5EF /* NetworkManager.swift */,
 				D7966FAE2F1A460D00FF58D0 /* APIClient.swift */,
 				D7966FAF2F1A460D00FF58D0 /* NetworkError.swift */,
 				D7966FB12F1A460D00FF58D0 /* ResponseHandler.swift */,
@@ -407,6 +411,7 @@
 				D7966FB72F1A460D00FF58D0 /* AdvisorEndpoint.swift */,
 				D7966FB92F1A460D00FF58D0 /* BudgetEndpoint.swift */,
 				D7966FBA2F1A460D00FF58D0 /* TransactionEndpoint.swift */,
+				2E8DA7727754954A778B2D95 /* AuthEndpoint.swift */,
 				D796800B2F1A460D00FF58D0 /* UserEndpoint.swift */,
 			);
 			path = Endpoints;
@@ -651,6 +656,7 @@
 			isa = PBXGroup;
 			children = (
 				D79670072F1A460D00FF58D0 /* LoginView.swift */,
+				78B6FDEDEB45C2D7F8AAFC4D /* LockedView.swift */,
 				D79670082F1A460D00FF58D0 /* RegisterView.swift */,
 			);
 			path = Views;
@@ -1103,6 +1109,7 @@
 			files = (
 				D79670382F1A460D00FF58D0 /* APIConfig.swift in Sources */,
 				D79670392F1A460D00FF58D0 /* AppConfig.swift in Sources */,
+				88CC62422F87B42A4BE5CCA1 /* BiometricLockSettings.swift in Sources */,
 				D76EBD012F1FFC4E00529C47 /* AppStyles.swift in Sources */,
 				D76EBD022F1FFC4E00529C47 /* AppColors.swift in Sources */,
 				D7A77A312F20DF9300B98469 /* SettingsViewModel.swift in Sources */,
@@ -1127,6 +1134,7 @@
 				D7A77A322F20DF9A00B98469 /* ProfileView.swift in Sources */,
 				D796704F2F1A460D00FF58D0 /* BudgetEndpoint.swift in Sources */,
 				D79670502F1A460D00FF58D0 /* TransactionEndpoint.swift in Sources */,
+				7735D6EC81838185748BC583 /* AuthEndpoint.swift in Sources */,
 				D7A77A332F20DF9E00B98469 /* SettingsView.swift in Sources */,
 				D79670542F1A460D00FF58D0 /* BiometricAuthManager.swift in Sources */,
 				D79670552F1A460D00FF58D0 /* KeychainManager.swift in Sources */,
@@ -1152,7 +1160,6 @@
 				D7A77A362F20E2DC00B98469 /* AddTransactionViewModel.swift in Sources */,
 				D796706B2F1A460D00FF58D0 /* FetchTransactionsUseCase.swift in Sources */,
 				D796706C2F1A460D00FF58D0 /* SyncTransactionsUseCase.swift in Sources */,
-				D7D6A3A12F4F201700D7A5EF /* NetworkManager.swift in Sources */,
 				D796706D2F1A460D00FF58D0 /* BudgetCategory.swift in Sources */,
 				D796706E2F1A460D00FF58D0 /* Money.swift in Sources */,
 				D796706F2F1A460D00FF58D0 /* TrackingMode.swift in Sources */,
@@ -1163,6 +1170,7 @@
 				D79670812F1A460D00FF58D0 /* LoginViewModel.swift in Sources */,
 				D79670822F1A460D00FF58D0 /* RegisterViewModel.swift in Sources */,
 				D79670832F1A460D00FF58D0 /* LoginView.swift in Sources */,
+				1E4EB845C2B8EDC4E0787987 /* LockedView.swift in Sources */,
 				D79670842F1A460D00FF58D0 /* RegisterView.swift in Sources */,
 				D79670852F1A460D00FF58D0 /* BudgetChartView.swift in Sources */,
 				D79670862F1A460D00FF58D0 /* CategoryProgressView.swift in Sources */,
@@ -1230,6 +1238,7 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Pet-IOS-Project/Info.plist";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Use Face ID to quickly and securely unlock your financial data.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -1276,6 +1285,7 @@
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Pet-IOS-Project/Info.plist";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Use Face ID to quickly and securely unlock your financial data.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;

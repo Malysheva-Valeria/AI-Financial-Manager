@@ -15,6 +15,8 @@ class RegisterViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var isRegistered: Bool = false
 
+    private let authEndpoint = AuthEndpoint()
+
     var isFormValid: Bool {
         !email.isEmpty &&
         email.contains("@") &&
@@ -43,8 +45,11 @@ class RegisterViewModel: ObservableObject {
         errorMessage = nil
 
         do {
-            let response = try await NetworkManager.shared.register(email: email, password: password)
+            let response = try await authEndpoint.register(email: email, password: password)
             KeychainManager.shared.saveToken(response.accessToken)
+            if let refreshToken = response.refreshToken {
+                KeychainManager.shared.saveRefreshToken(refreshToken)
+            }
             APIClient.shared.setAccessToken(response.accessToken)
             isRegistered = true
         } catch let error as NetworkError {
