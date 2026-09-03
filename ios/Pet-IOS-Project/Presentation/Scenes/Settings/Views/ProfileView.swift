@@ -6,9 +6,17 @@
 import SwiftUI
 
 struct ProfileView: View {
-    @State private var profile: UserSettingsResponse?
+    @State private var profile: UserProfile?
     @State private var isLoading = true
-    private let endpoint = UserEndpoint()
+    private let userRepository: UserRepositoryProtocol
+
+    init() {
+        self.userRepository = UserRepository()
+    }
+
+    init(userRepository: UserRepositoryProtocol) {
+        self.userRepository = userRepository
+    }
 
     var body: some View {
         ZStack {
@@ -34,9 +42,9 @@ struct ProfileView: View {
                         VStack(spacing: 0) {
                             ProfileRow(label: "Email", value: profile.email)
                             Divider().background(Color(hex: "#383838"))
-                            ProfileRow(label: "Mode", value: TrackingMode(rawValue: profile.trackingMode)?.displayName ?? profile.trackingMode)
+                            ProfileRow(label: "Mode", value: profile.trackingMode.displayName)
                             Divider().background(Color(hex: "#383838"))
-                            ProfileRow(label: "Member since", value: formattedDate(profile.createdAt))
+                            ProfileRow(label: "Member since", value: profile.createdAt.formatted(date: .long, time: .omitted))
                         }
                         .background(Color(hex: "#181818"))
                         .cornerRadius(12)
@@ -55,16 +63,9 @@ struct ProfileView: View {
         .toolbarBackground(Color(hex: "#181818"), for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task {
-            profile = try? await endpoint.getCurrentUser()
+            profile = try? await userRepository.getCurrentUser()
             isLoading = false
         }
-    }
-
-    private func formattedDate(_ iso: String) -> String {
-        let parser = ISO8601DateFormatter()
-        parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let date = parser.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) ?? Date()
-        return date.formatted(date: .long, time: .omitted)
     }
 }
 

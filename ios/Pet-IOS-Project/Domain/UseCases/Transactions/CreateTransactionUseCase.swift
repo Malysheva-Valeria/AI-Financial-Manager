@@ -8,8 +8,16 @@
 import Foundation
 
 class CreateTransactionUseCase {
-    private let transactionEndpoint = TransactionEndpoint()
-    
+    private let transactionRepository: TransactionRepositoryProtocol
+
+    init() {
+        self.transactionRepository = TransactionRepository()
+    }
+
+    init(transactionRepository: TransactionRepositoryProtocol) {
+        self.transactionRepository = transactionRepository
+    }
+
     /// Execute transaction creation
     func execute(
         type: TransactionType,
@@ -23,7 +31,7 @@ class CreateTransactionUseCase {
         guard amount.isPositive else {
             throw ValidationError.emptyField
         }
-        
+
         // Create transaction entity (userId is resolved by backend from the JWT token)
         let transaction = Transaction(
             userId: "",
@@ -34,15 +42,7 @@ class CreateTransactionUseCase {
             description: description,
             transactionDate: transactionDate
         )
-        
-        // Call API
-        let dto = try await transactionEndpoint.createTransaction(transaction)
-        
-        // Convert to Domain
-        guard let created = dto.toDomain() else {
-            throw NetworkError.decodingError(NSError(domain: "CreateTransactionUseCase", code: 0))
-        }
-        
-        return created
+
+        return try await transactionRepository.create(transaction)
     }
 }

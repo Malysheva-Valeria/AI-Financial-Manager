@@ -27,7 +27,11 @@ class AdvisorViewModel: ObservableObject {
 
     private let getAIAdviceUseCase: GetAIAdviceUseCaseProtocol
 
-    init(useCase: GetAIAdviceUseCaseProtocol = GetAIAdviceUseCase()) {
+    convenience init() {
+        self.init(useCase: GetAIAdviceUseCase())
+    }
+
+    init(useCase: GetAIAdviceUseCaseProtocol) {
         self.getAIAdviceUseCase = useCase
         // Welcome message
         messages.append(ChatMessage(

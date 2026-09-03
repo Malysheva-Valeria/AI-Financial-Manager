@@ -2,6 +2,19 @@
 //  NetworkServiceProtocol.swift
 //  Pet-IOS-Project
 //
-//  Created by Валерія Малишева on 15.01.2026.
+//  Abstracts the generic HTTP client so repositories/services depend on
+//  a protocol rather than the concrete APIClient singleton.
 //
 
+import Foundation
+
+protocol NetworkServiceProtocol {
+    func request<T: Decodable>(
+        _ endpoint: String,
+        method: HTTPMethod,
+        body: Encodable?,
+        requiresAuth: Bool
+    ) async throws -> T
+}
+
+extension APIClient: NetworkServiceProtocol {}

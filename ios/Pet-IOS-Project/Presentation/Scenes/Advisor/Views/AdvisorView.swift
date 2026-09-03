@@ -7,9 +7,18 @@
 
 import SwiftUI
 
+@MainActor
 struct AdvisorView: View {
-    @StateObject private var viewModel = AdvisorViewModel()
+    @StateObject private var viewModel: AdvisorViewModel
     @FocusState private var inputFocused: Bool
+
+    init() {
+        _viewModel = StateObject(wrappedValue: AdvisorViewModel())
+    }
+
+    init(viewModel: AdvisorViewModel) {
+        _viewModel = StateObject(wrappedValue: viewModel)
+    }
     
     var body: some View {
         NavigationStack {
@@ -87,6 +96,19 @@ struct AdvisorView: View {
     }
 }
 
+#if DEBUG
 #Preview {
-    AdvisorView()
+    AdvisorView(viewModel: AdvisorViewModel(useCase: MockGetAIAdviceUseCase()))
 }
+
+/// Simulates a network round-trip with a canned answer — used only by
+/// SwiftUI Previews so they don't require a live backend.
+final class MockGetAIAdviceUseCase: GetAIAdviceUseCaseProtocol {
+    func execute(query: String) async throws -> AIAdviceResponse {
+        try await Task.sleep(nanoseconds: 500_000_000)
+        return AIAdviceResponse(
+            advice: "That's an interesting question about '\(query)'. Generally, I recommend following the 50/30/20 rule: 50% for needs, 30% for wants, and 20% for savings."
+        )
+    }
+}
+#endif

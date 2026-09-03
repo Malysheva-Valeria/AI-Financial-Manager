@@ -15,7 +15,15 @@ class RegisterViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var isRegistered: Bool = false
 
-    private let authEndpoint = AuthEndpoint()
+    private let authService: AuthServiceProtocol
+
+    init() {
+        self.authService = AuthEndpoint()
+    }
+
+    init(authService: AuthServiceProtocol) {
+        self.authService = authService
+    }
 
     var isFormValid: Bool {
         !email.isEmpty &&
@@ -45,7 +53,7 @@ class RegisterViewModel: ObservableObject {
         errorMessage = nil
 
         do {
-            let response = try await authEndpoint.register(email: email, password: password)
+            let response = try await authService.register(email: email, password: password)
             KeychainManager.shared.saveToken(response.accessToken)
             if let refreshToken = response.refreshToken {
                 KeychainManager.shared.saveRefreshToken(refreshToken)

@@ -14,7 +14,15 @@ class LoginViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var isLoggedIn: Bool = false
 
-    private let authEndpoint = AuthEndpoint()
+    private let authService: AuthServiceProtocol
+
+    init() {
+        self.authService = AuthEndpoint()
+    }
+
+    init(authService: AuthServiceProtocol) {
+        self.authService = authService
+    }
 
     var isFormValid: Bool {
         !email.isEmpty && email.contains("@") && password.count >= 6
@@ -30,7 +38,7 @@ class LoginViewModel: ObservableObject {
         errorMessage = nil
 
         do {
-            let response = try await authEndpoint.login(email: email, password: password)
+            let response = try await authService.login(email: email, password: password)
             KeychainManager.shared.saveToken(response.accessToken)
             if let refreshToken = response.refreshToken {
                 KeychainManager.shared.saveRefreshToken(refreshToken)

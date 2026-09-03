@@ -8,8 +8,16 @@
 import Foundation
 
 class FetchTransactionsUseCase {
-    private let transactionEndpoint = TransactionEndpoint()
-    
+    private let transactionRepository: TransactionRepositoryProtocol
+
+    init() {
+        self.transactionRepository = TransactionRepository()
+    }
+
+    init(transactionRepository: TransactionRepositoryProtocol) {
+        self.transactionRepository = transactionRepository
+    }
+
     /// Fetch transactions with optional date filter
     func execute(
         startDate: Date? = nil,
@@ -17,18 +25,7 @@ class FetchTransactionsUseCase {
         page: Int = 1,
         pageSize: Int = 50
     ) async throws -> [Transaction] {
-        // Call API
-        let response = try await transactionEndpoint.getTransactions(
-            page: page,
-            pageSize: pageSize,
-            startDate: startDate,
-            endDate: endDate
-        )
-        
-        // Backend returns field "items" (not "transactions")
-        let transactions = response.items.compactMap { $0.toDomain() }
-        
-        return transactions
+        try await transactionRepository.fetch(startDate: startDate, endDate: endDate, page: page, pageSize: pageSize)
     }
     
     /// Fetch current month transactions

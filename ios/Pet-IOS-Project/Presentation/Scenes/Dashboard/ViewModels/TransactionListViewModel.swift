@@ -20,7 +20,15 @@ class TransactionListViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var errorMessage: String?
 
-    private let endpoint = TransactionEndpoint()
+    private let transactionRepository: TransactionRepositoryProtocol
+
+    init() {
+        self.transactionRepository = TransactionRepository()
+    }
+
+    init(transactionRepository: TransactionRepositoryProtocol) {
+        self.transactionRepository = transactionRepository
+    }
 
     var filtered: [Transaction] {
         let byType: [Transaction]
@@ -40,8 +48,7 @@ class TransactionListViewModel: ObservableObject {
         isLoading = true
         errorMessage = nil
         do {
-            let response = try await endpoint.getTransactions(pageSize: 100)
-            allTransactions = response.items.compactMap { $0.toDomain() }
+            allTransactions = try await transactionRepository.fetch(startDate: nil, endDate: nil, page: 1, pageSize: 100)
         } catch {
             errorMessage = "Could not load transactions"
         }
@@ -52,7 +59,7 @@ class TransactionListViewModel: ObservableObject {
         let toDelete = offsets.map { filtered[$0] }
         for tx in toDelete {
             do {
-                try await endpoint.deleteTransaction(id: tx.id)
+                try await transactionRepository.delete(id: tx.id)
                 allTransactions.removeAll { $0.id == tx.id }
             } catch {
                 errorMessage = "Could not delete transaction"

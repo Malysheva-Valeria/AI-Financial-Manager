@@ -19,8 +19,21 @@ class BudgetViewModel: ObservableObject {
     @Published var isCreating = false
     @Published var createError: String?
 
-    private let budgetEndpoint = BudgetEndpoint()
-    private let fetchTransactionsUseCase = FetchTransactionsUseCase()
+    private let budgetRepository: BudgetRepositoryProtocol
+    private let fetchTransactionsUseCase: FetchTransactionsUseCase
+
+    init() {
+        self.budgetRepository = BudgetRepository()
+        self.fetchTransactionsUseCase = FetchTransactionsUseCase()
+    }
+
+    init(
+        budgetRepository: BudgetRepositoryProtocol,
+        fetchTransactionsUseCase: FetchTransactionsUseCase
+    ) {
+        self.budgetRepository = budgetRepository
+        self.fetchTransactionsUseCase = fetchTransactionsUseCase
+    }
 
     func load() async {
         isLoading = true
@@ -34,8 +47,7 @@ class BudgetViewModel: ObservableObject {
 
     private func loadBudget() async {
         do {
-            let dto = try await budgetEndpoint.getCurrentBudget()
-            budget = dto.toDomain()
+            budget = try await budgetRepository.getCurrentBudget()
             hasBudget = true
         } catch let e as NetworkError {
             if case .httpError(404, _) = e { hasBudget = false }
@@ -66,12 +78,11 @@ class BudgetViewModel: ObservableObject {
         let end = calendar.date(byAdding: DateComponents(month: 1, day: -1), to: start)!
 
         do {
-            let dto = try await budgetEndpoint.createBudget(
+            budget = try await budgetRepository.createBudget(
                 monthlyIncome: Money(amount: income, currency: "UAH"),
                 periodStartDate: start,
                 periodEndDate: end
             )
-            budget = dto.toDomain()
             hasBudget = true
             incomeText = ""
         } catch {

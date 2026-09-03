@@ -12,7 +12,15 @@ struct TrackingModeView: View {
     @State private var saveError: String?
     @State private var didSave = false
     @Environment(\.dismiss) private var dismiss
-    private let endpoint = UserEndpoint()
+    private let userRepository: UserRepositoryProtocol
+
+    init() {
+        self.userRepository = UserRepository()
+    }
+
+    init(userRepository: UserRepositoryProtocol) {
+        self.userRepository = userRepository
+    }
 
     var body: some View {
         ZStack {
@@ -98,7 +106,7 @@ struct TrackingModeView: View {
         saveError = nil
         Task {
             do {
-                try await endpoint.updateSettings(
+                try await userRepository.updateSettings(
                     trackingMode: selectedMode,
                     monobankToken: selectedMode == .autoMono && !monobankToken.isEmpty ? monobankToken : nil
                 )

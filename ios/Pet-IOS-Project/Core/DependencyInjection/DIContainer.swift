@@ -2,24 +2,19 @@
 //  DIContainer.swift
 //  Pet-IOS-Project
 //
-//  Dependency Injection Container
+//  Minimal type-keyed service locator. Populated by
+//  AppAssembly.shared.registerServices(), called once at app launch.
 //
 
 import Foundation
 
 class DIContainer {
     static let shared = DIContainer()
-    
+
     private var services: [String: Any] = [:]
-    
-    private init() {
-        registerServices()
-    }
-    
-    private func registerServices() {
-        // Will register repositories, use cases, services
-    }
-    
+
+    private init() {}
+
     func register<T>(_ type: T.Type, factory: @escaping () -> T) {
         let key = String(describing: type)
         services[key] = factory

@@ -18,10 +18,31 @@ class DashboardViewModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var hasBudget: Bool = true
 
-    private let getSafeToSpendUseCase = GetSafeToSpendUseCase()
-    private let fetchTransactionsUseCase = FetchTransactionsUseCase()
-    private let syncUseCase = SyncTransactionsUseCase()
-    private let budgetEndpoint = BudgetEndpoint()
+    private let getSafeToSpendUseCase: GetSafeToSpendUseCase
+    private let fetchTransactionsUseCase: FetchTransactionsUseCase
+    private let syncUseCase: SyncTransactionsUseCase
+    private let budgetRepository: BudgetRepositoryProtocol
+
+    convenience init() {
+        self.init(
+            getSafeToSpendUseCase: GetSafeToSpendUseCase(),
+            fetchTransactionsUseCase: FetchTransactionsUseCase(),
+            syncUseCase: SyncTransactionsUseCase(),
+            budgetRepository: BudgetRepository()
+        )
+    }
+
+    init(
+        getSafeToSpendUseCase: GetSafeToSpendUseCase,
+        fetchTransactionsUseCase: FetchTransactionsUseCase,
+        syncUseCase: SyncTransactionsUseCase,
+        budgetRepository: BudgetRepositoryProtocol
+    ) {
+        self.getSafeToSpendUseCase = getSafeToSpendUseCase
+        self.fetchTransactionsUseCase = fetchTransactionsUseCase
+        self.syncUseCase = syncUseCase
+        self.budgetRepository = budgetRepository
+    }
 
     func loadDashboard() async {
         isLoading = true
@@ -54,8 +75,7 @@ class DashboardViewModel: ObservableObject {
 
     private func loadCurrentBudget() async {
         do {
-            let dto = try await budgetEndpoint.getCurrentBudget()
-            currentBudget = dto.toDomain()
+            currentBudget = try await budgetRepository.getCurrentBudget()
             hasBudget = true
         } catch let error as NetworkError {
             if case .httpError(404, _) = error {

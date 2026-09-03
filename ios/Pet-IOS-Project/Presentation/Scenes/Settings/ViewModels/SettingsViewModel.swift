@@ -22,16 +22,24 @@ class SettingsViewModel: ObservableObject {
     let canUseBiometrics = BiometricAuthManager.shared.canUseBiometrics
     var biometryName: String { BiometricAuthManager.shared.availableBiometry.displayName }
 
-    private let logoutUseCase = LogoutUseCase()
-    private let userEndpoint = UserEndpoint()
+    private let logoutUseCase: LogoutUseCase
+    private let userRepository: UserRepositoryProtocol
+
+    init() {
+        self.logoutUseCase = LogoutUseCase()
+        self.userRepository = UserRepository()
+    }
+
+    init(logoutUseCase: LogoutUseCase, userRepository: UserRepositoryProtocol) {
+        self.logoutUseCase = logoutUseCase
+        self.userRepository = userRepository
+    }
 
     func loadProfile() async {
         do {
-            let profile = try await userEndpoint.getCurrentUser()
+            let profile = try await userRepository.getCurrentUser()
             userEmail = profile.email
-            if let mode = TrackingMode(rawValue: profile.trackingMode) {
-                trackingMode = mode
-            }
+            trackingMode = profile.trackingMode
         } catch {
             // Non-critical; keep defaults
         }
@@ -42,7 +50,7 @@ class SettingsViewModel: ObservableObject {
             isLoading = true
             saveError = nil
             do {
-                try await userEndpoint.updateSettings(
+                try await userRepository.updateSettings(
                     trackingMode: trackingMode,
                     monobankToken: trackingMode == .autoMono ? monobankToken : nil
                 )

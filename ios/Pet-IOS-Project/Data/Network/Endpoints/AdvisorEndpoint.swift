@@ -13,28 +13,11 @@ protocol AdvisorEndpointProtocol {
 
 class AdvisorEndpoint: AdvisorEndpointProtocol {
     private let client = APIClient.shared
-    
-    /// POST /api/v1/advisor/validate-purchase
-    /// Ask AI if user can afford a purchase
-    func validatePurchase(
-        amount: Money,
-        category: BudgetCategory,
-        description: String
-    ) async throws -> AdvisorResponse {
-        let request = AdvisorRequest(
-            amount: amount.amount,
-            currency: amount.currency,
-            category: category.rawValue,
-            description: description
-        )
-        
-        return try await client.request(
-            "/advisor/validate-purchase",
-            method: .post,
-            body: request
-        )
-    }
-    
+
+    // Note: there is no /advisor/validate-purchase route on the backend yet
+    // (only /advisor/advice) — see Improvement Plan Phase 5 item 5. Add the
+    // request/response DTOs and this method back once that endpoint exists.
+
     /// POST /api/v1/advisor/advice
     /// Get general financial advice from AI
     func getAdvice(question: String) async throws -> GeneralAdviceResponse {
@@ -50,28 +33,6 @@ class AdvisorEndpoint: AdvisorEndpointProtocol {
 }
 
 // MARK: - Advisor DTOs
-
-struct AdvisorRequest: Codable {
-    let amount: Decimal
-    let currency: String
-    let category: String
-    let description: String
-}
-
-// validate-purchase response
-struct AdvisorResponse: Codable {
-    let canAfford: Bool
-    let recommendation: String
-    let remainingBudget: Decimal?
-    let safeToSpendDaily: Decimal?
-
-    enum CodingKeys: String, CodingKey {
-        case canAfford = "can_afford"
-        case recommendation
-        case remainingBudget = "remaining_budget"
-        case safeToSpendDaily = "safe_to_spend_daily"
-    }
-}
 
 // general advice response — matches POST /advisor/advice
 struct GeneralAdviceResponse: Codable {

@@ -7,23 +7,22 @@
 
 import Foundation
 
-struct AIAdviceResponse {
-    let advice: String
-}
-
 protocol GetAIAdviceUseCaseProtocol {
     func execute(query: String) async throws -> AIAdviceResponse
 }
 
 class GetAIAdviceUseCase: GetAIAdviceUseCaseProtocol {
-    private let endpoint: AdvisorEndpointProtocol
+    private let advisorService: AIAdvisorProtocol
 
-    init(endpoint: AdvisorEndpointProtocol = AdvisorEndpoint()) {
-        self.endpoint = endpoint
+    init() {
+        self.advisorService = AIAdvisorService()
+    }
+
+    init(advisorService: AIAdvisorProtocol) {
+        self.advisorService = advisorService
     }
 
     func execute(query: String) async throws -> AIAdviceResponse {
-        let response = try await endpoint.getAdvice(question: query)
-        return AIAdviceResponse(advice: response.advice)
+        try await advisorService.getAdvice(question: query)
     }
 }

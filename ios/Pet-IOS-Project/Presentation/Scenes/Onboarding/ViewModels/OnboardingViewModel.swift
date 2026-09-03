@@ -15,7 +15,15 @@ class OnboardingViewModel: ObservableObject {
     @Published var currentStep: OnboardingStep = .modeSelection
     @Published var isComplete: Bool = false
 
-    private let userEndpoint = UserEndpoint()
+    private let userRepository: UserRepositoryProtocol
+
+    init() {
+        self.userRepository = UserRepository()
+    }
+
+    init(userRepository: UserRepositoryProtocol) {
+        self.userRepository = userRepository
+    }
 
     // Called from ModeSelectionView "Continue" button
     func confirmMode() async {
@@ -47,7 +55,7 @@ class OnboardingViewModel: ObservableObject {
         error = nil
 
         do {
-            try await userEndpoint.updateSettings(
+            try await userRepository.updateSettings(
                 trackingMode: selectedMode,
                 monobankToken: selectedMode == .autoMono ? monobankToken : nil
             )

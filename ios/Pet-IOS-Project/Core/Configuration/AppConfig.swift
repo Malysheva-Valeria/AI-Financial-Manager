@@ -14,8 +14,14 @@ struct AppConfig {
     /// App version
     static let version = "1.0.0"
     
-    /// Environment
-    static let environment: Environment = .development
+    /// Environment — derived from the build configuration, not hardcoded.
+    static let environment: Environment = {
+        #if DEBUG
+        return .development
+        #else
+        return .production
+        #endif
+    }()
     
     enum Environment {
         case development

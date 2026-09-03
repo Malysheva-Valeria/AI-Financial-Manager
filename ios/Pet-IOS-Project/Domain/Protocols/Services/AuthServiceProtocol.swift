@@ -2,6 +2,16 @@
 //  AuthServiceProtocol.swift
 //  Pet-IOS-Project
 //
-//  Created by Валерія Малишева on 15.01.2026.
+//  Abstracts login/register/refresh so ViewModels don't depend on the
+//  concrete AuthEndpoint directly.
 //
 
+import Foundation
+
+protocol AuthServiceProtocol {
+    func login(email: String, password: String) async throws -> TokenResponse
+    func register(email: String, password: String) async throws -> TokenResponse
+    func refresh(refreshToken: String) async throws -> TokenResponse
+}
+
+extension AuthEndpoint: AuthServiceProtocol {}
