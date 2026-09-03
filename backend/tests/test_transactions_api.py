@@ -6,8 +6,8 @@ from typing import Generator
 import os
 from dotenv import load_dotenv
 
-# Load env vars from parent dir
-load_dotenv(os.path.join(os.path.dirname(__file__), '../.env'))
+# Load env vars from repo root
+load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '.env'))
 
 # Create a test app instance
 app = FastAPI()
@@ -34,7 +34,7 @@ class MockService:
         if not transaction_data.get('category'):
             transaction_data['category'] = 'Mocked Category'
         return transaction_data
-        
+
     async def get_user_transactions(self, user_id):
         return [
             {
@@ -56,11 +56,11 @@ class MockService:
                  "is_ai_categorized": False
             }
         ]
-        
+
     async def update_transaction(self, transaction_id, update_data):
         update_data['id'] = transaction_id
         return update_data
-        
+
     async def delete_transaction(self, transaction_id, user_id):
         return True
 
@@ -125,8 +125,8 @@ def test_create_transaction_future_date_fails():
             "transaction_date": str(future_date)
         }
     )
-    assert response.status_code == 422 
-    
+    assert response.status_code == 422
+
 def test_get_transactions_pagination():
     response = client.get("/transactions/?page=1&per_page=1&category=Food")
     assert response.status_code == 200
@@ -137,7 +137,7 @@ def test_get_transactions_pagination():
     assert data["per_page"] == 1
     # Items length should be 1 because of per_page limit slicing
     assert len(data["items"]) == 1
-    
+
 def test_get_transaction_forbidden():
     # Attempting to fetch a transaction belonging to 'other-user'
     response = client.get("/transactions/mock-txn-all-others")
@@ -160,6 +160,3 @@ def test_update_transaction():
 def test_delete_transaction():
     response = client.delete("/transactions/mock-txn-1")
     assert response.status_code == 204
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
