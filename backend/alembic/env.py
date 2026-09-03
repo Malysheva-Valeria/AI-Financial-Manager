@@ -2,12 +2,21 @@
 Alembic environment configuration.
 Configured for Docker environment with SQLModel.
 """
+import os
+from pathlib import Path
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
 from alembic import context
+
+# Load .env from the project root (one level above backend/) so that
+# running `alembic` locally (outside Docker) also picks up credentials.
+_root_env = Path(__file__).resolve().parents[2] / ".env"
+if _root_env.exists():
+    from dotenv import load_dotenv
+    load_dotenv(_root_env, override=False)
 
 # Import app settings and models
 from app.core.config import settings

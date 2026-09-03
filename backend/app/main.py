@@ -149,8 +149,8 @@ async def root() -> Dict[str, str]:
 
 
 # API v1 router will be added here
-# from app.presentation.api.v1.router import api_router
-# app.include_router(api_router, prefix="/api/v1")
+from app.presentation.api.v1.router import api_router
+app.include_router(api_router, prefix="/api/v1")
 
 
 if __name__ == "__main__":

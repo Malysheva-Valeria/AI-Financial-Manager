@@ -1,0 +1,116 @@
+import logging
+from typing import Optional
+
+from app.domain.interfaces.repositories import ITransactionRepository
+from app.domain.interfaces.ai_service import IAIAdvisor
+from app.domain.interfaces.notification_service import INotificationService
+from app.application.services.budget_service import BudgetService
+from app.application.use_cases.transactions.create_transaction import CreateTransactionUseCase
+from app.application.use_cases.transactions.list_transactions import ListTransactionsUseCase
+from app.infrastructure.persistence.transaction_model import TransactionModel
+
+logger = logging.getLogger(__name__)
+
+_LARGE_EXPENSE_THRESHOLD = 1000.0
+
+
+def _to_response_dict(t: TransactionModel) -> dict:
+    """Serialize TransactionModel to a dict matching TransactionResponse schema."""
+    return {
+        "id": str(t.id),
+        "user_id": str(t.user_id),
+        "type": t.transaction_type.value,
+        "amount": float(t.amount),
+        "currency": t.currency,
+        "source": t.source.value,
+        "category": t.category.value,
+        "description": t.description or None,
+        "transaction_date": t.transaction_date.isoformat() if t.transaction_date else None,
+        "monobank_transaction_id": t.mono_transaction_id,
+        "is_deleted": t.deleted_at is not None,
+        "created_at": t.created_at.isoformat(),
+        "updated_at": t.created_at.isoformat(),
+        "is_ai_categorized": t.is_ai_categorized,
+    }
+
+
+class TransactionService:
+    """Orchestrates transaction use cases, AI categorization, and notifications."""
+
+    def __init__(
+        self,
+        transaction_repo: ITransactionRepository,
+        ai_service: IAIAdvisor,
+        budget_service: BudgetService,
+        notification_service: INotificationService,
+    ):
+        self.transaction_repo = transaction_repo
+        self.ai_service = ai_service
+        self.budget_service = budget_service
+        self.notification_service = notification_service
+        self.create_use_case = CreateTransactionUseCase(transaction_repo)
+        self.list_use_case = ListTransactionsUseCase(transaction_repo)
+
+    async def create_transaction(self, user_id: int, transaction_data: dict) -> dict:
+        transaction_data["user_id"] = user_id
+
+        if not transaction_data.get("category"):
+            description = transaction_data.get("description", "")
+            amount = transaction_data.get("amount", 0.0)
+            predicted = await self._categorize(description, amount)
+            transaction_data["category"] = predicted or "NEEDS"
+            transaction_data["is_ai_categorized"] = predicted is not None
+
+        saved = await self.create_use_case.execute(transaction_data)
+
+        await self.budget_service.update_budget_calculations(
+            user_id=user_id,
+            amount=float(saved.amount),
+            category=saved.category.value,
+        )
+
+        if float(saved.amount) > _LARGE_EXPENSE_THRESHOLD:
+            self.notification_service.send_push_notification(
+                user_id=str(user_id),
+                title="Large Expense Detected",
+                body=f"You spent {saved.amount} on {saved.category.value}.",
+            )
+
+        return _to_response_dict(saved)
+
+    async def get_user_transactions(self, user_id: int) -> list[dict]:
+        transactions = await self.list_use_case.execute(user_id=user_id)
+        return [_to_response_dict(t) for t in transactions]
+
+    async def get_transaction_by_id(self, transaction_id: int, user_id: int) -> Optional[dict]:
+        t = self.transaction_repo.get_by_id(transaction_id, user_id)
+        return _to_response_dict(t) if t else None
+
+    async def update_transaction(self, transaction_id: int, user_id: int, update_data: dict) -> Optional[dict]:
+        t = self.transaction_repo.get_by_id(transaction_id, user_id)
+        if not t:
+            return None
+
+        if "amount" in update_data:
+            t.amount = update_data["amount"]
+        if "description" in update_data:
+            t.description = update_data["description"]
+        if "category" in update_data:
+            from app.application.use_cases.transactions.create_transaction import _CATEGORY_MAP
+            raw = str(update_data["category"]).upper()
+            t.category = _CATEGORY_MAP.get(raw, t.category)
+        if "transaction_date" in update_data:
+            t.transaction_date = update_data["transaction_date"]
+
+        saved = self.transaction_repo.update(t)
+        return _to_response_dict(saved)
+
+    async def delete_transaction(self, transaction_id: int, user_id: int) -> bool:
+        return self.transaction_repo.delete(transaction_id, user_id)
+
+    async def _categorize(self, description: str, amount: float) -> Optional[str]:
+        try:
+            return self.ai_service.predict_category(description=description, amount=amount)
+        except Exception as exc:
+            logger.warning("AI categorization failed: %s", exc)
+            return None

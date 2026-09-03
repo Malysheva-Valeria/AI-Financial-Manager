@@ -12,27 +12,32 @@ alembic==1.13.1
 python-dotenv==1.0.0
 pydantic==2.5.3
 pydantic-settings==2.1.0
-email-validator==2.1.1
 
 # Security & Authentication
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
-bcrypt==3.2.2  # Pin to 3.x for passlib compatibility
+bcrypt==3.2.2
 cryptography==42.0.0
 
-# AI Integration
-google-generativeai==0.3.2
+# AI Integration (new google-genai SDK)
+google-genai>=1.0.0
 
-# HTTP Client (для Monobank API)
+# HTTP Client (for Monobank API)
 httpx==0.26.0
+
+# Caching & Rate Limiting
+redis>=4.0.0
+
+# Retry logic
+tenacity>=8.0.0
 
 # Utilities
 python-dateutil==2.8.2
 
-# Testing (optional для розробки)
+# Testing
 pytest==7.4.4
 pytest-asyncio==0.23.3
-httpx==0.26.0
 
-# Monitoring & Logging (production-ready)
+# Monitoring & Logging
 structlog==24.1.0
+email-validator>=2.1.0

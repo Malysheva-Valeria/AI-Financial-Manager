@@ -1,0 +1,165 @@
+import pytest
+from datetime import date, timedelta
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from typing import Generator
+import os
+from dotenv import load_dotenv
+
+# Load env vars from parent dir
+load_dotenv(os.path.join(os.path.dirname(__file__), '../.env'))
+
+# Create a test app instance
+app = FastAPI()
+
+# Import our router
+from app.presentation.api.v1.endpoints.transactions import router as transactions_router
+app.include_router(transactions_router, prefix="/transactions")
+
+# Import dependencies to override
+from app.presentation.api.dependencies import get_current_user, get_transaction_service
+from app.infrastructure.persistence.user_model import UserModel
+from app.application.services.transaction_service import TransactionService
+
+# Mock user for dependency injection
+test_user = UserModel(id="user123", email="test@example.com", hashed_password="hashed")
+
+async def mock_get_current_user() -> UserModel:
+    return test_user
+
+class MockService:
+    async def create_transaction(self, user_id, transaction_data):
+        transaction_data['id'] = 'mock-txn-1'
+        transaction_data['user_id'] = user_id
+        if not transaction_data.get('category'):
+            transaction_data['category'] = 'Mocked Category'
+        return transaction_data
+        
+    async def get_user_transactions(self, user_id):
+        return [
+            {
+                "id": "mock-txn-1",
+                "user_id": user_id,
+                "amount": 500.0,
+                "description": "Test Data",
+                "category": "Groceries",
+                "transaction_date": date.today(),
+                "is_ai_categorized": False
+            },
+            {
+                 "id": "mock-txn-all-others",
+                 "user_id": "other-user",
+                 "amount": 100.0,
+                 "description": "Secret",
+                 "category": "Misc",
+                 "transaction_date": date.today(),
+                 "is_ai_categorized": False
+            }
+        ]
+        
+    async def update_transaction(self, transaction_id, update_data):
+        update_data['id'] = transaction_id
+        return update_data
+        
+    async def delete_transaction(self, transaction_id, user_id):
+        return True
+
+async def mock_get_transaction_service() -> MockService:
+    return MockService()
+
+# Override dependencies
+app.dependency_overrides[get_current_user] = mock_get_current_user
+app.dependency_overrides[get_transaction_service] = mock_get_transaction_service
+
+client = TestClient(app)
+
+def test_create_transaction_success():
+    response = client.post(
+        "/transactions/",
+        json={
+            "amount": 100.50,
+            "description": "Dinner",
+            "category": "Food",
+            "transaction_date": str(date.today())
+        }
+    )
+    assert response.status_code == 201
+    data = response.json()
+    assert data["amount"] == 100.50
+    assert data["is_ai_categorized"] == False
+
+def test_create_transaction_no_category_triggers_ai_flag():
+    response = client.post(
+        "/transactions/",
+        json={
+            "amount": 1500.00,
+            "description": "New Tires",
+            "transaction_date": str(date.today())
+        }
+    )
+    assert response.status_code == 201
+    data = response.json()
+    # The flag should be true because category was omitted
+    assert data["is_ai_categorized"] == True
+
+def test_create_transaction_zero_amount_fails():
+    response = client.post(
+        "/transactions/",
+        json={
+            "amount": 0,
+            "description": "Freebie",
+            "category": "Food",
+            "transaction_date": str(date.today())
+        }
+    )
+    assert response.status_code == 422 # Unprocessable Entity due to Pydantic
+
+def test_create_transaction_future_date_fails():
+    future_date = date.today() + timedelta(days=2)
+    response = client.post(
+        "/transactions/",
+        json={
+            "amount": 100,
+            "description": "Future",
+            "category": "Food",
+            "transaction_date": str(future_date)
+        }
+    )
+    assert response.status_code == 422 
+    
+def test_get_transactions_pagination():
+    response = client.get("/transactions/?page=1&per_page=1&category=Food")
+    assert response.status_code == 200
+    data = response.json()
+    assert "items" in data
+    assert data["total"] == 2 # Our mock returns 2
+    assert data["page"] == 1
+    assert data["per_page"] == 1
+    # Items length should be 1 because of per_page limit slicing
+    assert len(data["items"]) == 1
+    
+def test_get_transaction_forbidden():
+    # Attempting to fetch a transaction belonging to 'other-user'
+    response = client.get("/transactions/mock-txn-all-others")
+    assert response.status_code == 403
+
+def test_update_transaction():
+    response = client.put(
+        "/transactions/mock-txn-1",
+            json={
+            "amount": 999.00,
+            "description": "Expensive Dinner",
+            "category": "Food",
+            "transaction_date": str(date.today())
+        }
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["amount"] == 999.00
+
+def test_delete_transaction():
+    response = client.delete("/transactions/mock-txn-1")
+    assert response.status_code == 204
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])

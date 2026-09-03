@@ -3,10 +3,10 @@ SQLModel Transaction - ORM model for database.
 Separate from domain entity (Dependency Inversion Principle).
 """
 from decimal import Decimal
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from typing import Optional, TYPE_CHECKING
 from sqlmodel import SQLModel, Field, Column, Relationship
-from sqlalchemy import Numeric, String, Enum as SQLEnum, DateTime, ForeignKey, CheckConstraint
+from sqlalchemy import Numeric, String, Enum as SQLEnum, DateTime, Date, ForeignKey, CheckConstraint
 from pydantic import field_validator
 import enum
 
@@ -105,6 +105,13 @@ class TransactionModel(SQLModel, table=True):
     is_ai_categorized: bool = Field(
         default=False,
         description="Whether category was predicted by AI"
+    )
+
+    # User-specified date (when the transaction actually occurred)
+    transaction_date: Optional[date] = Field(
+        default=None,
+        sa_column=Column(Date, nullable=True),
+        description="Date when transaction occurred (user-specified, defaults to today)"
     )
 
     # Monobank Integration

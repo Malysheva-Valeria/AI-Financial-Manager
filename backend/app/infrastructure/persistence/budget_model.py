@@ -6,7 +6,7 @@ from decimal import Decimal
 from datetime import datetime, timezone, date
 from typing import Optional, TYPE_CHECKING
 from sqlmodel import SQLModel, Field, Column, Relationship
-from sqlalchemy import Numeric, Date, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import Numeric, String, Date, DateTime, ForeignKey, UniqueConstraint
 from pydantic import field_validator, model_validator
 
 if TYPE_CHECKING:
@@ -38,6 +38,15 @@ class BudgetModel(SQLModel, table=True):
             index=True
         ),
         description="User who owns this budget"
+    )
+
+    # Currency
+    currency: str = Field(
+        default="UAH",
+        sa_column=Column(String(3), nullable=False, server_default="UAH"),
+        min_length=3,
+        max_length=3,
+        description="Currency code (ISO 4217)"
     )
 
     # Income (base for calculations)

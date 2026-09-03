@@ -1,0 +1,218 @@
+import os
+import hashlib
+import logging
+from typing import Optional
+
+from google import genai
+from google.genai import types
+import redis
+from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
+
+from app.domain.interfaces.ai_service import IAIAdvisor
+
+logger = logging.getLogger(__name__)
+
+class GeminiAIService(IAIAdvisor):
+    """
+    AI Service implementation using Google Gemini API.
+    Provides response caching and rate limiting via Redis.
+    """
+    
+    def __init__(self):
+        # Initialize Gemini Client
+        api_key = os.environ.get("GOOGLE_API_KEY", "")
+        if not api_key:
+            logger.warning("GOOGLE_API_KEY is missing. Default categorizations will be used.")
+            self.client = None
+        else:
+            self.client = genai.Client(api_key=api_key)
+            
+        # Initialize Redis for caching and rate limiting
+        # Assuming defaults; in production, load from environment
+        try:
+            self.redis_client = redis.Redis(host='localhost', port=6379, db=0, decode_responses=True)
+            self.redis_client.ping()
+            self._redis_available = True
+        except redis.RedisError as e:
+            logger.warning(f"Redis not available for caching/rate-limiting: {e}")
+            self._redis_available = False
+            self.redis_client = None
+
+        self.model_name = 'gemini-2.5-flash'
+        self.rate_limit_token_bucket_key = "gemini_rate_limit"
+        self.max_requests_per_minute = 10  # Arbitrary limit
+
+    def _check_rate_limit(self) -> bool:
+        """
+        Simple Redis-based token bucket / counter.
+        Returns True if allowed, False if limit exceeded.
+        """
+        if not self._redis_available:
+            return True # If no Redis, ignore rate limiting
+            
+        current_count = self.redis_client.incr(self.rate_limit_token_bucket_key)
+        if current_count == 1:
+            self.redis_client.expire(self.rate_limit_token_bucket_key, 60) # Reset every minute
+            
+        if current_count > self.max_requests_per_minute:
+            logger.warning("Rate limit exceeded for Gemini API")
+            return False
+        return True
+
+    def _get_cache_key(self, description: str, amount: float) -> str:
+        cache_str = f"{description.lower()}{amount}"
+        return hashlib.md5(cache_str.encode()).hexdigest()
+
+    def _rule_based_categorization(self, description: str) -> str:
+        """Fallback rule-based categorization."""
+        desc_lower = description.lower()
+        if "сільпо" in desc_lower or "atb" in desc_lower or "novus" in desc_lower or "food" in desc_lower:
+            return "Продукти"
+        elif "movie" in desc_lower or "cinema" in desc_lower or "netflix" in desc_lower:
+            return "Розваги"
+        elif "uber" in desc_lower or "bolt" in desc_lower or "taxi" in desc_lower:
+            return "Транспорт"
+        return "Інше"
+
+    @retry(
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        stop=stop_after_attempt(3),
+        retry=retry_if_exception_type(Exception)  # Catch general exceptions for retry
+    )
+    def _call_gemini_predict(self, description: str, amount: float) -> Optional[str]:
+        prompt = f"""Аналізуй цю транзакцію:
+Опис: {description}
+Сума: {amount} UAH
+
+Визнач категорію з списку:
+NEEDS: Продукти, Комунальні, Транспорт, Здоров'я, Житло
+WANTS: Кафе/Ресторани, Розваги, Шопінг, Хобі, Подорожі
+SAVINGS: Заощадження, Інвестиції
+
+Поверни ТІЛЬКИ назву категорії українською. Нічого більше."""
+
+        if not self.client:
+           return None
+
+        response = self.client.models.generate_content(
+            model=self.model_name,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                temperature=0.1, # Low temperature for more deterministic output
+            ),
+        )
+        return response.text.strip()
+
+    def predict_category(self, description: str, amount: float) -> Optional[str]:
+        """
+        Predict the category of a transaction.
+        Implements Caching, Rate Limiting, and API calls with Retry.
+        """
+        # 1. Check Cache
+        cache_key = f"cat_cache_{self._get_cache_key(description, amount)}"
+        if self._redis_available:
+            cached_result = self.redis_client.get(cache_key)
+            if cached_result:
+                logger.debug("Category retrieved from Redis cache")
+                return cached_result
+
+        # 2. Check API Key Validation
+        if not self.client:
+            return self._rule_based_categorization(description)
+
+        # 3. Check Rate Limiter
+        if not self._check_rate_limit():
+            return self._rule_based_categorization(description)
+
+        # 4. Call Model via Refined Retry Mechanism
+        try:
+            logger.debug("Calling Gemini API for prediction")
+            predicted_category = self._call_gemini_predict(description, amount)
+            
+            # Simple validation to ensure it didn't return a whole paragraph
+            if predicted_category and len(predicted_category) < 25: 
+                # 5. Cache success outcome
+                if self._redis_available:
+                    # Cache for 30 days
+                    self.redis_client.setex(cache_key, 30 * 24 * 60 * 60, predicted_category)
+                return predicted_category
+            else:
+                logger.warning(f"Unexpected API response format: {predicted_category}")
+                return "Інше"
+                
+        except Exception as e:
+             logger.error(f"Gemini API failure after retries: {str(e)}")
+             return self._rule_based_categorization(description)
+
+
+    def get_financial_advice(self, question: str, context: Optional[dict]) -> str:
+        """Answer a financial question with optional budget context."""
+        safe_to_spend = context.get("safe_to_spend_daily") if context else None
+        remaining_wants = context.get("remaining_wants") if context else None
+        currency = context.get("currency", "UAH") if context else "UAH"
+
+        if not self.client:
+            return self._rule_based_advice(safe_to_spend, currency)
+
+        context_block = ""
+        if safe_to_spend is not None:
+            context_block = (
+                f"\nUser's current budget context:\n"
+                f"- Daily safe-to-spend: {safe_to_spend:.2f} {currency}\n"
+                f"- Remaining monthly wants budget: {remaining_wants:.2f} {currency}"
+            )
+
+        prompt = (
+            f"You are a friendly personal financial advisor using the 50/30/20 rule. "
+            f"Answer the user's question concisely (2-3 sentences) and in the same language they used."
+            f"{context_block}\n\nUser: {question}"
+        )
+
+        try:
+            response = self.client.models.generate_content(
+                model=self.model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(temperature=0.7),
+            )
+            return response.text.strip()
+        except Exception as e:
+            logger.error(f"Gemini API failure in get_financial_advice: {e}")
+            return self._rule_based_advice(safe_to_spend, currency)
+
+    def _rule_based_advice(self, safe_to_spend: Optional[float], currency: str) -> str:
+        if safe_to_spend is not None:
+            return (
+                f"Your daily safe-to-spend is {safe_to_spend:.2f} {currency}. "
+                f"Stay within this limit to hit your monthly savings goal."
+            )
+        return (
+            "Follow the 50/30/20 rule: allocate 50% of income to needs, "
+            "30% to wants, and 20% to savings. Track every expense consistently."
+        )
+
+    def validate_purchase(self, amount: float, category: str, budget: float) -> bool:
+        """
+        Validate if a purchase logic aligns with the user's budget and goals using AI.
+        """
+        if not self.client:
+            # Fallback simple logic
+            return amount <= budget
+
+        prompt = f"""You are a financial advisor. 
+The user wants to make a purchase of {amount} in the category '{category}'.
+Their current remaining budget for this category is {budget}.
+Should they make this purchase? Reply ONLY 'True' for yes, or 'False' for no."""
+
+        try:
+            response = self.client.models.generate_content(
+                model=self.model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.1,
+                ),
+            )
+            result = response.text.strip().lower()
+            return 'true' in result
+        except Exception as e:
+            logger.error(f"Gemini API failure during purchase validation: {str(e)}")
+            return amount <= budget
