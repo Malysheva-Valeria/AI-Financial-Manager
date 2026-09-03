@@ -2,31 +2,74 @@
 //  Pet_IOS_ProjectApp.swift
 //  Pet-IOS-Project
 //
-//  Created by Валерія Малишева on 15.01.2026.
+//  App entry point — drives navigation via AppCoordinator.
 //
 
 import SwiftUI
-import SwiftData
 
 @main
 struct Pet_IOS_ProjectApp: App {
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            Item.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
+    @StateObject private var coordinator = AppCoordinator()
 
-        do {
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
+    init() {
+        AppAssembly.shared.registerServices()
+    }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
+                .environmentObject(coordinator)
         }
-        .modelContainer(sharedModelContainer)
+    }
+}
+
+// MARK: - Root View
+
+struct RootView: View {
+    @EnvironmentObject var coordinator: AppCoordinator
+
+    var body: some View {
+        Group {
+            switch coordinator.state {
+            case .loading:
+                ZStack {
+                    Color.appBackground.ignoresSafeArea()
+                    ProgressView()
+                        .tint(.appAccent)
+                        .scaleEffect(1.5)
+                }
+
+            case .notAuthenticated:
+                AuthFlowView()
+
+            case .onboarding:
+                OnboardingView()
+
+            case .authenticated:
+                MainTabView()
+            }
+        }
+        .onAppear {
+            coordinator.checkAuthStatus()
+        }
+    }
+}
+
+// MARK: - Auth Flow Container
+
+struct AuthFlowView: View {
+    @StateObject private var router = NavigationRouter()
+
+    var body: some View {
+        NavigationStack(path: $router.authPath) {
+            LoginView()
+                .navigationDestination(for: AuthRoute.self) { route in
+                    switch route {
+                    case .register:
+                        RegisterView()
+                    }
+                }
+        }
+        .environmentObject(router)
     }
 }

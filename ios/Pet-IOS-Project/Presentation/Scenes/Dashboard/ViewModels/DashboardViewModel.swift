@@ -1,0 +1,83 @@
+//
+//  DashboardViewModel.swift
+//  Pet-IOS-Project
+//
+
+import Foundation
+import Combine
+
+@MainActor
+class DashboardViewModel: ObservableObject {
+    @Published var safeToSpend: Money = Money.zero()
+    @Published var daysLeft: Int = 0
+    @Published var transactions: [Transaction] = []
+    @Published var currentBudget: Budget?
+    @Published var isLoading = false
+    @Published var isSyncing = false
+    @Published var syncMessage: String?
+    @Published var errorMessage: String?
+    @Published var hasBudget: Bool = true
+
+    private let getSafeToSpendUseCase = GetSafeToSpendUseCase()
+    private let fetchTransactionsUseCase = FetchTransactionsUseCase()
+    private let syncUseCase = SyncTransactionsUseCase()
+    private let budgetEndpoint = BudgetEndpoint()
+
+    func loadDashboard() async {
+        isLoading = true
+        errorMessage = nil
+
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.loadSafeToSpend() }
+            group.addTask { await self.loadCurrentBudget() }
+            group.addTask { await self.loadTransactions() }
+        }
+
+        isLoading = false
+    }
+
+    private func loadSafeToSpend() async {
+        do {
+            let details = try await getSafeToSpendUseCase.executeDetailed()
+            safeToSpend = details.dailyAmount
+            daysLeft = details.daysLeft
+        } catch let error as NetworkError {
+            if case .httpError(404, _) = error {
+                hasBudget = false
+            }
+        } catch {}
+    }
+
+    private func loadCurrentBudget() async {
+        do {
+            let dto = try await budgetEndpoint.getCurrentBudget()
+            currentBudget = dto.toDomain()
+            hasBudget = true
+        } catch let error as NetworkError {
+            if case .httpError(404, _) = error {
+                hasBudget = false
+            }
+        } catch {}
+    }
+
+    private func loadTransactions() async {
+        do {
+            transactions = try await fetchTransactionsUseCase.executeForCurrentMonth()
+        } catch {}
+    }
+
+    func sync() async {
+        isSyncing = true
+        syncMessage = nil
+        do {
+            let newCount = try await syncUseCase.execute()
+            syncMessage = newCount > 0 ? "Imported \(newCount) new transaction\(newCount == 1 ? "" : "s")" : "Already up to date"
+            if newCount > 0 {
+                await loadDashboard()
+            }
+        } catch {
+            syncMessage = "Sync failed"
+        }
+        isSyncing = false
+    }
+}

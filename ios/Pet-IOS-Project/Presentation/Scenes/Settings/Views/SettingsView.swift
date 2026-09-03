@@ -1,0 +1,170 @@
+//
+//  SettingsView.swift
+//  Pet-IOS-Project
+//
+//  Settings Screen with Dark Theme
+//
+
+import SwiftUI
+
+struct SettingsView: View {
+    @StateObject private var viewModel = SettingsViewModel()
+    @EnvironmentObject var coordinator: AppCoordinator
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.appBackground
+                    .ignoresSafeArea()
+                
+                ScrollView {
+                    VStack(spacing: 24) {
+                        // Profile Section
+                        VStack(spacing: 12) {
+                            Image(systemName: "person.circle.fill")
+                                .font(.system(size: 64))
+                                .foregroundColor(.appAccent)
+                            
+                            Text(viewModel.userEmail)
+                                .font(.headline)
+                                .foregroundColor(.appTextPrimary)
+                        }
+                        .padding(.top, 24)
+                        
+                        // Tracking Mode
+                        SettingsSection(title: "Tracking") {
+                            VStack(spacing: 16) {
+                                Picker("Mode", selection: $viewModel.trackingMode) {
+                                    Text("Manual").tag(TrackingMode.manual)
+                                    Text("Auto (Monobank)").tag(TrackingMode.autoMono)
+                                }
+                                .pickerStyle(.segmented)
+                                .colorScheme(.dark)
+                                
+                                if viewModel.trackingMode == .autoMono {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text("Monobank Token")
+                                            .font(.subheadline)
+                                            .foregroundColor(.appTextSecondary)
+                                        
+                                        TextField("Enter token", text: $viewModel.monobankToken)
+                                            .textFieldStyle(DarkTextFieldStyle())
+                                            .textInputAutocapitalization(.never)
+                                            .autocorrectionDisabled()
+                                    }
+                                }
+                            }
+                        }
+                        
+                        // Notifications
+                        SettingsSection(title: "Notifications") {
+                            Toggle("Cash Reminder", isOn: $viewModel.cashReminder)
+                                .tint(.appAccent)
+                                .foregroundColor(.appTextPrimary)
+                        }
+                        
+                        // Save error
+                        if let saveError = viewModel.saveError {
+                            Text(saveError)
+                                .font(.caption)
+                                .foregroundColor(.appError)
+                                .padding(.horizontal)
+                        }
+
+                        // Save Button
+                        Button(action: {
+                            viewModel.saveSettings()
+                        }) {
+                            if viewModel.isLoading {
+                                ProgressView().tint(.appBackground)
+                            } else {
+                                Text("Save Settings").fontWeight(.semibold)
+                            }
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .padding(.horizontal)
+                        .disabled(viewModel.isLoading)
+                        
+                        // Logout Button
+                        Button(action: {
+                            Task {
+                                await viewModel.logout()
+                            }
+                        }) {
+                            if viewModel.isLoading {
+                                ProgressView()
+                                    .tint(.appError)
+                            } else {
+                                HStack {
+                                    Image(systemName: "arrow.right.square")
+                                    Text("Logout")
+                                        .fontWeight(.semibold)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color.appSurface)
+                        .foregroundColor(.appError)
+                        .cornerRadius(8)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(Color.appError.opacity(0.3), lineWidth: 1)
+                        )
+                        .padding(.horizontal)
+                        .disabled(viewModel.isLoading)
+                        
+                        Spacer(minLength: 40)
+                    }
+                }
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.appSurface, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+        }
+        .task { await viewModel.loadProfile() }
+        .onChange(of: viewModel.isLoggedOut) { _, isLoggedOut in
+            if isLoggedOut {
+                coordinator.didLogout()
+            }
+        }
+    }
+}
+
+// MARK: - Settings Section
+
+struct SettingsSection<Content: View>: View {
+    let title: String
+    let content: Content
+    
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(.headline)
+                .foregroundColor(.appTextPrimary)
+                .padding(.horizontal)
+            
+            VStack(spacing: 0) {
+                content
+                    .padding()
+            }
+            .background(Color.appSurface)
+            .cornerRadius(12)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.appBorder, lineWidth: 1)
+            )
+            .padding(.horizontal)
+        }
+    }
+}
+
+#Preview {
+    SettingsView()
+}
