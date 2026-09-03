@@ -8,6 +8,7 @@ from google.genai import types
 import redis
 from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
 
+from app.core.config import settings
 from app.domain.interfaces.ai_service import IAIAdvisor
 
 logger = logging.getLogger(__name__)
@@ -28,9 +29,10 @@ class GeminiAIService(IAIAdvisor):
             self.client = genai.Client(api_key=api_key)
             
         # Initialize Redis for caching and rate limiting
-        # Assuming defaults; in production, load from environment
         try:
-            self.redis_client = redis.Redis(host='localhost', port=6379, db=0, decode_responses=True)
+            self.redis_client = redis.Redis(
+                host=settings.redis_host, port=settings.redis_port, db=0, decode_responses=True
+            )
             self.redis_client.ping()
             self._redis_available = True
         except redis.RedisError as e:

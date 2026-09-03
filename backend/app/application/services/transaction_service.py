@@ -78,9 +78,18 @@ class TransactionService:
 
         return _to_response_dict(saved)
 
-    async def get_user_transactions(self, user_id: int) -> list[dict]:
-        transactions = await self.list_use_case.execute(user_id=user_id)
-        return [_to_response_dict(t) for t in transactions]
+    async def get_user_transactions(self, user_id: int, page: int = 1, per_page: int = 20) -> dict:
+        transactions, total = await self.list_use_case.execute(
+            user_id=user_id, page=page, per_page=per_page
+        )
+        total_pages = max(1, -(-total // per_page))  # ceiling division
+        return {
+            "items": [_to_response_dict(t) for t in transactions],
+            "total": total,
+            "page": page,
+            "per_page": per_page,
+            "total_pages": total_pages,
+        }
 
     async def get_transaction_by_id(self, transaction_id: int, user_id: int) -> Optional[dict]:
         t = self.transaction_repo.get_by_id(transaction_id, user_id)

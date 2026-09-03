@@ -41,20 +41,7 @@ async def list_transactions(
     service: TransactionService = Depends(get_transaction_service),
 ) -> Any:
     """Retrieve paginated transactions for the current user."""
-    all_items = await service.get_user_transactions(user_id=current_user.id)
-
-    total = len(all_items)
-    total_pages = max(1, -(-total // per_page))     # ceiling division
-    start = (page - 1) * per_page
-    items = all_items[start: start + per_page]
-
-    return {
-        "items": items,
-        "total": total,
-        "page": page,
-        "per_page": per_page,
-        "total_pages": total_pages,
-    }
+    return await service.get_user_transactions(user_id=current_user.id, page=page, per_page=per_page)
 
 
 @router.post("/sync", status_code=status.HTTP_200_OK)

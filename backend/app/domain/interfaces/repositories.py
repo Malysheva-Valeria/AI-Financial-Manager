@@ -52,6 +52,16 @@ class ITransactionRepository(abc.ABC):
         raise NotImplementedError
 
     @abc.abstractmethod
+    def get_by_user_page(self, user_id: int, offset: int, limit: int) -> list["TransactionModel"]:
+        """Return one page of non-deleted transactions for a user, newest first."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def count_by_user(self, user_id: int) -> int:
+        """Return the total count of non-deleted transactions for a user."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
     def get_by_id(self, transaction_id: int, user_id: int) -> Optional["TransactionModel"]:
         """Return a single non-deleted transaction owned by user_id."""
         raise NotImplementedError

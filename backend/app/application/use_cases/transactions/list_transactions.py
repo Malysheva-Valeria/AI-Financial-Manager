@@ -6,6 +6,12 @@ class ListTransactionsUseCase:
     def __init__(self, transaction_repo: ITransactionRepository):
         self.transaction_repo = transaction_repo
 
-    async def execute(self, user_id: int) -> list[TransactionModel]:
-        """Return all non-deleted transactions for the user, newest first."""
-        return self.transaction_repo.get_by_user(user_id=user_id)
+    async def execute(
+        self, user_id: int, page: int, per_page: int
+    ) -> tuple[list[TransactionModel], int]:
+        """Return one page of non-deleted transactions for the user (newest
+        first) plus the total count, paginated at the SQL level."""
+        offset = (page - 1) * per_page
+        items = self.transaction_repo.get_by_user_page(user_id=user_id, offset=offset, limit=per_page)
+        total = self.transaction_repo.count_by_user(user_id=user_id)
+        return items, total

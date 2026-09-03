@@ -36,11 +36,16 @@ class Settings(BaseSettings):
     secret_key: str
     algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 30
     encryption_key: str
 
     # Third Party APIs
     google_api_key: str
     monobank_api_url: str = "https://api.monobank.ua"
+
+    # Redis (caching / rate limiting for GeminiAIService)
+    redis_host: str = "localhost"
+    redis_port: int = 6379
 
     # CORS
     cors_origins: List[str] = ["http://localhost:3000", "https://yourapp.com"]

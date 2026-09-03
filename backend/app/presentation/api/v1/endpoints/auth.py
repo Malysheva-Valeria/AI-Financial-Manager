@@ -4,9 +4,12 @@ from sqlmodel import Session
 
 from app.core.database import get_session
 from app.core import security
-from app.presentation.api.v1.schemas.auth_schema import UserRegisterRequest, TokenResponse, UserLoginRequest
+from app.presentation.api.v1.schemas.auth_schema import (
+    UserRegisterRequest, TokenResponse, UserLoginRequest, RefreshTokenRequest,
+)
 from app.application.dto.auth_dto import RegisterUserDTO
 from app.application.use_cases.auth.register_user import RegisterUserUseCase
+from app.application.use_cases.auth.refresh_token import RefreshTokenUseCase
 from app.infrastructure.repositories.sqlalchemy_user_repo import SQLAlchemyUserRepository
 
 router = APIRouter()
@@ -44,10 +47,9 @@ async def register(
         )
 
     # Convert to TokenResponse (Immediate Login)
-    access_token = security.create_access_token(email=user.email)
-    
     return TokenResponse(
-        access_token=access_token,
+        access_token=security.create_access_token(email=user.email),
+        refresh_token=security.create_refresh_token(email=user.email),
         token_type="bearer"
     )
 
@@ -76,7 +78,10 @@ async def login_form(
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return TokenResponse(access_token=security.create_access_token(email=user.email))
+    return TokenResponse(
+        access_token=security.create_access_token(email=user.email),
+        refresh_token=security.create_refresh_token(email=user.email),
+    )
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -98,4 +103,33 @@ async def login_json(
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return TokenResponse(access_token=security.create_access_token(email=user.email))
+    return TokenResponse(
+        access_token=security.create_access_token(email=user.email),
+        refresh_token=security.create_refresh_token(email=user.email),
+    )
+
+
+@router.post("/refresh", response_model=TokenResponse)
+async def refresh_access_token(
+    request: RefreshTokenRequest,
+    session: Session = Depends(get_session)
+) -> TokenResponse:
+    """
+    Exchange a valid refresh token for a new access/refresh token pair
+    (refresh tokens rotate on every use).
+    """
+    repo = SQLAlchemyUserRepository(session)
+    use_case = RefreshTokenUseCase(repo)
+    user = use_case.execute(request.refresh_token)
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return TokenResponse(
+        access_token=security.create_access_token(email=user.email),
+        refresh_token=security.create_refresh_token(email=user.email),
+    )

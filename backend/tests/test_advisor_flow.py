@@ -69,8 +69,12 @@ class TestAdviceSchema:
 
 class TestGeminiFinancialAdvice:
     def setup_method(self):
-        # GeminiAIService.__init__ reads GOOGLE_API_KEY; without it self.client = None
+        # GeminiAIService.__init__ reads GOOGLE_API_KEY; without it self.client = None.
+        # Force it to None regardless of the environment (a real key in .env would
+        # otherwise send these "rule-based fallback" tests to the live Gemini API,
+        # making them nondeterministic depending on process env / test order).
         self.svc = GeminiAIService()
+        self.svc.client = None
 
     def test_returns_string(self):
         result = self.svc.get_financial_advice("How should I budget?", None)
