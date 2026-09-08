@@ -5,7 +5,7 @@ Tests for the Advisor feature:
   - GeminiAIService.get_financial_advice (fallback path)
 """
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 from fastapi.testclient import TestClient
 
 from app.main import app

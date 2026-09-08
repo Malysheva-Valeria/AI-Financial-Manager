@@ -1,4 +1,3 @@
-from typing import Optional
 from app.domain.interfaces.repositories import IUserRepository
 from app.infrastructure.persistence.user_model import UserModel, TrackingModeEnum
 from app.application.dto.auth_dto import RegisterUserDTO

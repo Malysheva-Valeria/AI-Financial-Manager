@@ -1,7 +1,6 @@
 """
 Unit tests for Category value object.
 """
-import pytest
 from app.domain.value_objects.category import Category, BudgetType
 
 

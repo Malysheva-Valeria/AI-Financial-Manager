@@ -27,7 +27,7 @@ Always respond with HTTP 200 — Monobank retries on any other status.
 """
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from sqlmodel import Session
 

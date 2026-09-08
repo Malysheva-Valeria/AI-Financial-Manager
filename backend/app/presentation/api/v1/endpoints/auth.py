@@ -1,5 +1,6 @@
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlmodel import Session
 
 from app.core.database import get_session
@@ -7,8 +8,9 @@ from app.core import security
 from app.presentation.api.v1.schemas.auth_schema import (
     UserRegisterRequest, TokenResponse, UserLoginRequest, RefreshTokenRequest,
 )
-from app.application.dto.auth_dto import RegisterUserDTO
+from app.application.dto.auth_dto import RegisterUserDTO, LoginUserDTO
 from app.application.use_cases.auth.register_user import RegisterUserUseCase
+from app.application.use_cases.auth.login_user import LoginUserUseCase
 from app.application.use_cases.auth.refresh_token import RefreshTokenUseCase
 from app.infrastructure.repositories.sqlalchemy_user_repo import SQLAlchemyUserRepository
 
@@ -39,7 +41,7 @@ async def register(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         )
-    except Exception as e:
+    except Exception:
         # Unexpected error (DB issues etc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -52,12 +54,6 @@ async def register(
         refresh_token=security.create_refresh_token(email=user.email),
         token_type="bearer"
     )
-
-from fastapi.security import OAuth2PasswordRequestForm
-from app.application.dto.auth_dto import RegisterUserDTO, LoginUserDTO
-from app.application.use_cases.auth.login_user import LoginUserUseCase
-from app.presentation.api.v1.schemas.auth_schema import UserLoginRequest
-
 
 @router.post("/token", response_model=TokenResponse)
 async def login_form(

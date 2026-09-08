@@ -1,6 +1,6 @@
 import os
 import hashlib
-import logging
+import structlog
 from typing import Optional
 
 from google import genai
@@ -11,7 +11,7 @@ from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_excep
 from app.core.config import settings
 from app.domain.interfaces.ai_service import IAIAdvisor
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 class GeminiAIService(IAIAdvisor):
     """
@@ -23,7 +23,7 @@ class GeminiAIService(IAIAdvisor):
         # Initialize Gemini Client
         api_key = os.environ.get("GOOGLE_API_KEY", "")
         if not api_key:
-            logger.warning("GOOGLE_API_KEY is missing. Default categorizations will be used.")
+            logger.warning("gemini_api_key_missing")
             self.client = None
         else:
             self.client = genai.Client(api_key=api_key)
@@ -36,7 +36,7 @@ class GeminiAIService(IAIAdvisor):
             self.redis_client.ping()
             self._redis_available = True
         except redis.RedisError as e:
-            logger.warning(f"Redis not available for caching/rate-limiting: {e}")
+            logger.warning("redis_unavailable", error=str(e))
             self._redis_available = False
             self.redis_client = None
 
@@ -57,7 +57,7 @@ class GeminiAIService(IAIAdvisor):
             self.redis_client.expire(self.rate_limit_token_bucket_key, 60) # Reset every minute
             
         if current_count > self.max_requests_per_minute:
-            logger.warning("Rate limit exceeded for Gemini API")
+            logger.warning("gemini_rate_limit_exceeded")
             return False
         return True
 
@@ -115,7 +115,7 @@ SAVINGS: Заощадження, Інвестиції
         if self._redis_available:
             cached_result = self.redis_client.get(cache_key)
             if cached_result:
-                logger.debug("Category retrieved from Redis cache")
+                logger.debug("category_cache_hit")
                 return cached_result
 
         # 2. Check API Key Validation
@@ -128,7 +128,7 @@ SAVINGS: Заощадження, Інвестиції
 
         # 4. Call Model via Refined Retry Mechanism
         try:
-            logger.debug("Calling Gemini API for prediction")
+            logger.debug("gemini_predict_category_call")
             predicted_category = self._call_gemini_predict(description, amount)
             
             # Simple validation to ensure it didn't return a whole paragraph
@@ -139,11 +139,11 @@ SAVINGS: Заощадження, Інвестиції
                     self.redis_client.setex(cache_key, 30 * 24 * 60 * 60, predicted_category)
                 return predicted_category
             else:
-                logger.warning(f"Unexpected API response format: {predicted_category}")
+                logger.warning("gemini_unexpected_response_format", response=predicted_category)
                 return "Інше"
                 
         except Exception as e:
-             logger.error(f"Gemini API failure after retries: {str(e)}")
+             logger.error("gemini_predict_category_failed", error=str(e))
              return self._rule_based_categorization(description)
 
 
@@ -178,7 +178,7 @@ SAVINGS: Заощадження, Інвестиції
             )
             return response.text.strip()
         except Exception as e:
-            logger.error(f"Gemini API failure in get_financial_advice: {e}")
+            logger.error("gemini_financial_advice_failed", error=str(e))
             return self._rule_based_advice(safe_to_spend, currency)
 
     def _rule_based_advice(self, safe_to_spend: Optional[float], currency: str) -> str:
@@ -216,5 +216,5 @@ Should they make this purchase? Reply ONLY 'True' for yes, or 'False' for no."""
             result = response.text.strip().lower()
             return 'true' in result
         except Exception as e:
-            logger.error(f"Gemini API failure during purchase validation: {str(e)}")
+            logger.error("gemini_purchase_validation_failed", error=str(e))
             return amount <= budget

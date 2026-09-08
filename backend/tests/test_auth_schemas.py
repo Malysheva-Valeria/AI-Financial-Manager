@@ -1,6 +1,5 @@
 import pytest
 from datetime import datetime
-from uuid import uuid4
 from pydantic import ValidationError
 from app.presentation.api.v1.schemas.auth_schema import UserRegisterRequest, UserLoginRequest, TokenResponse, UserResponse
 

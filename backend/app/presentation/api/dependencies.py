@@ -6,7 +6,6 @@ from jose import JWTError, jwt
 from pydantic import ValidationError
 from sqlmodel import Session
 
-from app.core import security
 from app.core.config import settings
 from app.core.database import get_session                                  # re-exported for endpoints
 from app.domain.interfaces.repositories import IUserRepository, ITransactionRepository, IBudgetRepository

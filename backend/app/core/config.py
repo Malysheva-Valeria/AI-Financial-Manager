@@ -2,9 +2,9 @@
 Application configuration using Pydantic Settings.
 Follows Single Responsibility Principle - only handles configuration.
 """
-from typing import List
+from typing import List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import PostgresDsn, field_validator
+from pydantic import field_validator
 
 
 class Settings(BaseSettings):
@@ -52,6 +52,9 @@ class Settings(BaseSettings):
 
     # Rate Limiting
     rate_limit_per_minute: int = 60
+
+    # Error tracking (optional — inactive unless set; see app/main.py)
+    sentry_dsn: Optional[str] = None
 
     @property
     def database_url(self) -> str:

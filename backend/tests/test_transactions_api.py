@@ -1,8 +1,6 @@
-import pytest
 from datetime import date, datetime, timedelta
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from typing import Generator
 import os
 from dotenv import load_dotenv
 
@@ -12,14 +10,14 @@ load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '.env'))
 # Create a test app instance
 app = FastAPI()
 
-# Import our router
-from app.presentation.api.v1.endpoints.transactions import router as transactions_router
+# Import our router (must come after load_dotenv above, since app.core.config
+# reads env vars at import time)
+from app.presentation.api.v1.endpoints.transactions import router as transactions_router  # noqa: E402
 app.include_router(transactions_router, prefix="/transactions")
 
 # Import dependencies to override
-from app.presentation.api.dependencies import get_current_user, get_transaction_service
-from app.infrastructure.persistence.user_model import UserModel
-from app.application.services.transaction_service import TransactionService
+from app.presentation.api.dependencies import get_current_user, get_transaction_service  # noqa: E402
+from app.infrastructure.persistence.user_model import UserModel  # noqa: E402
 
 # Mock user for dependency injection
 test_user = UserModel(id=1, email="test@example.com", password_hash="x" * 60)
@@ -113,7 +111,7 @@ def test_create_transaction_success():
     assert response.status_code == 201
     data = response.json()
     assert data["amount"] == 100.50
-    assert data["is_ai_categorized"] == False
+    assert not data["is_ai_categorized"]
 
 def test_create_transaction_no_category_triggers_ai_flag():
     response = client.post(
@@ -128,7 +126,7 @@ def test_create_transaction_no_category_triggers_ai_flag():
     assert response.status_code == 201
     data = response.json()
     # The flag should be true because category was omitted
-    assert data["is_ai_categorized"] == True
+    assert data["is_ai_categorized"]
 
 def test_create_transaction_zero_amount_fails():
     response = client.post(

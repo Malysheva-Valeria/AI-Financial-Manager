@@ -1,5 +1,4 @@
 import abc
-from datetime import date
 from typing import Optional, TYPE_CHECKING
 from app.infrastructure.persistence.user_model import UserModel
 

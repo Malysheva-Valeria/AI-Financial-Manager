@@ -1,4 +1,4 @@
-import logging
+import structlog
 from decimal import Decimal
 from datetime import date
 from typing import Optional
@@ -9,7 +9,7 @@ from app.application.use_cases.budget.create_budget import CreateBudgetUseCase
 from app.application.use_cases.budget.calculate_safe_spend import CalculateSafeSpendUseCase
 from app.application.use_cases.budget.apply_50_30_20_rule import apply_50_30_20
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 
 def _to_response_dict(b: BudgetModel) -> dict:
@@ -82,4 +82,4 @@ class BudgetService:
 
     async def update_budget_calculations(self, user_id: int, amount: float, category: str) -> None:
         """Called by TransactionService after each transaction — no-op here, calculations are dynamic."""
-        logger.debug("Budget recalc triggered for user=%s category=%s amount=%s", user_id, category, amount)
+        logger.debug("budget_recalc_triggered", user_id=user_id, category=category, amount=amount)

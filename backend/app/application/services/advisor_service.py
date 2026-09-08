@@ -1,10 +1,9 @@
-import logging
-from typing import Optional
+import structlog
 
 from app.infrastructure.external.gemini_ai_service import GeminiAIService
 from app.application.services.budget_service import BudgetService
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 
 class AdvisorService:

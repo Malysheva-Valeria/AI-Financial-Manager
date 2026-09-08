@@ -1,7 +1,6 @@
 """
 Unit tests for password hashing and verification.
 """
-import pytest
 from app.core.security import hash_password, verify_password
 
 

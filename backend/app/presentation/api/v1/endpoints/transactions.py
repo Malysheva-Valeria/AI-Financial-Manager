@@ -1,5 +1,5 @@
-from typing import Optional, Any
-from datetime import date, datetime, timezone
+from typing import Any
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Query, HTTPException, status, Response
 
 from app.infrastructure.persistence.user_model import UserModel, TrackingModeEnum

@@ -1,9 +1,9 @@
-import logging
+import structlog
 
 import httpx
 from app.core.config import settings
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 
 class MonobankGateway:
@@ -16,13 +16,13 @@ class MonobankGateway:
 
     def _log_failure(self, operation: str, response: httpx.Response) -> None:
         if response.status_code == 401:
-            logger.info("Monobank %s: invalid or expired token (401)", operation)
+            logger.info("monobank_invalid_token", operation=operation)
         elif response.status_code == 429:
-            logger.warning("Monobank %s: rate limit exceeded (429)", operation)
+            logger.warning("monobank_rate_limited", operation=operation)
         else:
             logger.error(
-                "Monobank %s: unexpected status %s — %s",
-                operation, response.status_code, response.text[:200],
+                "monobank_unexpected_status",
+                operation=operation, status_code=response.status_code, body=response.text[:200],
             )
 
     async def validate_token(self, token: str) -> bool:
@@ -39,10 +39,10 @@ class MonobankGateway:
             try:
                 response = await client.get(url, headers=headers, timeout=self.REQUEST_TIMEOUT)
             except httpx.TimeoutException:
-                logger.warning("Monobank validate_token: request timed out")
+                logger.warning("monobank_request_timeout", operation="validate_token")
                 return False
             except httpx.RequestError as e:
-                logger.error("Monobank validate_token: request failed — %s", e)
+                logger.error("monobank_request_failed", operation="validate_token", error=str(e))
                 return False
 
             if response.status_code == 200:
@@ -66,10 +66,10 @@ class MonobankGateway:
             try:
                 response = await client.get(url, headers=headers, timeout=self.REQUEST_TIMEOUT)
             except httpx.TimeoutException:
-                logger.warning("Monobank get_client_info: request timed out")
+                logger.warning("monobank_request_timeout", operation="get_client_info")
                 return None
             except httpx.RequestError as e:
-                logger.error("Monobank get_client_info: request failed — %s", e)
+                logger.error("monobank_request_failed", operation="get_client_info", error=str(e))
                 return None
 
             if response.status_code == 200:
@@ -95,10 +95,10 @@ class MonobankGateway:
             try:
                 response = await client.get(url, headers=headers, timeout=30.0)
             except httpx.TimeoutException:
-                logger.warning("Monobank get_statement: request timed out")
+                logger.warning("monobank_request_timeout", operation="get_statement")
                 return []
             except httpx.RequestError as e:
-                logger.error("Monobank get_statement: request failed — %s", e)
+                logger.error("monobank_request_failed", operation="get_statement", error=str(e))
                 return []
 
             if response.status_code == 200:
@@ -125,10 +125,10 @@ class MonobankGateway:
                     url, headers=headers, json=payload, timeout=self.REQUEST_TIMEOUT
                 )
             except httpx.TimeoutException:
-                logger.warning("Monobank register_webhook: request timed out")
+                logger.warning("monobank_request_timeout", operation="register_webhook")
                 return False
             except httpx.RequestError as e:
-                logger.error("Monobank register_webhook: request failed — %s", e)
+                logger.error("monobank_request_failed", operation="register_webhook", error=str(e))
                 return False
 
             if response.status_code == 200:

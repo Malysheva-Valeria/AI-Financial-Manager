@@ -1,11 +1,10 @@
 import pytest
-import pytest_asyncio
 from unittest.mock import MagicMock, AsyncMock
 import unittest.mock
 from fastapi.testclient import TestClient
 from app.main import app
 from app.core.database import get_session
-from app.infrastructure.persistence.user_model import UserModel, TrackingModeEnum
+from app.infrastructure.persistence.user_model import UserModel
 from app.core import security
 from app.infrastructure.external.monobank_gateway import MonobankGateway
 from cryptography.fernet import Fernet

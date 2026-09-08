@@ -1,42 +1,45 @@
 # Core Framework
-fastapi==0.109.0
+fastapi==0.141.1
 uvicorn[standard]==0.27.0
-python-multipart==0.0.6
+python-multipart==0.0.32
 
 # Database
-sqlmodel==0.0.14
-psycopg2-binary==2.9.9
-alembic==1.13.1
+sqlmodel==0.0.42
+psycopg2-binary==2.9.12
+alembic==1.19.1
 
 # Environment & Configuration
-python-dotenv==1.0.0
-pydantic==2.5.3
-pydantic-settings==2.1.0
+python-dotenv==1.2.2
+pydantic==2.12.5
+pydantic-settings==2.14.2
 
 # Security & Authentication
-python-jose[cryptography]==3.3.0
+python-jose[cryptography]==3.5.0
 bcrypt==5.0.0
-cryptography==42.0.0
+cryptography==48.0.1
 
 # AI Integration (new google-genai SDK)
-google-genai>=1.0.0
+google-genai==1.64.0
 
 # HTTP Client (for Monobank API)
-httpx==0.26.0
+httpx==0.28.1
 
 # Caching & Rate Limiting
-redis>=4.0.0
+redis==7.2.0
 
 # Retry logic
-tenacity>=8.0.0
+tenacity==9.1.4
 
 # Utilities
 python-dateutil==2.8.2
 
 # Testing
-pytest==7.4.4
-pytest-asyncio==0.23.3
+pytest==9.0.3
+pytest-asyncio==1.4.0
 
 # Monitoring & Logging
-structlog==24.1.0
-email-validator>=2.1.0
+structlog==26.1.0
+# Free, inactive unless SENTRY_DSN is set in the environment — no network
+# calls, no cost, until you add a DSN from a real (free-tier or paid) account.
+sentry-sdk[fastapi]==2.69.0
+email-validator==2.3.0

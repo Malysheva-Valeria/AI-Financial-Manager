@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from app.presentation.api.dependencies import get_current_user
 from app.core.database import get_session
 from app.presentation.api.v1.schemas.auth_schema import UserResponse

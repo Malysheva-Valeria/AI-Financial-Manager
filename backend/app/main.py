@@ -10,10 +10,24 @@ import structlog
 from typing import Dict, Any
 
 from app.core import settings, AppException
+from app.presentation.api.v1.router import api_router
 
 
 # Configure structured logging
 logger = structlog.get_logger()
+
+# Error tracking — inactive (no-op) unless SENTRY_DSN is set in the
+# environment. No network calls, no cost, until a real DSN is supplied.
+if settings.sentry_dsn:
+    import sentry_sdk
+
+    sentry_sdk.init(
+        dsn=settings.sentry_dsn,
+        environment=settings.environment,
+        release=settings.app_version,
+        send_default_pii=False,
+    )
+    logger.info("sentry_enabled", environment=settings.environment)
 
 
 @asynccontextmanager
@@ -148,8 +162,6 @@ async def root() -> Dict[str, str]:
     }
 
 
-# API v1 router will be added here
-from app.presentation.api.v1.router import api_router
 app.include_router(api_router, prefix="/api/v1")
 
 

@@ -1,6 +1,5 @@
 from datetime import datetime
 from typing import Optional
-from uuid import UUID
 import re
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, ConfigDict

@@ -2,7 +2,6 @@
 Alembic environment configuration.
 Configured for Docker environment with SQLModel.
 """
-import os
 from pathlib import Path
 from logging.config import fileConfig
 
@@ -18,16 +17,12 @@ if _root_env.exists():
     from dotenv import load_dotenv
     load_dotenv(_root_env, override=False)
 
-# Import app settings and models
-from app.core.config import settings
-from app.core.database import SQLModel
+# Import app settings and models (must come after the .env loading above,
+# since Settings() reads env vars at import time)
+from app.core.config import settings  # noqa: E402
+from app.core.database import SQLModel  # noqa: E402
 
 # Import all models to register with metadata
-from app.infrastructure.persistence import (
-    UserModel,
-    TransactionModel,
-    BudgetModel
-)
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

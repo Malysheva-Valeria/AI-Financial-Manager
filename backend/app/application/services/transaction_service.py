@@ -1,4 +1,4 @@
-import logging
+import structlog
 from typing import Optional
 
 from app.domain.interfaces.repositories import ITransactionRepository
@@ -9,7 +9,7 @@ from app.application.use_cases.transactions.create_transaction import CreateTran
 from app.application.use_cases.transactions.list_transactions import ListTransactionsUseCase
 from app.infrastructure.persistence.transaction_model import TransactionModel
 
-logger = logging.getLogger(__name__)
+logger = structlog.get_logger()
 
 _LARGE_EXPENSE_THRESHOLD = 1000.0
 
@@ -121,5 +121,5 @@ class TransactionService:
         try:
             return self.ai_service.predict_category(description=description, amount=amount)
         except Exception as exc:
-            logger.warning("AI categorization failed: %s", exc)
+            logger.warning("ai_categorization_failed", error=str(exc))
             return None

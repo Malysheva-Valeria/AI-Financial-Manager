@@ -37,6 +37,7 @@ services:
       - "8000:8000"
     volumes:
       - ./backend/app:/app/app  # Hot reload for development
+      - db_backups:/app/backups  # Pre-migration backups survive container recreation
     networks:
       - finance_network
     healthcheck:
@@ -48,6 +49,8 @@ services:
 
 volumes:
   pg_data:
+    driver: local
+  db_backups:
     driver: local
 
 networks:
