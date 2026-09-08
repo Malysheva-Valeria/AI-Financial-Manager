@@ -1,43 +1,42 @@
 //
 //  GetAIAdviceUseCaseTests.swift
-//  FinanceAppTests
+//  Pet-IOS-ProjectTests
 //
 
 import XCTest
 @testable import Pet_IOS_Project
 
-// MARK: - Mock AdvisorEndpoint
+// MARK: - Mock AIAdvisorService
 
-final class MockAdvisorEndpoint: AdvisorEndpointProtocol {
-    var adviceToReturn: GeneralAdviceResponse?
+final class MockAIAdvisorService: AIAdvisorProtocol {
+    var adviceToReturn = AIAdviceResponse(advice: "Default advice")
     var errorToThrow: Error?
     var capturedQuestion: String?
 
-    func getAdvice(question: String) async throws -> GeneralAdviceResponse {
+    func getAdvice(question: String) async throws -> AIAdviceResponse {
         capturedQuestion = question
         if let error = errorToThrow { throw error }
-        return adviceToReturn ?? GeneralAdviceResponse(advice: "Default advice", safeToSpendDaily: nil, currency: "UAH")
+        return adviceToReturn
     }
 }
 
 // MARK: - Tests
 
-@MainActor
 final class GetAIAdviceUseCaseTests: XCTestCase {
 
-    func test_execute_returnsAdviceFromEndpoint() async throws {
-        let mock = MockAdvisorEndpoint()
-        mock.adviceToReturn = GeneralAdviceResponse(advice: "Save more!", safeToSpendDaily: 150, currency: "UAH")
-        let useCase = GetAIAdviceUseCase(endpoint: mock)
+    func test_execute_returnsAdviceFromService() async throws {
+        let mock = MockAIAdvisorService()
+        mock.adviceToReturn = AIAdviceResponse(advice: "Save more!")
+        let useCase = GetAIAdviceUseCase(advisorService: mock)
 
         let result = try await useCase.execute(query: "How should I budget?")
 
         XCTAssertEqual(result.advice, "Save more!")
     }
 
-    func test_execute_forwardsQueryToEndpoint() async throws {
-        let mock = MockAdvisorEndpoint()
-        let useCase = GetAIAdviceUseCase(endpoint: mock)
+    func test_execute_forwardsQueryToService() async throws {
+        let mock = MockAIAdvisorService()
+        let useCase = GetAIAdviceUseCase(advisorService: mock)
 
         _ = try await useCase.execute(query: "Can I buy shoes?")
 
@@ -45,9 +44,9 @@ final class GetAIAdviceUseCaseTests: XCTestCase {
     }
 
     func test_execute_propagatesNetworkError() async {
-        let mock = MockAdvisorEndpoint()
+        let mock = MockAIAdvisorService()
         mock.errorToThrow = NetworkError.serverError
-        let useCase = GetAIAdviceUseCase(endpoint: mock)
+        let useCase = GetAIAdviceUseCase(advisorService: mock)
 
         do {
             _ = try await useCase.execute(query: "test")
@@ -61,9 +60,9 @@ final class GetAIAdviceUseCaseTests: XCTestCase {
     }
 
     func test_execute_withUkrainianQuestion() async throws {
-        let mock = MockAdvisorEndpoint()
-        mock.adviceToReturn = GeneralAdviceResponse(advice: "Добре питання!", safeToSpendDaily: nil, currency: "UAH")
-        let useCase = GetAIAdviceUseCase(endpoint: mock)
+        let mock = MockAIAdvisorService()
+        mock.adviceToReturn = AIAdviceResponse(advice: "Добре питання!")
+        let useCase = GetAIAdviceUseCase(advisorService: mock)
 
         let result = try await useCase.execute(query: "Чи можу я купити ноутбук?")
 

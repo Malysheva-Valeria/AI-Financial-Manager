@@ -8,13 +8,13 @@
 import Foundation
 
 class TransactionRepository: TransactionRepositoryProtocol {
-    private let endpoint: TransactionEndpoint
+    private let endpoint: TransactionEndpointProtocol
 
     init() {
         self.endpoint = TransactionEndpoint()
     }
 
-    init(endpoint: TransactionEndpoint) {
+    init(endpoint: TransactionEndpointProtocol) {
         self.endpoint = endpoint
     }
 

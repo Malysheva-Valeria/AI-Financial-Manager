@@ -15,13 +15,16 @@ class LoginViewModel: ObservableObject {
     @Published var isLoggedIn: Bool = false
 
     private let authService: AuthServiceProtocol
+    private let storage: StorageServiceProtocol
 
     init() {
         self.authService = AuthEndpoint()
+        self.storage = KeychainManager.shared
     }
 
-    init(authService: AuthServiceProtocol) {
+    init(authService: AuthServiceProtocol, storage: StorageServiceProtocol) {
         self.authService = authService
+        self.storage = storage
     }
 
     var isFormValid: Bool {
@@ -39,9 +42,9 @@ class LoginViewModel: ObservableObject {
 
         do {
             let response = try await authService.login(email: email, password: password)
-            KeychainManager.shared.saveToken(response.accessToken)
+            storage.saveToken(response.accessToken)
             if let refreshToken = response.refreshToken {
-                KeychainManager.shared.saveRefreshToken(refreshToken)
+                storage.saveRefreshToken(refreshToken)
             }
             APIClient.shared.setAccessToken(response.accessToken)
             isLoggedIn = true

@@ -7,7 +7,15 @@
 
 import Foundation
 
-class TransactionEndpoint {
+protocol TransactionEndpointProtocol {
+    func getTransactions(page: Int, pageSize: Int, startDate: Date?, endDate: Date?) async throws -> TransactionListResponse
+    func createTransaction(_ transaction: Transaction) async throws -> TransactionDTO
+    func getTransaction(id: String) async throws -> TransactionDTO
+    func deleteTransaction(id: String) async throws
+    func syncMonobankTransactions() async throws -> MonobankSyncResponse
+}
+
+class TransactionEndpoint: TransactionEndpointProtocol {
     private let client = APIClient.shared
     
     /// GET /api/v1/transactions/

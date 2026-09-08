@@ -1,6 +1,6 @@
 //
 //  AdvisorViewModelTests.swift
-//  FinanceAppTests
+//  Pet-IOS-ProjectTests
 //
 
 import XCTest
