@@ -1,0 +1,114 @@
+/* Localizable.strings (Ukrainian) */
+
+/* MARK: - Auth */
+"Finance Manager" = "Фінансовий менеджер";
+"Track smarter, spend better" = "Розумний облік, кращі витрати";
+"Email" = "Емейл";
+"Password" = "Пароль";
+"Login" = "Увійти";
+"Don't have an account?" = "Немає акаунта?";
+"Sign Up" = "Зареєструватися";
+"Create Account" = "Створити акаунт";
+"Confirm Password" = "Підтвердіть пароль";
+"Already have an account?" = "Вже є акаунт?";
+"Authentication failed. Try again." = "Помилка автентифікації. Спробуйте ще раз.";
+"locked_title_format" = "%@ заблоковано";
+"unlock_with_format" = "Розблокувати через %@";
+
+/* MARK: - Onboarding */
+"How would you like to track?" = "Як ви хочете вести облік?";
+"You can change this anytime in Settings" = "Ви можете змінити це будь-коли в Налаштуваннях";
+"Continue" = "Продовжити";
+"Setup" = "Налаштування";
+"Connect Monobank" = "Підключити Monobank";
+"Enter your Monobank API token to enable automatic transaction sync." = "Введіть API-токен Monobank, щоб увімкнути автоматичну синхронізацію транзакцій.";
+"Monobank API Token" = "API-токен Monobank";
+"Find it in: Monobank app → Settings → Other → API" = "Знайдіть його: застосунок Monobank → Налаштування → Інше → API";
+"Connect" = "Підключити";
+"Skip for now" = "Пропустити поки що";
+"Monobank" = "Monobank";
+
+/* MARK: - Dashboard */
+"Recent Transactions" = "Останні транзакції";
+"See All" = "Переглянути всі";
+"No Transactions" = "Немає транзакцій";
+"Start tracking your expenses" = "Почніть відстежувати свої витрати";
+"Dashboard" = "Огляд";
+"Close" = "Закрити";
+"Safe to Spend Today" = "Безпечно витратити сьогодні";
+"Month Progress" = "Прогрес місяця";
+"No Budget Yet" = "Бюджету ще немає";
+"Go to the Budget tab to set up your 50/30/20 plan." = "Перейдіть у вкладку «Бюджет», щоб налаштувати план 50/30/20.";
+"Budget Overview" = "Огляд бюджету";
+"Monthly Balance" = "Місячний баланс";
+"Income" = "Дохід";
+"Expenses" = "Витрати";
+"days_left_format" = "%d днів залишилось";
+"percent_format" = "%d%%";
+"spent_format" = "Витрачено: %@";
+"budget_format" = "Бюджет: %@";
+
+/* MARK: - Transactions */
+"Search transactions" = "Пошук транзакцій";
+"No Results" = "Нічого не знайдено";
+"Try a different search" = "Спробуйте інший запит";
+"Start by adding a transaction" = "Почніть із додавання транзакції";
+"Transactions" = "Транзакції";
+"Error" = "Помилка";
+"OK" = "Гаразд";
+
+/* MARK: - Add Transaction */
+"UAH" = "грн";
+"Category" = "Категорія";
+"Description (optional)" = "Опис (необов'язково)";
+"Add note" = "Додати нотатку";
+"Date" = "Дата";
+"Save Transaction" = "Зберегти транзакцію";
+"Add Transaction" = "Додати транзакцію";
+"Expense" = "Витрата";
+
+/* MARK: - Budget */
+"Budget" = "Бюджет";
+"Monthly Income" = "Місячний дохід";
+"Over budget!" = "Перевищено бюджет!";
+"Set Up Your Budget" = "Налаштуйте свій бюджет";
+"Enter your monthly income and we'll apply the 50/30/20 rule automatically." = "Введіть свій місячний дохід, і ми автоматично застосуємо правило 50/30/20.";
+"Monthly Income (UAH)" = "Місячний дохід (грн)";
+"e.g. 25000" = "напр. 25000";
+"Create Budget" = "Створити бюджет";
+"50/30/20 Preview" = "Попередній перегляд 50/30/20";
+"Needs 50%" = "Потреби 50%";
+"Wants 30%" = "Бажання 30%";
+"Savings 20%" = "Заощадження 20%";
+"currency_amount_format" = "₴%@";
+
+/* MARK: - Settings */
+"Settings" = "Налаштування";
+"Tracking" = "Облік";
+"Manual" = "Вручну";
+"Auto (Monobank)" = "Авто (Monobank)";
+"Monobank Token" = "Токен Monobank";
+"Enter token" = "Введіть токен";
+"Notifications" = "Сповіщення";
+"Cash Reminder" = "Нагадування про готівку";
+"Security" = "Безпека";
+"Save Settings" = "Зберегти налаштування";
+"Logout" = "Вийти";
+
+/* MARK: - Profile */
+"Profile" = "Профіль";
+"Mode" = "Режим";
+"Member since" = "Учасник з";
+
+/* MARK: - Tracking Mode */
+"Tracking Mode" = "Режим обліку";
+"Paste your token here" = "Вставте свій токен тут";
+"Save" = "Зберегти";
+
+/* MARK: - Advisor */
+"AI Advisor" = "AI-Радник";
+"Thinking..." = "Обмірковую...";
+"Ask me anything..." = "Запитайте мене про будь-що...";
+
+/* MARK: - Tab Bar */
+"Advisor" = "Радник";

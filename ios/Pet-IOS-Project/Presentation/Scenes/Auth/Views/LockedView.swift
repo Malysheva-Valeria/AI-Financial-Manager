@@ -25,7 +25,7 @@ struct LockedView: View {
                     .font(.system(size: 48))
                     .foregroundColor(.appAccent)
 
-                Text("\(AppConfig.appName) is locked")
+                Text(String(format: "locked_title_format".localized, AppConfig.appName))
                     .font(.headline)
                     .foregroundColor(.appTextPrimary)
 
@@ -44,7 +44,7 @@ struct LockedView: View {
                         }
                     }
                 } label: {
-                    Text("Unlock with \(biometryName)")
+                    Text(String(format: "unlock_with_format".localized, biometryName))
                         .fontWeight(.semibold)
                 }
                 .buttonStyle(PrimaryButtonStyle())

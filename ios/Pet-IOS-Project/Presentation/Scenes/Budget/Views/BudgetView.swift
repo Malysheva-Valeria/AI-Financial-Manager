@@ -139,7 +139,7 @@ private struct SpendingRow: View {
                         .font(.caption)
                         .foregroundColor(Color(hex: "#FF6B6B"))
                 } else {
-                    Text("\(Int(progress * 100))%")
+                    Text(String(format: "percent_format".localized, Int(progress * 100)))
                         .font(.caption)
                         .foregroundColor(Color(hex: "#A8A8A8"))
                 }
@@ -160,10 +160,10 @@ private struct SpendingRow: View {
             .frame(height: 8)
 
             HStack {
-                Text("Spent: \(spent.formatted)")
+                Text(String(format: "spent_format".localized, spent.formatted))
                     .font(.caption2)
                 Spacer()
-                Text("Budget: \(allocated.formatted)")
+                Text(String(format: "budget_format".localized, allocated.formatted))
                     .font(.caption2)
             }
             .foregroundColor(Color(hex: "#707070"))
@@ -307,7 +307,7 @@ private struct RuleItem: View {
             Text(label)
                 .font(.caption2)
                 .foregroundColor(Color(hex: "#707070"))
-            Text("₴\(amount.formatted())")
+            Text(String(format: "currency_amount_format".localized, amount.formatted()))
                 .font(.caption)
                 .fontWeight(.semibold)
                 .foregroundColor(color)

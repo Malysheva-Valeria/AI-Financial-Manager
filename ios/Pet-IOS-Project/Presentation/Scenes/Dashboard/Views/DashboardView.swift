@@ -147,7 +147,7 @@ struct SafeToSpendCard: View {
                         .font(.subheadline)
                         .foregroundColor(Color(hex: "#A8A8A8"))
                     
-                    Text("\(daysLeft) days left")
+                    Text(String(format: "days_left_format".localized, daysLeft))
                         .font(.caption)
                         .foregroundColor(Color(hex: "#707070"))
                 }
@@ -189,7 +189,7 @@ struct SafeToSpendCard: View {
                     Text("Month Progress")
                         .font(.caption)
                     Spacer()
-                    Text("\(Int((Double(30 - daysLeft) / 30.0) * 100))%")
+                    Text(String(format: "percent_format".localized, Int((Double(30 - daysLeft) / 30.0) * 100)))
                         .font(.caption)
                 }
                 .foregroundColor(Color(hex: "#A8A8A8"))
@@ -301,7 +301,7 @@ struct BudgetCategoryRow: View {
                     .fontWeight(.semibold)
                     .foregroundColor(.white)
                 Spacer()
-                Text("\(Int(progress * 100))%")
+                Text(String(format: "percent_format".localized, Int(progress * 100)))
                     .font(.caption)
                     .foregroundColor(Color(hex: "#A8A8A8"))
             }
@@ -322,10 +322,10 @@ struct BudgetCategoryRow: View {
             .frame(height: 8)
             
             HStack {
-                Text("Spent: \(spent.formatted)")
+                Text(String(format: "spent_format".localized, spent.formatted))
                     .font(.caption2)
                 Spacer()
-                Text("Budget: \(allocated.formatted)")
+                Text(String(format: "budget_format".localized, allocated.formatted))
                     .font(.caption2)
             }
             .foregroundColor(Color(hex: "#707070"))

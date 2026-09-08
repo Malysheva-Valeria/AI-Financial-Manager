@@ -66,7 +66,7 @@ struct SettingsView: View {
                         // Security
                         if viewModel.canUseBiometrics {
                             SettingsSection(title: "Security") {
-                                Toggle("Unlock with \(viewModel.biometryName)", isOn: $viewModel.biometricLockEnabled)
+                                Toggle(String(format: "unlock_with_format".localized, viewModel.biometryName), isOn: $viewModel.biometricLockEnabled)
                                     .tint(.appAccent)
                                     .foregroundColor(.appTextPrimary)
                             }

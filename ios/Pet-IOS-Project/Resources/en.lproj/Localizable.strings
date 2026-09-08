@@ -1,0 +1,118 @@
+/* Localizable.strings (English)
+   Keys for plain literals are identity-mapped (key == English text) so
+   SwiftUI's Text("...")/Button("...")/TextField("...", ...) calls need no
+   code changes. Keys ending in _format are used with String(format:) for
+   interpolated strings — see String+Localized.swift. */
+
+/* MARK: - Auth */
+"Finance Manager" = "Finance Manager";
+"Track smarter, spend better" = "Track smarter, spend better";
+"Email" = "Email";
+"Password" = "Password";
+"Login" = "Login";
+"Don't have an account?" = "Don't have an account?";
+"Sign Up" = "Sign Up";
+"Create Account" = "Create Account";
+"Confirm Password" = "Confirm Password";
+"Already have an account?" = "Already have an account?";
+"Authentication failed. Try again." = "Authentication failed. Try again.";
+"locked_title_format" = "%@ is locked";
+"unlock_with_format" = "Unlock with %@";
+
+/* MARK: - Onboarding */
+"How would you like to track?" = "How would you like to track?";
+"You can change this anytime in Settings" = "You can change this anytime in Settings";
+"Continue" = "Continue";
+"Setup" = "Setup";
+"Connect Monobank" = "Connect Monobank";
+"Enter your Monobank API token to enable automatic transaction sync." = "Enter your Monobank API token to enable automatic transaction sync.";
+"Monobank API Token" = "Monobank API Token";
+"Find it in: Monobank app → Settings → Other → API" = "Find it in: Monobank app → Settings → Other → API";
+"Connect" = "Connect";
+"Skip for now" = "Skip for now";
+"Monobank" = "Monobank";
+
+/* MARK: - Dashboard */
+"Recent Transactions" = "Recent Transactions";
+"See All" = "See All";
+"No Transactions" = "No Transactions";
+"Start tracking your expenses" = "Start tracking your expenses";
+"Dashboard" = "Dashboard";
+"Close" = "Close";
+"Safe to Spend Today" = "Safe to Spend Today";
+"Month Progress" = "Month Progress";
+"No Budget Yet" = "No Budget Yet";
+"Go to the Budget tab to set up your 50/30/20 plan." = "Go to the Budget tab to set up your 50/30/20 plan.";
+"Budget Overview" = "Budget Overview";
+"Monthly Balance" = "Monthly Balance";
+"Income" = "Income";
+"Expenses" = "Expenses";
+"days_left_format" = "%d days left";
+"percent_format" = "%d%%";
+"spent_format" = "Spent: %@";
+"budget_format" = "Budget: %@";
+
+/* MARK: - Transactions */
+"Search transactions" = "Search transactions";
+"No Results" = "No Results";
+"Try a different search" = "Try a different search";
+"Start by adding a transaction" = "Start by adding a transaction";
+"Transactions" = "Transactions";
+"Error" = "Error";
+"OK" = "OK";
+
+/* MARK: - Add Transaction */
+"UAH" = "UAH";
+"Category" = "Category";
+"Description (optional)" = "Description (optional)";
+"Add note" = "Add note";
+"Date" = "Date";
+"Save Transaction" = "Save Transaction";
+"Add Transaction" = "Add Transaction";
+"Expense" = "Expense";
+
+/* MARK: - Budget */
+"Budget" = "Budget";
+"Monthly Income" = "Monthly Income";
+"Over budget!" = "Over budget!";
+"Set Up Your Budget" = "Set Up Your Budget";
+"Enter your monthly income and we'll apply the 50/30/20 rule automatically." = "Enter your monthly income and we'll apply the 50/30/20 rule automatically.";
+"Monthly Income (UAH)" = "Monthly Income (UAH)";
+"e.g. 25000" = "e.g. 25000";
+"Create Budget" = "Create Budget";
+"50/30/20 Preview" = "50/30/20 Preview";
+"Needs 50%" = "Needs 50%";
+"Wants 30%" = "Wants 30%";
+"Savings 20%" = "Savings 20%";
+"currency_amount_format" = "₴%@";
+
+/* MARK: - Settings */
+"Settings" = "Settings";
+"Tracking" = "Tracking";
+"Manual" = "Manual";
+"Auto (Monobank)" = "Auto (Monobank)";
+"Monobank Token" = "Monobank Token";
+"Enter token" = "Enter token";
+"Notifications" = "Notifications";
+"Cash Reminder" = "Cash Reminder";
+"Security" = "Security";
+"Save Settings" = "Save Settings";
+"Logout" = "Logout";
+
+/* MARK: - Profile */
+"Profile" = "Profile";
+"Mode" = "Mode";
+"Member since" = "Member since";
+
+/* MARK: - Tracking Mode */
+"Tracking Mode" = "Tracking Mode";
+"Paste your token here" = "Paste your token here";
+"Save" = "Save";
+
+/* MARK: - Advisor */
+"AI Advisor" = "AI Advisor";
+"Thinking..." = "Thinking...";
+"Ask me anything..." = "Ask me anything...";
+
+/* MARK: - Tab Bar */
+"Advisor" = "Advisor";

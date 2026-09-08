@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		9E51FD8DE7794DCCB242A75B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D79670332F1A460D00FF58D0 /* Assets.xcassets */; };
+		7EBD9F5452176A150B65E29D /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = D79670342F1A460D00FF58D0 /* Localizable.strings */; };
+		1C3012C0FF50AFDDA41D7B09 /* String+Localized.swift in Sources */ = {isa = PBXBuildFile; fileRef = 346C04CE65377815DBDDF084 /* String+Localized.swift */; };
 		D7284E022F1D5D7F00265112 /* Pet_IOS_ProjectApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7284E012F1D5D7F00265112 /* Pet_IOS_ProjectApp.swift */; };
 		D76EBD012F1FFC4E00529C47 /* AppStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = D76EBCFB2F1FFC4E00529C47 /* AppStyles.swift */; };
 		D76EBD022F1FFC4E00529C47 /* AppColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = D76EBCFA2F1FFC4E00529C47 /* AppColors.swift */; };
@@ -213,7 +216,10 @@
 		D796702C2F1A460D00FF58D0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		D796702D2F1A460D00FF58D0 /* TrackingModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingModeView.swift; sourceTree = "<group>"; };
 		D79670332F1A460D00FF58D0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		D79670342F1A460D00FF58D0 /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; path = Localizable.strings; sourceTree = "<group>"; };
+		346C04CE65377815DBDDF084 /* String+Localized.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "String+Localized.swift"; sourceTree = "<group>"; };
+		D79670342F1A460D00FF58D0 /* Localizable.strings */ = {isa = PBXVariantGroup; children = (E1966C568D190A5C986C8567 /* en */, 1251033AE3E67101B322EA64 /* uk */); name = Localizable.strings; sourceTree = "<group>"; };
+		E1966C568D190A5C986C8567 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		1251033AE3E67101B322EA64 /* uk */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = uk; path = uk.lproj/Localizable.strings; sourceTree = "<group>"; };
 		D79670362F1A460D00FF58D0 /* FinanceAppApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FinanceAppApp.entitlements; sourceTree = "<group>"; };
 		D79670AD2F1A463800FF58D0 /* Pet_IOS_ProjectUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pet_IOS_ProjectUITests.swift; sourceTree = "<group>"; };
 		D79670AE2F1A463800FF58D0 /* Pet_IOS_ProjectUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pet_IOS_ProjectUITestsLaunchTests.swift; sourceTree = "<group>"; };
@@ -596,10 +602,19 @@
 			isa = PBXGroup;
 			children = (
 				D7966FEE2F1A460D00FF58D0 /* Components */,
+				B129548F3469FC05FDD3EEFA /* Extensions */,
 				D7966FF22F1A460D00FF58D0 /* Styles */,
 				D7966FF52F1A460D00FF58D0 /* ViewModifiers */,
 			);
 			path = Common;
+			sourceTree = "<group>";
+		};
+		B129548F3469FC05FDD3EEFA /* Extensions */ = {
+			isa = PBXGroup;
+			children = (
+				346C04CE65377815DBDDF084 /* String+Localized.swift */,
+			);
+			path = Extensions;
 			sourceTree = "<group>";
 		};
 		D7966FFA2F1A460D00FF58D0 /* Navigation */ = {
@@ -1149,6 +1164,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				uk,
 				Base,
 			);
 			mainGroup = D7CB9D572F196E0700BC25B4;
@@ -1170,6 +1186,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9E51FD8DE7794DCCB242A75B /* Assets.xcassets in Resources */,
+				7EBD9F5452176A150B65E29D /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1194,6 +1212,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1C3012C0FF50AFDDA41D7B09 /* String+Localized.swift in Sources */,
 				D79670382F1A460D00FF58D0 /* APIConfig.swift in Sources */,
 				D79670392F1A460D00FF58D0 /* AppConfig.swift in Sources */,
 				88CC62422F87B42A4BE5CCA1 /* BiometricLockSettings.swift in Sources */,
