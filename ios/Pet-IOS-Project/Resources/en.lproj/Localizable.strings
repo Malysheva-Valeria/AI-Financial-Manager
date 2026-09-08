@@ -98,6 +98,11 @@
 "Security" = "Security";
 "Save Settings" = "Save Settings";
 "Logout" = "Logout";
+"Delete Account" = "Delete Account";
+"This permanently deletes your account and all your transactions and budgets. This cannot be undone." = "This permanently deletes your account and all your transactions and budgets. This cannot be undone.";
+"Cancel" = "Cancel";
+"Delete" = "Delete";
+"Failed to delete account. Please try again." = "Failed to delete account. Please try again.";
 
 /* MARK: - Profile */
 "Profile" = "Profile";

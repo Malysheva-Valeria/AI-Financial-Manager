@@ -36,6 +36,10 @@ class UserRepository: UserRepositoryProtocol {
         try await endpoint.updateSettings(trackingMode: trackingMode, monobankToken: monobankToken)
     }
 
+    func deleteAccount() async throws {
+        try await endpoint.deleteAccount()
+    }
+
     private func parseDate(_ string: String) -> Date {
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

@@ -10,6 +10,7 @@ import SwiftUI
 struct SettingsView: View {
     @StateObject private var viewModel = SettingsViewModel()
     @EnvironmentObject var coordinator: AppCoordinator
+    @State private var showDeleteConfirmation = false
 
     var body: some View {
         NavigationStack {
@@ -122,7 +123,32 @@ struct SettingsView: View {
                         )
                         .padding(.horizontal)
                         .disabled(viewModel.isLoading)
-                        
+
+                        // Delete account error
+                        if let deleteError = viewModel.deleteError {
+                            Text(deleteError)
+                                .font(.caption)
+                                .foregroundColor(.appError)
+                                .padding(.horizontal)
+                        }
+
+                        // Delete Account Button
+                        Button(role: .destructive, action: {
+                            showDeleteConfirmation = true
+                        }) {
+                            if viewModel.isDeletingAccount {
+                                ProgressView()
+                                    .tint(.appError)
+                            } else {
+                                Text("Delete Account")
+                                    .fontWeight(.semibold)
+                                    .foregroundColor(.appError)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal)
+                        .disabled(viewModel.isLoading || viewModel.isDeletingAccount)
+
                         Spacer(minLength: 40)
                     }
                 }
@@ -131,6 +157,14 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Color.appSurface, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            .alert("Delete Account", isPresented: $showDeleteConfirmation) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete", role: .destructive) {
+                    Task { await viewModel.deleteAccount() }
+                }
+            } message: {
+                Text("This permanently deletes your account and all your transactions and budgets. This cannot be undone.")
+            }
         }
         .task { await viewModel.loadProfile() }
         .onChange(of: viewModel.isLoggedOut) { _, isLoggedOut in

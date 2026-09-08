@@ -53,4 +53,13 @@ class UserEndpoint {
     func getCurrentUser() async throws -> UserSettingsResponse {
         return try await client.request("/users/me")
     }
+
+    /// DELETE /api/v1/users/me — permanently delete the account and all its data
+    func deleteAccount() async throws {
+        struct EmptyResponse: Codable {}
+        let _: EmptyResponse = try await client.request(
+            "/users/me",
+            method: .delete
+        )
+    }
 }

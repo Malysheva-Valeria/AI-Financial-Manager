@@ -17,4 +17,5 @@ struct UserProfile {
 protocol UserRepositoryProtocol {
     func getCurrentUser() async throws -> UserProfile
     func updateSettings(trackingMode: TrackingMode, monobankToken: String?) async throws
+    func deleteAccount() async throws
 }

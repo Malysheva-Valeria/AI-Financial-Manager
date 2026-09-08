@@ -15,6 +15,8 @@ class SettingsViewModel: ObservableObject {
     @Published var isLoggedOut: Bool = false
     @Published var userEmail: String = ""
     @Published var saveError: String?
+    @Published var deleteError: String?
+    @Published var isDeletingAccount: Bool = false
     @Published var biometricLockEnabled: Bool = BiometricLockSettings.isEnabled {
         didSet { BiometricLockSettings.isEnabled = biometricLockEnabled }
     }
@@ -72,5 +74,20 @@ class SettingsViewModel: ObservableObject {
         }
         isLoggedOut = true
         isLoading = false
+    }
+
+    func deleteAccount() async {
+        isDeletingAccount = true
+        deleteError = nil
+        do {
+            try await userRepository.deleteAccount()
+            try? await logoutUseCase.execute()
+            isLoggedOut = true
+        } catch let error as NetworkError {
+            deleteError = error.localizedDescription
+        } catch {
+            deleteError = "Failed to delete account. Please try again."
+        }
+        isDeletingAccount = false
     }
 }

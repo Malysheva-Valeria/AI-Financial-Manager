@@ -94,6 +94,11 @@
 "Security" = "Безпека";
 "Save Settings" = "Зберегти налаштування";
 "Logout" = "Вийти";
+"Delete Account" = "Видалити акаунт";
+"This permanently deletes your account and all your transactions and budgets. This cannot be undone." = "Це назавжди видалить ваш акаунт, усі транзакції та бюджети. Цю дію неможливо скасувати.";
+"Cancel" = "Скасувати";
+"Delete" = "Видалити";
+"Failed to delete account. Please try again." = "Не вдалося видалити акаунт. Спробуйте ще раз.";
 
 /* MARK: - Profile */
 "Profile" = "Профіль";
