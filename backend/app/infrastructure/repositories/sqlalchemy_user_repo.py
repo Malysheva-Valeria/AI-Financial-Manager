@@ -37,3 +37,10 @@ class SQLAlchemyUserRepository(IUserRepository):
         self.session.commit()
         self.session.refresh(user)
         return user
+
+    def delete(self, user_id: int) -> None:
+        """Permanently delete the user row. Transactions and budgets cascade via FK ondelete=CASCADE."""
+        user = self.session.get(UserModel, user_id)
+        if user is not None:
+            self.session.delete(user)
+            self.session.commit()

@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
 from app.presentation.api.dependencies import get_current_user
 from app.core.database import get_session
 from app.presentation.api.v1.schemas.auth_schema import UserResponse
 from app.infrastructure.persistence.user_model import UserModel
 from app.application.dto.auth_dto import TrackingModeUpdateDTO
 from app.application.use_cases.user.update_tracking_mode import UpdateTrackingModeUseCase
+from app.application.use_cases.user.delete_account import DeleteAccountUseCase
 from app.infrastructure.repositories.sqlalchemy_user_repo import SQLAlchemyUserRepository
 from app.infrastructure.security.encryption_handler import EncryptionHandler
 from app.infrastructure.external.monobank_gateway import MonobankGateway
@@ -48,3 +49,19 @@ async def update_settings(
         return updated_user
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(
+    current_user: UserModel = Depends(get_current_user),
+    session: Session = Depends(get_session)
+) -> None:
+    """
+    Permanently delete the current user's account.
+
+    Removes the user row along with all of their transactions and budgets
+    (cascaded at the database level). This action cannot be undone.
+    """
+    repo = SQLAlchemyUserRepository(session)
+    use_case = DeleteAccountUseCase(repo)
+    use_case.execute(current_user)

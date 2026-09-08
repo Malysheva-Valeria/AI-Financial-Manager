@@ -33,6 +33,11 @@ class IUserRepository(abc.ABC):
         """Update existing user."""
         raise NotImplementedError
 
+    @abc.abstractmethod
+    def delete(self, user_id: int) -> None:
+        """Permanently delete a user. Transactions and budgets cascade via FK ondelete=CASCADE."""
+        raise NotImplementedError
+
 
 class ITransactionRepository(abc.ABC):
     """
