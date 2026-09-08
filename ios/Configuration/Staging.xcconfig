@@ -1,0 +1,14 @@
+//
+//  Staging.xcconfig
+//  Pet-IOS-Project
+//
+//  Not wired to a build configuration yet — there's no staging server or
+//  bundle ID decided. To use: fill in a real API_BASE_URL below, then in
+//  Xcode duplicate the Release configuration as "Staging" (Project ->
+//  Info -> Configurations), set this file as its base configuration file,
+//  and add a matching build scheme.
+//
+
+// "//" inside a value starts a comment in xcconfig, so the scheme
+// separator below is split with an empty $() to avoid that.
+API_BASE_URL = https:/$()/staging.financemanager.com/api/v1

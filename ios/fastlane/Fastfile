@@ -1,0 +1,57 @@
+default_platform(:ios)
+
+SCHEME = "Pet-IOS-Project"
+PROJECT = "Pet-IOS-Project.xcodeproj"
+
+platform :ios do
+  desc "Run the unit test suite (single simulator, no parallelism — this project has seen flaky crashes under parallel test execution)"
+  lane :test do
+    run_tests(
+      project: PROJECT,
+      scheme: SCHEME,
+      devices: ["iPhone 16"],
+      parallel_testing: false,
+      only_testing: ["Pet-IOS-ProjectTests"]
+    )
+  end
+
+  desc "Build the app (Release configuration, no code signing — for verifying the build itself)"
+  lane :build do
+    build_app(
+      project: PROJECT,
+      scheme: SCHEME,
+      configuration: "Release",
+      skip_archive: true,
+      skip_codesigning: true
+    )
+  end
+
+  desc "Build, sign, and upload a Release build to TestFlight.
+        Requires App Store Connect API key auth via env vars (no Apple ID
+        password or 2FA needed):
+          ASC_KEY_ID        — API key ID
+          ASC_ISSUER_ID     — API key issuer ID
+          ASC_KEY_FILEPATH  — path to the downloaded .p8 key file
+        Also requires code signing to already be set up (e.g. via `match`,
+        not configured yet — see fastlane docs) before this lane can
+        actually archive and export a signed .ipa."
+  lane :beta do
+    api_key = app_store_connect_api_key(
+      key_id: ENV["ASC_KEY_ID"],
+      issuer_id: ENV["ASC_ISSUER_ID"],
+      key_filepath: ENV["ASC_KEY_FILEPATH"]
+    )
+
+    build_app(
+      project: PROJECT,
+      scheme: SCHEME,
+      configuration: "Release",
+      export_method: "app-store"
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      skip_waiting_for_build_processing: true
+    )
+  end
+end

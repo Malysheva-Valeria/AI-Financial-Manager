@@ -120,6 +120,8 @@
 
 /* Begin PBXFileReference section */
 		53CBF70194AD43E19ABA44C6 /* Production.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Production.xcconfig; sourceTree = "<group>"; };
+		3C2395E60E13E7651A75A9A3 /* Development.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Development.xcconfig; sourceTree = "<group>"; };
+		11A341B68FDAD6CCF632DDEE /* Staging.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Staging.xcconfig; sourceTree = "<group>"; };
 		D7284E012F1D5D7F00265112 /* Pet_IOS_ProjectApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pet_IOS_ProjectApp.swift; sourceTree = "<group>"; };
 		D76EBCFA2F1FFC4E00529C47 /* AppColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColors.swift; sourceTree = "<group>"; };
 		D76EBCFB2F1FFC4E00529C47 /* AppStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStyles.swift; sourceTree = "<group>"; };
@@ -972,6 +974,8 @@
 			isa = PBXGroup;
 			children = (
 				53CBF70194AD43E19ABA44C6 /* Production.xcconfig */,
+				3C2395E60E13E7651A75A9A3 /* Development.xcconfig */,
+				11A341B68FDAD6CCF632DDEE /* Staging.xcconfig */,
 			);
 			path = Configuration;
 			sourceTree = "<group>";
@@ -1317,6 +1321,7 @@
 /* Begin XCBuildConfiguration section */
 		D7CB9D852F196E0800BC25B4 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3C2395E60E13E7651A75A9A3 /* Development.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;

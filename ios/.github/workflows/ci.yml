@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  ios-test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Build
+        run: |
+          xcodebuild build \
+            -project Pet-IOS-Project.xcodeproj \
+            -scheme Pet-IOS-Project \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug
+
+      - name: Test
+        run: |
+          xcodebuild test \
+            -project Pet-IOS-Project.xcodeproj \
+            -scheme Pet-IOS-Project \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -only-testing:Pet-IOS-ProjectTests \
+            -parallel-testing-enabled NO

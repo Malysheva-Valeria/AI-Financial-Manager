@@ -1,0 +1,9 @@
+app_identifier("com.MalyshevaValeria.Pet-IOS-Project")
+
+# Set these via environment rather than hardcoding here:
+#   FASTLANE_USER          — Apple ID email (only needed for interactive auth)
+#   FASTLANE_TEAM_ID        — Apple Developer Team ID
+# For CI, prefer App Store Connect API key auth instead (see beta lane in
+# Fastfile) — it doesn't need an Apple ID/password or 2FA at all.
+apple_id(ENV["FASTLANE_USER"]) if ENV["FASTLANE_USER"]
+team_id(ENV["FASTLANE_TEAM_ID"]) if ENV["FASTLANE_TEAM_ID"]

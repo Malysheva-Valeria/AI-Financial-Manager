@@ -1,0 +1,9 @@
+//
+//  Development.xcconfig
+//  Pet-IOS-Project
+//
+//  Debug-configuration build settings. APIConfig.baseURL still hardcodes
+//  localhost for #if DEBUG builds (nothing sensitive to hide there), so
+//  this file exists mainly for symmetry with Production.xcconfig and as
+//  the place to add Dev-only build settings later.
+//
