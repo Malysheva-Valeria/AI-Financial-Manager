@@ -12,6 +12,7 @@ struct AdvisorView: View {
     @StateObject private var viewModel: AdvisorViewModel
     @FocusState private var inputFocused: Bool
     @State private var showingPurchaseCheck = false
+    @State private var showingPlan = false
 
     init() {
         _viewModel = StateObject(wrappedValue: AdvisorViewModel())
@@ -28,6 +29,23 @@ struct AdvisorView: View {
                     .ignoresSafeArea()
                 
                 VStack(spacing: 0) {
+                    if let plan = viewModel.plan {
+                        Button { showingPlan = true } label: {
+                            HStack {
+                                Image(systemName: "calendar.badge.clock")
+                                Text(String(format: "Daily allowance_format".localized,
+                                            plan.dailyAllowance.formatted(), plan.currency))
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                            }
+                            .font(.footnote)
+                            .foregroundColor(.appAccent)
+                            .padding(.horizontal)
+                            .padding(.vertical, 10)
+                            .background(Color.appSurface)
+                        }
+                    }
+
                     // Messages
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -94,6 +112,14 @@ struct AdvisorView: View {
             .toolbarBackground(Color(hex: "#181818"), for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showingPlan = true
+                    } label: {
+                        Label("My plan".localized, systemImage: "target")
+                    }
+                    .tint(.appAccent)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingPurchaseCheck = true
@@ -105,6 +131,226 @@ struct AdvisorView: View {
             }
             .sheet(isPresented: $showingPurchaseCheck) {
                 PurchaseCheckView()
+            }
+            .sheet(isPresented: $showingPlan, onDismiss: { Task { await viewModel.refreshPlan() } }) {
+                PlanView()
+            }
+        }
+    }
+}
+
+// MARK: - Plan sheet
+
+private struct PlanView: View {
+    @StateObject private var viewModel = PlanViewModel()
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var showingObligationAlert = false
+    @State private var obligationName = ""
+    @State private var obligationAmount = ""
+
+    @State private var showingGoalSheet = false
+
+    @State private var contributingGoal: PlanGoal?
+    @State private var contributionAmount = ""
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.appBackground.ignoresSafeArea()
+
+                if !viewModel.hasBudget {
+                    Text("Create a budget first to build your plan.".localized)
+                        .foregroundColor(.appTextSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding()
+                } else if let plan = viewModel.plan {
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            allowanceCard(plan)
+                            if let error = viewModel.errorMessage {
+                                Text(error).font(.footnote).foregroundColor(.red)
+                            }
+                            obligationsSection(plan)
+                            goalsSection(plan)
+                        }
+                        .padding()
+                    }
+                } else {
+                    ProgressView().tint(.appAccent)
+                }
+            }
+            .navigationTitle("My plan".localized)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.appSurface, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Close".localized) { dismiss() }.tint(.appAccent)
+                }
+            }
+            .alert("Add obligation".localized, isPresented: $showingObligationAlert) {
+                TextField("Name (e.g. Rent)".localized, text: $obligationName)
+                TextField("Amount per month".localized, text: $obligationAmount).keyboardType(.decimalPad)
+                Button("Cancel".localized, role: .cancel) {}
+                Button("Save".localized) {
+                    let (n, a) = (obligationName, obligationAmount)
+                    Task { await viewModel.addObligation(name: n, amountText: a) }
+                }
+            }
+            .alert("Add to goal".localized, isPresented: Binding(
+                get: { contributingGoal != nil },
+                set: { if !$0 { contributingGoal = nil } }
+            )) {
+                TextField("Amount".localized, text: $contributionAmount).keyboardType(.decimalPad)
+                Button("Cancel".localized, role: .cancel) {}
+                Button("Save".localized) {
+                    if let goal = contributingGoal {
+                        let a = contributionAmount
+                        Task { await viewModel.contribute(to: goal, amountText: a) }
+                    }
+                }
+            }
+            .sheet(isPresented: $showingGoalSheet) {
+                AddGoalSheet { name, target, deadline in
+                    Task { await viewModel.addGoal(name: name, targetText: target, deadline: deadline) }
+                }
+            }
+        }
+        .task { await viewModel.load() }
+    }
+
+    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10, content: content)
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.appSurface)
+            .cornerRadius(16)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.appBorder, lineWidth: 1))
+    }
+
+    private func allowanceCard(_ plan: PersonalPlan) -> some View {
+        card {
+            Text("You can spend per day".localized)
+                .font(.subheadline).foregroundColor(.appTextSecondary)
+            Text("\(plan.dailyAllowance.formatted()) \(plan.currency)")
+                .font(.system(size: 34, weight: .bold)).foregroundColor(.white)
+            Text(String(format: "Days left_format".localized, plan.daysLeft, plan.remainingPool.formatted(), plan.currency))
+                .font(.footnote).foregroundColor(.appTextSecondary)
+            if let warning = statusMessage(plan.status) {
+                Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote).foregroundColor(.appAccent)
+            }
+        }
+    }
+
+    private func statusMessage(_ status: PersonalPlan.Status) -> String? {
+        switch status {
+        case .onTrack: return nil
+        case .overspent: return "You have overspent this month's limit.".localized
+        case .goalsTooAggressive: return "Your goals are too ambitious: contributions were reduced.".localized
+        case .obligationsExceedIncome: return "Your obligations exceed your income.".localized
+        }
+    }
+
+    private func obligationsSection(_ plan: PersonalPlan) -> some View {
+        card {
+            HStack {
+                Text("Fixed obligations".localized).font(.headline).foregroundColor(.white)
+                Spacer()
+                Button { obligationName = ""; obligationAmount = ""; showingObligationAlert = true } label: {
+                    Image(systemName: "plus.circle.fill")
+                }.tint(.appAccent)
+            }
+            if plan.obligations.isEmpty {
+                Text("Rent, utilities, loans — add what you must pay every month.".localized)
+                    .font(.footnote).foregroundColor(.appTextSecondary)
+            }
+            ForEach(plan.obligations) { o in
+                HStack {
+                    Text(o.name).foregroundColor(.white)
+                    Spacer()
+                    Text("\(o.amount.formatted()) \(plan.currency)").foregroundColor(.appTextSecondary)
+                    Button(role: .destructive) { Task { await viewModel.deleteObligation(o) } } label: {
+                        Image(systemName: "trash")
+                    }.tint(.appTextSecondary)
+                }
+                .font(.subheadline)
+            }
+        }
+    }
+
+    private func goalsSection(_ plan: PersonalPlan) -> some View {
+        card {
+            HStack {
+                Text("Goals".localized).font(.headline).foregroundColor(.white)
+                Spacer()
+                Button { showingGoalSheet = true } label: { Image(systemName: "plus.circle.fill") }.tint(.appAccent)
+            }
+            if plan.goals.isEmpty {
+                Text("Saving for a vacation or a gadget? Add a goal or tell the advisor in chat.".localized)
+                    .font(.footnote).foregroundColor(.appTextSecondary)
+            }
+            ForEach(plan.goals) { g in
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(g.name).foregroundColor(.white)
+                        Spacer()
+                        Text("\(g.savedAmount.formatted()) / \(g.targetAmount.formatted()) \(plan.currency)")
+                            .foregroundColor(.appTextSecondary)
+                    }
+                    ProgressView(value: g.progress).tint(.appAccent)
+                    Text(String(format: "Set aside_format".localized, g.monthlyContribution.formatted(), plan.currency))
+                        .font(.footnote).foregroundColor(.appTextSecondary)
+                    if !g.feasible, let by = g.achievableBy {
+                        Text(String(format: "Reached by_format".localized, by))
+                            .font(.footnote).foregroundColor(.appAccent)
+                    }
+                    HStack {
+                        Button("Add to goal".localized) { contributionAmount = ""; contributingGoal = g }
+                            .font(.footnote).tint(.appAccent)
+                        Spacer()
+                        Button(role: .destructive) { Task { await viewModel.deleteGoal(g) } } label: {
+                            Image(systemName: "trash")
+                        }.tint(.appTextSecondary)
+                    }
+                }
+                .font(.subheadline)
+                .padding(.vertical, 4)
+            }
+        }
+    }
+}
+
+private struct AddGoalSheet: View {
+    let onSave: (String, String, Date?) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var target = ""
+    @State private var hasDeadline = true
+    @State private var deadline = Calendar.current.date(byAdding: .month, value: 3, to: Date()) ?? Date()
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Goal name (e.g. Vacation)".localized, text: $name)
+                TextField("Target amount".localized, text: $target).keyboardType(.decimalPad)
+                Toggle("Deadline".localized, isOn: $hasDeadline)
+                if hasDeadline {
+                    DatePicker("Deadline".localized, selection: $deadline, in: Date().addingTimeInterval(86400)..., displayedComponents: .date)
+                }
+            }
+            .navigationTitle("New goal".localized)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Cancel".localized) { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Save".localized) {
+                        onSave(name, target, hasDeadline ? deadline : nil)
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || PlanViewModel.parseAmount(target) == nil)
+                }
             }
         }
     }

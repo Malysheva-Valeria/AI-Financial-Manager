@@ -22,6 +22,8 @@ class AdvisorViewModel: ObservableObject {
     @Published var messages: [ChatMessage] = []
     @Published var inputText: String = ""
     @Published var isLoading: Bool = false
+    /// Latest plan returned by the budget coach (nil until the user has a budget and chats).
+    @Published var plan: PersonalPlan?
     
     // MARK: - Use Case
 
@@ -42,6 +44,11 @@ class AdvisorViewModel: ObservableObject {
     }
     
     // MARK: - Actions
+
+    /// Re-reads the plan (e.g. after the plan sheet closes) so the allowance strip stays current.
+    func refreshPlan() async {
+        if let fresh = try? await AIAdvisorService().getPlan() { plan = fresh }
+    }
     
     func sendMessage() async {
         guard !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -61,6 +68,8 @@ class AdvisorViewModel: ObservableObject {
         do {
             let response = try await getAIAdviceUseCase.execute(query: userMessage)
             
+            if let plan = response.plan { self.plan = plan }
+
             // Add AI response
             messages.append(ChatMessage(
                 content: response.advice,
@@ -118,6 +127,81 @@ class PurchaseCheckViewModel: ObservableObject {
             result = try await useCase.execute(amount: amount)
         } catch NetworkError.httpError(404, _) {
             errorMessage = "Create a budget first to check purchases.".localized
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - Personal plan screen
+
+@MainActor
+class PlanViewModel: ObservableObject {
+    @Published var plan: PersonalPlan?
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+    @Published var hasBudget = true
+
+    private let service: AIAdvisorProtocol
+
+    convenience init() {
+        self.init(service: AIAdvisorService())
+    }
+
+    init(service: AIAdvisorProtocol) {
+        self.service = service
+    }
+
+    static func parseAmount(_ text: String) -> Decimal? {
+        let normalized = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        guard let value = Decimal(string: normalized), value > 0 else { return nil }
+        return value
+    }
+
+    func load() async {
+        await perform { self.plan = try await self.service.getPlan() }
+    }
+
+    func addObligation(name: String, amountText: String) async {
+        guard let amount = Self.parseAmount(amountText),
+              !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        await perform { self.plan = try await self.service.addObligation(name: name, amount: amount) }
+    }
+
+    func deleteObligation(_ obligation: PlanObligation) async {
+        await perform {
+            try await self.service.deleteObligation(id: obligation.id)
+            self.plan = try await self.service.getPlan()
+        }
+    }
+
+    func addGoal(name: String, targetText: String, deadline: Date?) async {
+        guard let target = Self.parseAmount(targetText),
+              !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        await perform { self.plan = try await self.service.addGoal(name: name, targetAmount: target, deadline: deadline) }
+    }
+
+    func contribute(to goal: PlanGoal, amountText: String) async {
+        guard let amount = Self.parseAmount(amountText) else { return }
+        await perform { self.plan = try await self.service.contributeToGoal(id: goal.id, amount: amount) }
+    }
+
+    func deleteGoal(_ goal: PlanGoal) async {
+        await perform {
+            try await self.service.deleteGoal(id: goal.id)
+            self.plan = try await self.service.getPlan()
+        }
+    }
+
+    private func perform(_ work: () async throws -> Void) async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            try await work()
+            hasBudget = true
+        } catch NetworkError.httpError(404, _) {
+            hasBudget = false
         } catch {
             errorMessage = error.localizedDescription
         }

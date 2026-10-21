@@ -29,6 +29,17 @@ final class MockAIAdvisorService: AIAdvisorProtocol {
     )
     var capturedAmount: Decimal?
 
+    var planToReturn = PersonalPlan(
+        currency: "UAH", income: 30000, obligations: [], obligationsTotal: 0, goals: [],
+        goalsMonthlyTotal: 0, dailyAllowance: 1000, remainingPool: 20000, daysLeft: 20, status: .onTrack
+    )
+    func getPlan() async throws -> PersonalPlan { planToReturn }
+    func addObligation(name: String, amount: Decimal) async throws -> PersonalPlan { planToReturn }
+    func deleteObligation(id: Int) async throws {}
+    func addGoal(name: String, targetAmount: Decimal, deadline: Date?) async throws -> PersonalPlan { planToReturn }
+    func contributeToGoal(id: Int, amount: Decimal) async throws -> PersonalPlan { planToReturn }
+    func deleteGoal(id: Int) async throws {}
+
     func validatePurchase(amount: Decimal) async throws -> PurchaseCheck {
         capturedAmount = amount
         if let error = errorToThrow { throw error }

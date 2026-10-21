@@ -10,6 +10,46 @@ import Foundation
 
 struct AIAdviceResponse {
     let advice: String
+    /// Present when the reply came from the budget coach (user has an active budget).
+    var plan: PersonalPlan? = nil
+}
+
+struct PlanObligation: Identifiable, Equatable {
+    let id: Int
+    let name: String
+    let amount: Decimal
+}
+
+struct PlanGoal: Identifiable, Equatable {
+    let id: Int
+    let name: String
+    let targetAmount: Decimal
+    let savedAmount: Decimal
+    let deadline: String?
+    let monthlyContribution: Decimal
+    let feasible: Bool
+    let achievableBy: String?
+    let progress: Double
+}
+
+struct PersonalPlan: Equatable {
+    enum Status: String {
+        case onTrack = "ON_TRACK"
+        case overspent = "OVERSPENT"
+        case goalsTooAggressive = "GOALS_TOO_AGGRESSIVE"
+        case obligationsExceedIncome = "OBLIGATIONS_EXCEED_INCOME"
+    }
+
+    let currency: String
+    let income: Decimal
+    let obligations: [PlanObligation]
+    let obligationsTotal: Decimal
+    let goals: [PlanGoal]
+    let goalsMonthlyTotal: Decimal
+    let dailyAllowance: Decimal
+    let remainingPool: Decimal
+    let daysLeft: Int
+    let status: Status
 }
 
 enum PurchaseVerdict: String {
@@ -30,4 +70,11 @@ struct PurchaseCheck {
 protocol AIAdvisorProtocol {
     func getAdvice(question: String) async throws -> AIAdviceResponse
     func validatePurchase(amount: Decimal) async throws -> PurchaseCheck
+
+    func getPlan() async throws -> PersonalPlan
+    func addObligation(name: String, amount: Decimal) async throws -> PersonalPlan
+    func deleteObligation(id: Int) async throws
+    func addGoal(name: String, targetAmount: Decimal, deadline: Date?) async throws -> PersonalPlan
+    func contributeToGoal(id: Int, amount: Decimal) async throws -> PersonalPlan
+    func deleteGoal(id: Int) async throws
 }

@@ -138,3 +138,27 @@
 "Wants left after" = "Wants left after";
 "Days left" = "Days left";
 "Create a budget first to check purchases." = "Create a budget first to check purchases.";
+
+/* MARK: - Personal plan */
+"Daily allowance_format" = "Daily allowance: %@ %@";
+"Days left_format" = "%d days left · %@ %@ left this month";
+"Set aside_format" = "Set aside %@ %@ per month";
+"Reached by_format" = "At this pace the goal is reached by %@";
+"My plan" = "My plan";
+"Create a budget first to build your plan." = "Create a budget first to build your plan.";
+"You can spend per day" = "You can spend per day";
+"You have overspent this month's limit." = "You have overspent this month's limit.";
+"Your goals are too ambitious: contributions were reduced." = "Your goals are too ambitious: contributions were reduced.";
+"Your obligations exceed your income." = "Your obligations exceed your income.";
+"Fixed obligations" = "Fixed obligations";
+"Rent, utilities, loans — add what you must pay every month." = "Rent, utilities, loans — add what you must pay every month.";
+"Goals" = "Goals";
+"Saving for a vacation or a gadget? Add a goal or tell the advisor in chat." = "Saving for a vacation or a gadget? Add a goal or tell the advisor in chat.";
+"Add obligation" = "Add obligation";
+"Name (e.g. Rent)" = "Name (e.g. Rent)";
+"Amount per month" = "Amount per month";
+"Add to goal" = "Add to goal";
+"Goal name (e.g. Vacation)" = "Goal name (e.g. Vacation)";
+"Target amount" = "Target amount";
+"Deadline" = "Deadline";
+"New goal" = "New goal";

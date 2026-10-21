@@ -10,10 +10,65 @@ import Foundation
 protocol AdvisorEndpointProtocol {
     func getAdvice(question: String) async throws -> GeneralAdviceResponse
     func validatePurchase(amount: Decimal) async throws -> ValidatePurchaseResponse
+    func planChat(message: String) async throws -> PlanChatResponseDTO
+    func getPlan() async throws -> PlanDTO
+    func addObligation(name: String, amount: Decimal) async throws -> PlanDTO
+    func deleteObligation(id: Int) async throws
+    func addGoal(name: String, targetAmount: Decimal, deadline: String?) async throws -> PlanDTO
+    func contributeToGoal(id: Int, amount: Decimal) async throws -> PlanDTO
+    func deleteGoal(id: Int) async throws
 }
 
 class AdvisorEndpoint: AdvisorEndpointProtocol {
     private let client = APIClient.shared
+
+    // MARK: Personal plan (maps to /api/v1/plan/*)
+
+    /// POST /api/v1/plan/chat — budget coach: records obligations/goals, recomputes plan, replies
+    func planChat(message: String) async throws -> PlanChatResponseDTO {
+        struct Request: Codable { let message: String }
+        return try await client.request("/plan/chat", method: .post, body: Request(message: message))
+    }
+
+    func getPlan() async throws -> PlanDTO {
+        try await client.request("/plan/")
+    }
+
+    func addObligation(name: String, amount: Decimal) async throws -> PlanDTO {
+        struct Request: Codable { let name: String; let amount: Decimal }
+        return try await client.request("/plan/obligations", method: .post, body: Request(name: name, amount: amount))
+    }
+
+    func deleteObligation(id: Int) async throws {
+        struct EmptyResponse: Codable {}
+        let _: EmptyResponse = try await client.request("/plan/obligations/\(id)", method: .delete)
+    }
+
+    func addGoal(name: String, targetAmount: Decimal, deadline: String?) async throws -> PlanDTO {
+        struct Request: Codable {
+            let name: String
+            let targetAmount: Decimal
+            let deadline: String?
+            enum CodingKeys: String, CodingKey {
+                case name, deadline
+                case targetAmount = "target_amount"
+            }
+        }
+        return try await client.request(
+            "/plan/goals", method: .post,
+            body: Request(name: name, targetAmount: targetAmount, deadline: deadline)
+        )
+    }
+
+    func contributeToGoal(id: Int, amount: Decimal) async throws -> PlanDTO {
+        struct Request: Codable { let amount: Decimal }
+        return try await client.request("/plan/goals/\(id)/contribute", method: .post, body: Request(amount: amount))
+    }
+
+    func deleteGoal(id: Int) async throws {
+        struct EmptyResponse: Codable {}
+        let _: EmptyResponse = try await client.request("/plan/goals/\(id)", method: .delete)
+    }
 
     /// POST /api/v1/advisor/validate-purchase
     /// Check whether a planned purchase fits the remaining WANTS budget
@@ -75,5 +130,79 @@ struct ValidatePurchaseResponse: Codable {
         case safeToSpendDailyBefore = "safe_to_spend_daily_before"
         case safeToSpendDailyAfter = "safe_to_spend_daily_after"
         case daysLeft = "days_left"
+    }
+}
+
+// MARK: - Plan DTOs — match /api/v1/plan/*
+
+struct PlanChatResponseDTO: Codable {
+    let reply: String
+    let plan: PlanDTO
+}
+
+struct PlanDTO: Codable {
+    struct Obligation: Codable {
+        let id: Int
+        let name: String
+        let amount: Decimal
+    }
+
+    struct Goal: Codable {
+        let id: Int
+        let name: String
+        let targetAmount: Decimal
+        let savedAmount: Decimal
+        let deadline: String?
+        let monthlyContribution: Decimal
+        let feasible: Bool
+        let achievableBy: String?
+        let progress: Double
+
+        enum CodingKeys: String, CodingKey {
+            case id, name, deadline, feasible, progress
+            case targetAmount = "target_amount"
+            case savedAmount = "saved_amount"
+            case monthlyContribution = "monthly_contribution"
+            case achievableBy = "achievable_by"
+        }
+    }
+
+    let currency: String
+    let income: Decimal
+    let obligations: [Obligation]
+    let obligationsTotal: Decimal
+    let goals: [Goal]
+    let goalsMonthlyTotal: Decimal
+    let dailyAllowance: Decimal
+    let remainingPool: Decimal
+    let daysLeft: Int
+    let status: String
+
+    enum CodingKeys: String, CodingKey {
+        case currency, income, obligations, goals, status
+        case obligationsTotal = "obligations_total"
+        case goalsMonthlyTotal = "goals_monthly_total"
+        case dailyAllowance = "daily_allowance"
+        case remainingPool = "remaining_pool"
+        case daysLeft = "days_left"
+    }
+
+    func toDomain() -> PersonalPlan {
+        PersonalPlan(
+            currency: currency,
+            income: income,
+            obligations: obligations.map { PlanObligation(id: $0.id, name: $0.name, amount: $0.amount) },
+            obligationsTotal: obligationsTotal,
+            goals: goals.map {
+                PlanGoal(id: $0.id, name: $0.name, targetAmount: $0.targetAmount, savedAmount: $0.savedAmount,
+                         deadline: $0.deadline, monthlyContribution: $0.monthlyContribution,
+                         feasible: $0.feasible, achievableBy: $0.achievableBy, progress: $0.progress)
+            },
+            goalsMonthlyTotal: goalsMonthlyTotal,
+            dailyAllowance: dailyAllowance,
+            remainingPool: remainingPool,
+            daysLeft: daysLeft,
+            status: PersonalPlan.Status(rawValue: status) ?? .onTrack
+        )
     }
 }

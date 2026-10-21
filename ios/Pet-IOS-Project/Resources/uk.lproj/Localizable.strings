@@ -134,3 +134,27 @@
 "Wants left after" = "Залишок «бажань» після";
 "Days left" = "Днів залишилось";
 "Create a budget first to check purchases." = "Спочатку створіть бюджет, щоб перевіряти покупки.";
+
+/* MARK: - Personal plan */
+"Daily allowance_format" = "Можна витрачати на день: %@ %@";
+"Days left_format" = "Залишилось днів: %d · на місяць лишилось %@ %@";
+"Set aside_format" = "Відкладати %@ %@ на місяць";
+"Reached by_format" = "З таким темпом ціль буде досягнута до %@";
+"My plan" = "Мій план";
+"Create a budget first to build your plan." = "Спочатку створіть бюджет, щоб скласти план.";
+"You can spend per day" = "Можна витрачати на день";
+"You have overspent this month's limit." = "Ви перевитратили ліміт цього місяця.";
+"Your goals are too ambitious: contributions were reduced." = "Цілі занадто амбітні: внески зменшено.";
+"Your obligations exceed your income." = "Обов'язкові платежі перевищують дохід.";
+"Fixed obligations" = "Обов'язкові платежі";
+"Rent, utilities, loans — add what you must pay every month." = "Оренда, комуналка, кредити — додайте те, що треба платити щомісяця.";
+"Goals" = "Цілі";
+"Saving for a vacation or a gadget? Add a goal or tell the advisor in chat." = "Накопичуєте на відпустку чи гаджет? Додайте ціль або розкажіть радникові в чаті.";
+"Add obligation" = "Додати платіж";
+"Name (e.g. Rent)" = "Назва (напр. Оренда)";
+"Amount per month" = "Сума на місяць";
+"Add to goal" = "Внести в ціль";
+"Goal name (e.g. Vacation)" = "Назва цілі (напр. Відпустка)";
+"Target amount" = "Цільова сума";
+"Deadline" = "Дедлайн";
+"New goal" = "Нова ціль";
