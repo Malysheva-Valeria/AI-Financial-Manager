@@ -2,11 +2,18 @@ import json
 import re
 import structlog
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
 from app.application.use_cases.plan.build_plan import build_plan
+from app.application.use_cases.plan.cash import (
+    WALLET_LOOKBACK_DAYS,
+    is_cash_expense,
+    is_withdrawal,
+    period_cash_spent,
+    wallet,
+)
 from app.application.use_cases.plan.forecast import (
     analyze_history,
     detect_recurring,
@@ -21,6 +28,8 @@ from app.domain.interfaces.repositories import (
 from app.infrastructure.persistence.plan_model import GoalModel, ObligationModel
 from app.infrastructure.persistence.transaction_model import (
     BudgetCategoryEnum,
+    TransactionModel,
+    TransactionSourceEnum,
     TransactionTypeEnum,
 )
 
@@ -72,7 +81,7 @@ class PlanService:
 
         obligations = self.plan_repo.list_obligations(user_id)
         goals = self.plan_repo.list_goals(user_id)
-        spent, top = self._flexible_spending(user_id, budget, obligations, today)
+        spent, top, cash = self._flexible_spending(user_id, budget, obligations, today)
 
         plan = build_plan(
             income=budget.monthly_income,
@@ -89,6 +98,7 @@ class PlanService:
             period_end=budget.period_end_date,
         )
         plan["top_expenses"] = top
+        plan["cash"] = cash
 
         h_start, h_end = history_window(today)
         history_txs = self.transaction_repo.get_by_user_between(user_id, h_start, h_end)
@@ -99,14 +109,18 @@ class PlanService:
         return plan
 
     def _flexible_spending(self, user_id, budget, obligations, today):
-        """Everyday spending so far: excludes savings and payments that match an obligation name."""
+        """
+        Everyday spending so far. Excludes savings, payments matching an obligation name and ATM
+        withdrawals (cash moves to the wallet); cash spending is estimated by use_cases.plan.cash.
+        """
         names = [o.name.lower() for o in obligations]
         spent = Decimal("0")
         by_desc: dict[str, Decimal] = defaultdict(Decimal)
         counts: dict[str, int] = defaultdict(int)
         txs = self.transaction_repo.get_by_user_between(user_id, budget.period_start_date, today)
+        cash_expenses: list = []
         for t in txs:
-            if t.transaction_type != TransactionTypeEnum.EXPENSE:
+            if t.transaction_type != TransactionTypeEnum.EXPENSE or is_withdrawal(t):
                 continue
             if t.category == BudgetCategoryEnum.SAVINGS:
                 continue
@@ -114,14 +128,40 @@ class PlanService:
             if any(n and n in desc for n in names):
                 continue
             amount = abs(t.amount)
+            if is_cash_expense(t):
+                cash_expenses.append(t)  # counted via the cash estimate below
+                continue
             spent += amount
             key = desc or "—"
             by_desc[key] += amount
             counts[key] += 1
+
+        cash_txs = cash_expenses + [t for t in txs if is_withdrawal(t)]
+        period_cash = period_cash_spent(cash_txs, today)
+        spent += period_cash["spent"]
+        for t in cash_expenses:
+            key = (t.description or "").strip().lower() or "—"
+            by_desc[key] += abs(t.amount)
+            counts[key] += 1
+        unlogged_period = max(period_cash["assumed"] - period_cash["logged"], Decimal("0"))
+        if unlogged_period > 0:
+            by_desc["cash (not logged)"] += unlogged_period
+            counts["cash (not logged)"] += 1
+
+        wallet_txs = self.transaction_repo.get_by_user_between(
+            user_id, today - timedelta(days=WALLET_LOOKBACK_DAYS), today
+        )
+        w = wallet(wallet_txs, today)
+        cash = {
+            "withdrawn_this_period": float(period_cash["withdrawn"]),
+            "logged_this_period": float(period_cash["logged"]),
+            "unlogged_this_period": float(unlogged_period),
+            "on_hand": float(w["on_hand"].quantize(Decimal("0.01"))),
+        }
         top = sorted(by_desc.items(), key=lambda kv: kv[1], reverse=True)[:5]
         return spent, [
             {"description": d, "total": float(v), "count": counts[d]} for d, v in top
-        ]
+        ], cash
 
     # ------------------------------------------------------- obligations/goals
 
@@ -140,6 +180,19 @@ class PlanService:
         return self.plan_repo.add_goal(GoalModel(
             user_id=user_id, name=name.strip()[:100], target_amount=_money(target_amount),
             saved_amount=saved, deadline=deadline,
+        ))
+
+    def log_cash_expense(self, user_id: int, description: str, amount, category=None) -> TransactionModel:
+        cat = BudgetCategoryEnum.NEEDS if str(category).upper() == "NEEDS" else BudgetCategoryEnum.WANTS
+        return self.transaction_repo.add(TransactionModel(
+            user_id=user_id,
+            amount=_money(amount),
+            description=(description.strip() or "Cash")[:255],
+            category=cat,
+            transaction_type=TransactionTypeEnum.EXPENSE,
+            source=TransactionSourceEnum.MANUAL,
+            payment_method="CASH",
+            transaction_date=date.today(),
         ))
 
     def contribute(self, user_id: int, goal_id: int, amount) -> Optional[GoalModel]:
@@ -216,6 +269,9 @@ class PlanService:
                         raise ValueError("goal not found")
                     g = self.contribute(user_id, target.id, a["amount"])
                     applied.append({"type": kind, "name": g.name, "amount": float(_money(a["amount"]))})
+                elif kind == "log_cash_expense":
+                    t = self.log_cash_expense(user_id, str(a["description"]), a["amount"], a.get("category"))
+                    applied.append({"type": kind, "name": t.description, "amount": float(abs(t.amount))})
                 else:
                     continue
             except (KeyError, ValueError, TypeError) as exc:
@@ -291,6 +347,12 @@ class PlanService:
                 parts.append("Зараз ви витрачаєте більше, ніж заробляєте, тож накопичити не вдається — потрібно скоротити витрати."
                              if uk else
                              "You currently spend more than you earn, so saving isn't happening yet — expenses need to come down.")
+        cash = plan.get("cash") or {}
+        if cash.get("unlogged_this_period", 0) > 0:
+            parts.append((f"Ви зняли готівку, але записали лише частину витрат: ще ~{cash['unlogged_this_period']:.0f} {cur} "
+                          "вважаю витраченими. Розкажіть, на що пішла готівка." if uk else
+                          f"You withdrew cash but logged only part of it: ~{cash['unlogged_this_period']:.0f} {cur} "
+                          "is assumed spent. Tell me what the cash went on."))
         if plan["top_expenses"]:
             t = plan["top_expenses"][0]
             parts.append((f"Найбільше йде на «{t['description']}» ({t['total']:.0f} {cur}) — тут найлегше заощадити."

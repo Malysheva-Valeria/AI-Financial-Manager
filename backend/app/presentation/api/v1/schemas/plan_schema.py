@@ -27,6 +27,13 @@ class ObligationItem(BaseModel):
     amount: float
 
 
+class CashSummary(BaseModel):
+    withdrawn_this_period: float
+    logged_this_period: float
+    unlogged_this_period: float
+    on_hand: float
+
+
 class GoalForecast(BaseModel):
     planned_date: Optional[str] = None
     realistic_date: Optional[str] = None
@@ -85,6 +92,7 @@ class PlanResponse(BaseModel):
     status: str
     top_expenses: list[TopExpense]
     history: Optional[HistorySummary] = None
+    cash: Optional[CashSummary] = None
     suggested_obligations: list[SuggestedObligation] = []
 
 

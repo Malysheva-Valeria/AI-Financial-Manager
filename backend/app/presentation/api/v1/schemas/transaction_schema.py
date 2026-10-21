@@ -15,12 +15,23 @@ class TransactionCreate(BaseModel):
     category: Optional[str] = Field(None, description="NEEDS, WANTS, SAVINGS. AI categorizes if omitted.")
     description: Optional[str] = Field(None, max_length=255)
     transaction_date: Optional[date] = Field(None, description="Date of transaction (defaults to today)")
+    payment_method: Optional[str] = Field(None, description="CARD or CASH (default CARD; CASH_MANUAL source implies CASH)")
 
     @field_validator("amount")
     @classmethod
     def amount_not_zero(cls, v: float) -> float:
         if v == 0:
             raise ValueError("Amount cannot be zero")
+        return v
+
+    @field_validator("payment_method")
+    @classmethod
+    def validate_payment_method(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        v = v.upper()
+        if v not in ("CARD", "CASH"):
+            raise ValueError("payment_method must be CARD or CASH")
         return v
 
     @field_validator("type")
@@ -58,6 +69,7 @@ class TransactionResponse(BaseModel):
     created_at: str
     updated_at: str
     is_ai_categorized: bool = False
+    payment_method: str = "CARD"
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -32,6 +32,10 @@ _MCC_RULES: list[tuple[range, str]] = [
 ]
 
 
+# MCC 6010 / 6011: manual / ATM cash disbursement
+_CASH_WITHDRAWAL_MCCS = (6010, 6011)
+
+
 def _mcc_to_category(mcc: int, amount: Decimal) -> str:
     if amount > 0:
         return "SAVINGS"
@@ -102,6 +106,9 @@ class SyncBankTransactionsUseCase:
             "category": category,
             "transaction_type": transaction_type,
             "source": "MONOBANK",
+            "payment_method": (
+                "CASH_WITHDRAWAL" if amount < 0 and mcc in _CASH_WITHDRAWAL_MCCS else "CARD"
+            ),
             "mono_transaction_id": mono_id,
             "transaction_date": transaction_date,
             "is_ai_categorized": False,

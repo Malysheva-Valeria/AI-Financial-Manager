@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
 
+from app.application.use_cases.plan.cash import is_cash_expense, is_withdrawal
 from app.infrastructure.persistence.transaction_model import (
     BudgetCategoryEnum,
     TransactionTypeEnum,
@@ -44,17 +45,26 @@ def analyze_history(transactions: list, today: date) -> Optional[dict]:
     do not reduce the surplus.
     """
     months: dict[tuple[int, int], dict[str, Decimal]] = defaultdict(
-        lambda: {"income": Decimal("0"), "expense": Decimal("0")}
+        lambda: {"income": Decimal("0"), "expense": Decimal("0"),
+                 "cash_logged": Decimal("0"), "withdrawn": Decimal("0")}
     )
     for t in transactions:
         if t.transaction_date is None:
             continue
         bucket = months[_month_key(t.transaction_date)]
         amount = abs(t.amount)
-        if t.transaction_type == TransactionTypeEnum.INCOME:
+        if is_withdrawal(t):
+            bucket["withdrawn"] += amount      # cash wallet top-up, counted below
+        elif t.transaction_type == TransactionTypeEnum.INCOME:
             bucket["income"] += amount
         elif t.category != BudgetCategoryEnum.SAVINGS:
-            bucket["expense"] += amount
+            if is_cash_expense(t):
+                bucket["cash_logged"] += amount
+            else:
+                bucket["expense"] += amount
+    # Fully elapsed months: cash spent = whichever is larger, logged or withdrawn.
+    for bucket in months.values():
+        bucket["expense"] += max(bucket["cash_logged"], bucket["withdrawn"])
 
     if not months:
         return None
@@ -78,6 +88,8 @@ def detect_recurring(transactions: list, known_names: list[str]) -> list[dict]:
     groups: dict[str, list] = defaultdict(list)
     for t in transactions:
         if t.transaction_type != TransactionTypeEnum.EXPENSE or t.transaction_date is None:
+            continue
+        if is_withdrawal(t):
             continue
         key = normalize(t.description)
         if key:

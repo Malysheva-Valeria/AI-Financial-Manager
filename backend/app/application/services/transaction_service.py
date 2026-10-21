@@ -33,6 +33,7 @@ def _to_response_dict(t: TransactionModel) -> dict:
         "created_at": t.created_at.isoformat(),
         "updated_at": t.created_at.isoformat(),
         "is_ai_categorized": t.is_ai_categorized,
+        "payment_method": t.payment_method,
     }
 
 
@@ -110,6 +111,8 @@ class TransactionService:
             from app.application.use_cases.transactions.create_transaction import _CATEGORY_MAP
             raw = str(update_data["category"]).upper()
             t.category = _CATEGORY_MAP.get(raw, t.category)
+        if update_data.get("payment_method") in ("CARD", "CASH"):
+            t.payment_method = update_data["payment_method"]
         if "transaction_date" in update_data:
             t.transaction_date = update_data["transaction_date"]
 

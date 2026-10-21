@@ -339,3 +339,82 @@ def test_plan_includes_forecast_and_suggestions(session):
     assert plan["history"]["avg_monthly_surplus"] == 10000.0
     assert plan["goals"][0]["forecast"]["realistic_date"] is not None
     assert [s["name"] for s in plan["suggested_obligations"]] == ["rent flat"]
+
+
+# ---------------------------------------------------------------------- cash
+
+from app.application.use_cases.plan.cash import period_cash_spent, wallet  # noqa: E402
+from app.application.use_cases.transactions.create_transaction import resolve_payment_method  # noqa: E402
+
+
+def _c(amount, ttype, day, method, desc="x", cat=BudgetCategoryEnum.WANTS):
+    t = _t(amount, ttype, desc, day, cat)
+    t.payment_method = method
+    return t
+
+
+class TestCash:
+    def test_withdrawal_is_amortised_over_14_days(self):
+        w = _c(-1400, E, date(2026, 9, 1), "CASH_WITHDRAWAL")
+        assert period_cash_spent([w], date(2026, 9, 8))["spent"] == D("700")
+        assert period_cash_spent([w], date(2026, 9, 30))["spent"] == D("1400")
+        assert period_cash_spent([w], date(2026, 9, 1))["spent"] == D("0")
+
+    def test_diligent_logging_wins_over_assumption(self):
+        w = _c(-1000, E, date(2026, 9, 1), "CASH_WITHDRAWAL")
+        logged = _c(-900, E, date(2026, 9, 2), "CASH")
+        assert period_cash_spent([w, logged], date(2026, 9, 3))["spent"] == D("900")
+
+    def test_wallet_on_hand_and_unlogged(self):
+        w = _c(-2000, E, date(2026, 9, 1), "CASH_WITHDRAWAL")
+        logged = _c(-300, E, date(2026, 9, 5), "CASH")
+        got = wallet([w, logged], date(2026, 9, 8))   # assumed 1000, logged 300
+        assert got["on_hand"] == D("1000")
+        assert got["unlogged"] == D("700")
+
+    def test_cash_income_tops_up_wallet(self):
+        inc = _c(500, I, date(2026, 9, 1), "CASH")
+        assert wallet([inc], date(2026, 9, 2))["on_hand"] == D("500")
+
+    def test_resolve_payment_method(self):
+        assert resolve_payment_method({}) == "CARD"
+        assert resolve_payment_method({"source": "CASH_MANUAL"}) == "CASH"
+        assert resolve_payment_method({"payment_method": "cash"}) == "CASH"
+        assert resolve_payment_method({"payment_method": "bogus", "source": "MONOBANK"}) == "CARD"
+
+    def test_history_counts_withdrawal_instead_of_double_counting(self):
+        txs = [
+            _c(20000, I, date(2026, 9, 5), "CARD"),
+            _c(-3000, E, date(2026, 9, 6), "CASH_WITHDRAWAL"),
+            _c(-1000, E, date(2026, 9, 7), "CASH"),    # logged part of the withdrawn cash
+            _c(-5000, E, date(2026, 9, 8), "CARD"),
+        ]
+        h = analyze_history(txs, date(2026, 10, 21))
+        assert h["avg_monthly_expense"] == 8000.0   # 5000 card + max(1000 logged, 3000 withdrawn)
+
+
+def test_plan_counts_cash_and_exposes_wallet(session):
+    svc = _service(session, FakeAI())
+    today = date.today()
+    start = today.replace(day=1)
+    d = max(start, today - timedelta(days=20))
+    session.add(_c(-2800, E, d, "CASH_WITHDRAWAL", "ATM"))
+    session.add(_c(-100, E, today, "CASH", "Market", BudgetCategoryEnum.NEEDS))
+    session.add(_c(-400, E, today, "CARD", "Cafe"))
+    session.commit()
+    plan = svc.get_plan(1)
+    cash = plan["cash"]
+    assert cash["withdrawn_this_period"] == 2800.0
+    assert cash["logged_this_period"] == 100.0
+    assert cash["unlogged_this_period"] > 0
+    assert plan["spent_flexible"] >= 400 + 100   # ATM itself is not double-counted as full spend
+    assert plan["spent_flexible"] <= 400 + 2800
+    assert cash["on_hand"] == pytest.approx(2800 - max(100, 2800 * min((today - d).days / 14, 1)), abs=0.01)
+
+
+def test_chat_can_log_cash_expense(session):
+    ai = FakeAI(actions=[{"type": "log_cash_expense", "description": "Market", "amount": 250, "category": "NEEDS"}], reply="ok")
+    svc = _service(session, ai)
+    out = svc.chat(1, "купив на ринку за 250 готівкою")
+    assert out["applied"][0]["type"] == "log_cash_expense"
+    assert out["plan"]["cash"]["logged_this_period"] == 250.0

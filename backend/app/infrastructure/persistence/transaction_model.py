@@ -107,6 +107,15 @@ class TransactionModel(SQLModel, table=True):
         description="Whether category was predicted by AI"
     )
 
+    # How the money moved: CARD (default), CASH (paid/received in cash),
+    # CASH_WITHDRAWAL (ATM cash-out: money moves to the cash wallet, not spending)
+    payment_method: str = Field(
+        default="CARD",
+        sa_column=Column(String(20), nullable=False, server_default="CARD"),
+        max_length=20,
+        description="CARD / CASH / CASH_WITHDRAWAL"
+    )
+
     # User-specified date (when the transaction actually occurred)
     transaction_date: Optional[date] = Field(
         default=None,

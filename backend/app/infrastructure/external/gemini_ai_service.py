@@ -249,6 +249,7 @@ Allowed actions (JSON objects):
 - {{"type":"add_goal","name":str,"target_amount":number,"deadline":"YYYY-MM-DD"|null,"saved_amount":number}}
 - {{"type":"remove_goal","name":str}}
 - {{"type":"contribute_goal","name":str,"amount":number}}   money the user just put aside
+- {{"type":"log_cash_expense","description":str,"amount":number,"category":"NEEDS"|"WANTS"}}   something the user says they paid for in CASH
 
 Questions ("can I buy...", "where can I save") need NO action. Reply with JSON: {{"actions":[...]}}
 
@@ -284,6 +285,7 @@ User message: {message}"""
             "status": plan["status"],
             "biggest_everyday_expenses": plan["top_expenses"],
             "bank_history_avg_per_month": plan.get("history"),
+            "cash": plan.get("cash"),
             "possible_untracked_obligations": plan.get("suggested_obligations"),
             "changes_just_applied": applied,
             "changes_rejected": rejected,
@@ -296,7 +298,9 @@ while saving, how much to set aside and when, which purchases to skip or delay, 
 (use biggest_everyday_expenses). If a goal is not feasible, say so and offer the achievable date
 or a smaller target. Each goal has forecast.realistic_date (when the user will
 actually reach it at their real saving pace from bank data) and forecast.on_pace — tell them when they will
-accumulate the sum and whether that meets the deadline. If possible_untracked_obligations is non-empty, offer to add them. If changes were applied, confirm them first. If the user needs information
+accumulate the sum and whether that meets the deadline. Bank data does not show cash purchases: if cash.unlogged_this_period is large, ask what the
+withdrawn cash was spent on (user can answer in chat and it will be recorded), and mention cash.on_hand as money in the wallet
+that counts toward the daily budget. If possible_untracked_obligations is non-empty, offer to add them. If changes were applied, confirm them first. If the user needs information
 you don't have (e.g. a goal's deadline or amount), ask one short question.
 
 FACTS: {json.dumps(facts, ensure_ascii=False)}

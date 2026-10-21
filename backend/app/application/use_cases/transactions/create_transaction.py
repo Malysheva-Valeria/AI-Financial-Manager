@@ -23,6 +23,17 @@ _CATEGORY_MAP = {
 }
 
 
+PAYMENT_METHODS = ("CARD", "CASH", "CASH_WITHDRAWAL")
+
+
+def resolve_payment_method(data: dict) -> str:
+    """Explicit payment_method wins; legacy source CASH_MANUAL means cash; otherwise card."""
+    explicit = str(data.get("payment_method") or "").upper()
+    if explicit in PAYMENT_METHODS:
+        return explicit
+    return "CASH" if str(data.get("source", "")).upper() == "CASH_MANUAL" else "CARD"
+
+
 class CreateTransactionUseCase:
     def __init__(self, transaction_repo: ITransactionRepository):
         self.transaction_repo = transaction_repo
@@ -59,6 +70,7 @@ class CreateTransactionUseCase:
             is_ai_categorized=bool(transaction_data.get("is_ai_categorized", False)),
             transaction_date=transaction_date,
             mono_transaction_id=transaction_data.get("mono_transaction_id"),
+            payment_method=resolve_payment_method(transaction_data),
         )
 
         return self.transaction_repo.add(model)
