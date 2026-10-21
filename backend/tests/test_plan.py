@@ -435,3 +435,54 @@ def test_bank_imported_transaction_keeps_amount_and_date(session):
         t.id, 1, {"amount": 5, "description": "Renamed", "category": "NEEDS", "transaction_date": date(2026, 9, 9)}))
     assert out["amount"] == -100.0 and out["transaction_date"] == "2026-09-01"
     assert out["description"] == "Renamed" and out["category"] == "NEEDS"
+
+
+# ------------------------------------------------------------ offline parser
+
+from app.application.use_cases.plan.rule_parser import parse_message  # noqa: E402
+
+
+class TestRuleParser:
+    TODAY = date(2026, 10, 21)
+
+    def parse(self, text, goals=()):
+        return parse_message(text, list(goals), self.TODAY)
+
+    def test_obligation_uk(self):
+        a = self.parse("Додай обов'язковий платіж інтернет 300 грн на місяць")
+        assert a == [{"type": "add_obligation", "name": "Інтернет", "amount": 300.0}]
+
+    def test_obligation_en_with_spaced_amount(self):
+        a = self.parse("add rent 12 000 per month")
+        assert a[0]["type"] == "add_obligation" and a[0]["amount"] == 12000.0
+
+    def test_goal_with_months(self):
+        a = self.parse("ціль відпустка 30000 за 5 місяців")
+        assert a[0]["type"] == "add_goal" and a[0]["name"] == "Відпустка" and a[0]["target_amount"] == 30000.0
+        assert a[0]["deadline"] == (self.TODAY + timedelta(days=152)).isoformat()
+
+    def test_goal_with_iso_date(self):
+        a = self.parse("goal laptop 50000 by 2027-03-01")
+        assert a[0]["deadline"] == "2027-03-01"
+
+    def test_cash_expense(self):
+        a = self.parse("купив на ринку за 250 готівкою")
+        assert a[0]["type"] == "log_cash_expense" and a[0]["amount"] == 250.0 and a[0]["category"] == "NEEDS"
+
+    def test_contribute_matches_existing_goal_despite_case_ending(self):
+        a = self.parse("відклав 2000 на відпустку", goals=["Відпустка"])
+        assert a == [{"type": "contribute_goal", "name": "Відпустка", "amount": 2000.0}]
+        assert self.parse("відклав 2000 на машину", goals=["Відпустка"]) == []
+
+    def test_questions_and_numberless_text_do_nothing(self):
+        assert self.parse("Скільки я можу витрачати на день?") == []
+        assert self.parse("Чи можу я купити телефон за 15000?") == []
+        assert self.parse("привіт") == []
+
+
+def test_chat_without_ai_key_uses_rule_parser(session):
+    class NoKeyAI:
+        client = None
+    out = _service(session, NoKeyAI()).chat(1, "платіж інтернет 300")
+    assert out["applied"][0]["type"] == "add_obligation"
+    assert out["plan"]["obligations_total"] == 300.0

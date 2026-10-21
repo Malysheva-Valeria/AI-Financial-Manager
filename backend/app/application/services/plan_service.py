@@ -14,6 +14,7 @@ from app.application.use_cases.plan.cash import (
     period_cash_spent,
     wallet,
 )
+from app.application.use_cases.plan.rule_parser import parse_message
 from app.application.use_cases.plan.forecast import (
     analyze_history,
     detect_recurring,
@@ -222,6 +223,9 @@ class PlanService:
         return {"reply": reply, "applied": applied, "plan": plan}
 
     def _extract_actions(self, message: str, plan: dict) -> list[dict]:
+        # No AI configured (no Gemini key): fall back to the conservative phrase parser.
+        if getattr(self.ai, "client", True) is None:
+            return parse_message(message, [g["name"] for g in plan.get("goals", [])])
         extractor = getattr(self.ai, "extract_plan_actions", None)
         if not extractor:
             return []
