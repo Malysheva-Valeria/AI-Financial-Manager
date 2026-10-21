@@ -175,3 +175,15 @@
 "Cash on hand_format" = "About %@ %@ in your cash wallet";
 "Cash unlogged_format" = "About %@ %@ of withdrawn cash is not logged and is assumed spent. Tell the advisor what it went on.";
 "Based on your plan" = "Based on your plan";
+
+/* MARK: - Statistics */
+"Statistics" = "Statistics";
+"No transactions this month." = "No transactions this month.";
+"Net" = "Net";
+"Needs" = "Needs";
+"Wants" = "Wants";
+"Savings" = "Savings";
+"Where the money went" = "Where the money went";
+"No expenses yet." = "No expenses yet.";
+"Daily expenses" = "Daily expenses";
+"Budget history" = "Budget history";

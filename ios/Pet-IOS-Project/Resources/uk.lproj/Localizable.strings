@@ -171,3 +171,15 @@
 "Cash on hand_format" = "Приблизно %@ %@ у вашому гаманці з готівкою";
 "Cash unlogged_format" = "Приблизно %@ %@ знятої готівки не записано — вважаю витраченими. Розкажіть радникові, на що вони пішли.";
 "Based on your plan" = "За вашим планом";
+
+/* MARK: - Statistics */
+"Statistics" = "Статистика";
+"No transactions this month." = "Цього місяця транзакцій немає.";
+"Net" = "Баланс";
+"Needs" = "Потреби";
+"Wants" = "Бажання";
+"Savings" = "Заощадження";
+"Where the money went" = "Куди пішли гроші";
+"No expenses yet." = "Витрат поки немає.";
+"Daily expenses" = "Витрати по днях";
+"Budget history" = "Історія бюджетів";

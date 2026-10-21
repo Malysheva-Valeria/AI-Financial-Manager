@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		40FE922B2C0F2C4A48188D27 /* StatsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 308CAEC121BAE40FD8B0595E /* StatsViewModelTests.swift */; };
+		AB4A6F07BE555817B20005F5 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 477297738388A2FE6A260E9B /* StatsView.swift */; };
+		4E050D13A1B5F9E04105CE28 /* StatsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53DA7A07C447068AA4C0BC98 /* StatsViewModel.swift */; };
+		4F9F26C42B9003F6BF671170 /* StatsEndpoint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F50FE48B24C123ED16D8115 /* StatsEndpoint.swift */; };
 		9E51FD8DE7794DCCB242A75B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D79670332F1A460D00FF58D0 /* Assets.xcassets */; };
 		7EBD9F5452176A150B65E29D /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = D79670342F1A460D00FF58D0 /* Localizable.strings */; };
 		1C3012C0FF50AFDDA41D7B09 /* String+Localized.swift in Sources */ = {isa = PBXBuildFile; fileRef = 346C04CE65377815DBDDF084 /* String+Localized.swift */; };
@@ -122,6 +126,10 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		308CAEC121BAE40FD8B0595E /* StatsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsViewModelTests.swift; sourceTree = "<group>"; };
+		477297738388A2FE6A260E9B /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
+		53DA7A07C447068AA4C0BC98 /* StatsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsViewModel.swift; sourceTree = "<group>"; };
+		8F50FE48B24C123ED16D8115 /* StatsEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsEndpoint.swift; sourceTree = "<group>"; };
 		53CBF70194AD43E19ABA44C6 /* Production.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Production.xcconfig; sourceTree = "<group>"; };
 		3C2395E60E13E7651A75A9A3 /* Development.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Development.xcconfig; sourceTree = "<group>"; };
 		11A341B68FDAD6CCF632DDEE /* Staging.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Staging.xcconfig; sourceTree = "<group>"; };
@@ -408,6 +416,7 @@
 		D7966FBB2F1A460D00FF58D0 /* Endpoints */ = {
 			isa = PBXGroup;
 			children = (
+				8F50FE48B24C123ED16D8115 /* StatsEndpoint.swift */,
 				D7966FB72F1A460D00FF58D0 /* AdvisorEndpoint.swift */,
 				D7966FB92F1A460D00FF58D0 /* BudgetEndpoint.swift */,
 				D7966FBA2F1A460D00FF58D0 /* TransactionEndpoint.swift */,
@@ -703,6 +712,7 @@
 		D796700F2F1A460D00FF58D0 /* ViewModels */ = {
 			isa = PBXGroup;
 			children = (
+				53DA7A07C447068AA4C0BC98 /* StatsViewModel.swift */,
 				D796700E2F1A460D00FF58D0 /* BudgetViewModel.swift */,
 			);
 			path = ViewModels;
@@ -711,6 +721,7 @@
 		D79670122F1A460D00FF58D0 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				477297738388A2FE6A260E9B /* StatsView.swift */,
 				D79670112F1A460D00FF58D0 /* BudgetView.swift */,
 			);
 			path = Views;
@@ -955,6 +966,7 @@
 		BD92585E2DAB747FC9DB33C0 /* ViewModelTests */ = {
 			isa = PBXGroup;
 			children = (
+				308CAEC121BAE40FD8B0595E /* StatsViewModelTests.swift */,
 				480BFC9505E67E219AE06DA1 /* AdvisorViewModelTests.swift */,
 				E0DF3A15E7974F36117E2381 /* DashboardViewModelTests.swift */,
 				8ADD4908A7E255F0DF1EDA42 /* LoginViewModelTests.swift */,
@@ -1212,6 +1224,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AB4A6F07BE555817B20005F5 /* StatsView.swift in Sources */,
+				4E050D13A1B5F9E04105CE28 /* StatsViewModel.swift in Sources */,
+				4F9F26C42B9003F6BF671170 /* StatsEndpoint.swift in Sources */,
 				1C3012C0FF50AFDDA41D7B09 /* String+Localized.swift in Sources */,
 				D79670382F1A460D00FF58D0 /* APIConfig.swift in Sources */,
 				D79670392F1A460D00FF58D0 /* AppConfig.swift in Sources */,
@@ -1301,6 +1316,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				40FE922B2C0F2C4A48188D27 /* StatsViewModelTests.swift in Sources */,
 				266AE4D76342737194E8045C /* MockData.swift in Sources */,
 				634A58317E12FD6AD4EA79DC /* MockTransactionRepository.swift in Sources */,
 				44F315AD1DDC2E663D8D3E81 /* GetAIAdviceUseCaseTests.swift in Sources */,

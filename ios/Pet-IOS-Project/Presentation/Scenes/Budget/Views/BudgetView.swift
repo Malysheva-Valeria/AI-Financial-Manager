@@ -7,6 +7,7 @@ import SwiftUI
 
 struct BudgetView: View {
     @StateObject private var viewModel = BudgetViewModel()
+    @State private var showingStats = false
 
     var body: some View {
         NavigationStack {
@@ -27,6 +28,15 @@ struct BudgetView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbarBackground(Color(hex: "#181818"), for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showingStats = true } label: {
+                        Label("Statistics".localized, systemImage: "chart.bar.xaxis")
+                    }
+                    .tint(.appAccent)
+                }
+            }
+            .sheet(isPresented: $showingStats) { StatsView() }
         }
         .task { await viewModel.load() }
     }
