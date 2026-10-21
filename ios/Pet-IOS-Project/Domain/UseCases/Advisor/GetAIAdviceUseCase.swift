@@ -26,3 +26,23 @@ class GetAIAdviceUseCase: GetAIAdviceUseCaseProtocol {
         try await advisorService.getAdvice(question: query)
     }
 }
+
+protocol ValidatePurchaseUseCaseProtocol {
+    func execute(amount: Decimal) async throws -> PurchaseCheck
+}
+
+class ValidatePurchaseUseCase: ValidatePurchaseUseCaseProtocol {
+    private let advisorService: AIAdvisorProtocol
+
+    init() {
+        self.advisorService = AIAdvisorService()
+    }
+
+    init(advisorService: AIAdvisorProtocol) {
+        self.advisorService = advisorService
+    }
+
+    func execute(amount: Decimal) async throws -> PurchaseCheck {
+        try await advisorService.validatePurchase(amount: amount)
+    }
+}

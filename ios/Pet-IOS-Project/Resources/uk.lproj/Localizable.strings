@@ -117,3 +117,20 @@
 
 /* MARK: - Tab Bar */
 "Advisor" = "Радник";
+
+/* MARK: - Purchase check */
+"Can I afford it?" = "Чи можу я це дозволити?";
+"Enter the price of something you want to buy and see how it affects your monthly 'wants' budget." = "Введіть ціну того, що хочете купити, і побачите, як це вплине на ваш місячний бюджет «бажань».";
+"Amount" = "Сума";
+"Check" = "Перевірити";
+"Go ahead" = "Можна купувати";
+"Possible, but be careful" = "Можливо, але обережно";
+"Not recommended" = "Не рекомендовано";
+"This fits within today's safe-to-spend limit." = "Це вкладається в сьогоднішній безпечний ліміт.";
+"It fits this month's budget but lowers your daily limit." = "Це вкладається в бюджет місяця, але зменшує ваш денний ліміт.";
+"This is more than your remaining 'wants' budget for the month." = "Це більше за залишок бюджету «бажань» на місяць.";
+"Daily limit now" = "Денний ліміт зараз";
+"Daily limit after" = "Денний ліміт після";
+"Wants left after" = "Залишок «бажань» після";
+"Days left" = "Днів залишилось";
+"Create a budget first to check purchases." = "Спочатку створіть бюджет, щоб перевіряти покупки.";

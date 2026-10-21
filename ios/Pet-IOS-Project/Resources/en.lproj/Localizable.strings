@@ -121,3 +121,20 @@
 
 /* MARK: - Tab Bar */
 "Advisor" = "Advisor";
+
+/* MARK: - Purchase check */
+"Can I afford it?" = "Can I afford it?";
+"Enter the price of something you want to buy and see how it affects your monthly 'wants' budget." = "Enter the price of something you want to buy and see how it affects your monthly 'wants' budget.";
+"Amount" = "Amount";
+"Check" = "Check";
+"Go ahead" = "Go ahead";
+"Possible, but be careful" = "Possible, but be careful";
+"Not recommended" = "Not recommended";
+"This fits within today's safe-to-spend limit." = "This fits within today's safe-to-spend limit.";
+"It fits this month's budget but lowers your daily limit." = "It fits this month's budget but lowers your daily limit.";
+"This is more than your remaining 'wants' budget for the month." = "This is more than your remaining 'wants' budget for the month.";
+"Daily limit now" = "Daily limit now";
+"Daily limit after" = "Daily limit after";
+"Wants left after" = "Wants left after";
+"Days left" = "Days left";
+"Create a budget first to check purchases." = "Create a budget first to check purchases.";

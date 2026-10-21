@@ -18,6 +18,22 @@ final class MockAIAdvisorService: AIAdvisorProtocol {
         if let error = errorToThrow { throw error }
         return adviceToReturn
     }
+
+    var purchaseToReturn = PurchaseCheck(
+        verdict: .ok,
+        amount: Money(amount: 100),
+        remainingWantsAfter: Money(amount: 900),
+        dailyBefore: Money(amount: 100),
+        dailyAfter: Money(amount: 90),
+        daysLeft: 10
+    )
+    var capturedAmount: Decimal?
+
+    func validatePurchase(amount: Decimal) async throws -> PurchaseCheck {
+        capturedAmount = amount
+        if let error = errorToThrow { throw error }
+        return purchaseToReturn
+    }
 }
 
 // MARK: - Tests
@@ -68,5 +84,32 @@ final class GetAIAdviceUseCaseTests: XCTestCase {
 
         XCTAssertEqual(mock.capturedQuestion, "Чи можу я купити ноутбук?")
         XCTAssertEqual(result.advice, "Добре питання!")
+    }
+
+    // MARK: - ValidatePurchaseUseCase
+
+    func test_validatePurchase_forwardsAmountAndReturnsVerdict() async throws {
+        let mock = MockAIAdvisorService()
+        let useCase = ValidatePurchaseUseCase(advisorService: mock)
+
+        let result = try await useCase.execute(amount: 250)
+
+        XCTAssertEqual(mock.capturedAmount, 250)
+        XCTAssertEqual(result.verdict, .ok)
+    }
+
+    func test_validatePurchase_propagatesError() async {
+        let mock = MockAIAdvisorService()
+        mock.errorToThrow = NetworkError.serverError
+        let useCase = ValidatePurchaseUseCase(advisorService: mock)
+
+        do {
+            _ = try await useCase.execute(amount: 10)
+            XCTFail("Expected error")
+        } catch let error as NetworkError {
+            guard case .serverError = error else { return XCTFail("Wrong error: \(error)") }
+        } catch {
+            XCTFail("Wrong error type: \(error)")
+        }
     }
 }

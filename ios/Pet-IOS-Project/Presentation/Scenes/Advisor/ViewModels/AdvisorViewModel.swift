@@ -79,3 +79,47 @@ class AdvisorViewModel: ObservableObject {
         isLoading = false
     }
 }
+
+// MARK: - Purchase check ("Can I afford it?")
+
+@MainActor
+class PurchaseCheckViewModel: ObservableObject {
+    @Published var amountText: String = ""
+    @Published var result: PurchaseCheck?
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+
+    private let useCase: ValidatePurchaseUseCaseProtocol
+
+    convenience init() {
+        self.init(useCase: ValidatePurchaseUseCase())
+    }
+
+    init(useCase: ValidatePurchaseUseCaseProtocol) {
+        self.useCase = useCase
+    }
+
+    /// Accepts both "1500.50" and "1500,50" (Ukrainian keyboards use a comma).
+    var parsedAmount: Decimal? {
+        let normalized = amountText
+            .trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: ",", with: ".")
+        guard let value = Decimal(string: normalized), value > 0 else { return nil }
+        return value
+    }
+
+    func check() async {
+        guard let amount = parsedAmount else { return }
+        isLoading = true
+        errorMessage = nil
+        result = nil
+        defer { isLoading = false }
+        do {
+            result = try await useCase.execute(amount: amount)
+        } catch NetworkError.httpError(404, _) {
+            errorMessage = "Create a budget first to check purchases.".localized
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
