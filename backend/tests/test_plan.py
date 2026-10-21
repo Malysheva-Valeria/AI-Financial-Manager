@@ -418,3 +418,20 @@ def test_chat_can_log_cash_expense(session):
     out = svc.chat(1, "купив на ринку за 250 готівкою")
     assert out["applied"][0]["type"] == "log_cash_expense"
     assert out["plan"]["cash"]["logged_this_period"] == 250.0
+
+
+import asyncio  # noqa: E402
+from app.application.services.transaction_service import TransactionService  # noqa: E402
+
+
+def test_bank_imported_transaction_keeps_amount_and_date(session):
+    repo = SQLAlchemyTransactionRepository(session)
+    t = _c(-100, E, date(2026, 9, 1), "CARD", "Shop")
+    t.mono_transaction_id = "abc"
+    session.add(t)
+    session.commit()
+    svc = TransactionService(repo, MagicMock(), MagicMock(), MagicMock())
+    out = asyncio.run(svc.update_transaction(
+        t.id, 1, {"amount": 5, "description": "Renamed", "category": "NEEDS", "transaction_date": date(2026, 9, 9)}))
+    assert out["amount"] == -100.0 and out["transaction_date"] == "2026-09-01"
+    assert out["description"] == "Renamed" and out["category"] == "NEEDS"

@@ -103,7 +103,9 @@ class TransactionService:
         if not t:
             return None
 
-        if "amount" in update_data:
+        # Bank-imported rows mirror the statement: amount and date are not user-editable.
+        is_bank_row = t.mono_transaction_id is not None
+        if "amount" in update_data and not is_bank_row:
             t.amount = update_data["amount"]
         if "description" in update_data:
             t.description = update_data["description"]
@@ -113,7 +115,7 @@ class TransactionService:
             t.category = _CATEGORY_MAP.get(raw, t.category)
         if update_data.get("payment_method") in ("CARD", "CASH"):
             t.payment_method = update_data["payment_method"]
-        if "transaction_date" in update_data:
+        if "transaction_date" in update_data and not is_bank_row:
             t.transaction_date = update_data["transaction_date"]
 
         saved = self.transaction_repo.update(t)
