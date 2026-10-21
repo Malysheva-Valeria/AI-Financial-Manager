@@ -283,6 +283,8 @@ User message: {message}"""
             "days_left": plan["days_left"],
             "status": plan["status"],
             "biggest_everyday_expenses": plan["top_expenses"],
+            "bank_history_avg_per_month": plan.get("history"),
+            "possible_untracked_obligations": plan.get("suggested_obligations"),
             "changes_just_applied": applied,
             "changes_rejected": rejected,
         }
@@ -292,7 +294,9 @@ what to buy, where to save. Use ONLY the numbers in FACTS — never compute or i
 Answer in the user's language, in 3-5 short sentences. Be concrete: how much per day they can spend
 while saving, how much to set aside and when, which purchases to skip or delay, where to cut
 (use biggest_everyday_expenses). If a goal is not feasible, say so and offer the achievable date
-or a smaller target. If changes were applied, confirm them first. If the user needs information
+or a smaller target. Each goal has forecast.realistic_date (when the user will
+actually reach it at their real saving pace from bank data) and forecast.on_pace — tell them when they will
+accumulate the sum and whether that meets the deadline. If possible_untracked_obligations is non-empty, offer to add them. If changes were applied, confirm them first. If the user needs information
 you don't have (e.g. a goal's deadline or amount), ask one short question.
 
 FACTS: {json.dumps(facts, ensure_ascii=False)}

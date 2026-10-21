@@ -27,6 +27,26 @@ class ObligationItem(BaseModel):
     amount: float
 
 
+class GoalForecast(BaseModel):
+    planned_date: Optional[str] = None
+    realistic_date: Optional[str] = None
+    months_needed: Optional[float] = None
+    on_pace: Optional[bool] = None
+
+
+class HistorySummary(BaseModel):
+    months_analyzed: int
+    avg_monthly_income: float
+    avg_monthly_expense: float
+    avg_monthly_surplus: float
+
+
+class SuggestedObligation(BaseModel):
+    name: str
+    amount: float
+    months_seen: int
+
+
 class GoalItem(BaseModel):
     id: int
     name: str
@@ -39,6 +59,7 @@ class GoalItem(BaseModel):
     feasible: bool
     achievable_by: Optional[str] = None
     progress: float
+    forecast: GoalForecast
 
 
 class TopExpense(BaseModel):
@@ -63,6 +84,8 @@ class PlanResponse(BaseModel):
     daily_allowance: float
     status: str
     top_expenses: list[TopExpense]
+    history: Optional[HistorySummary] = None
+    suggested_obligations: list[SuggestedObligation] = []
 
 
 class PlanChatRequest(BaseModel):

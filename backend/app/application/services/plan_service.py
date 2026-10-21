@@ -7,6 +7,12 @@ from decimal import Decimal, InvalidOperation
 from typing import Optional
 
 from app.application.use_cases.plan.build_plan import build_plan
+from app.application.use_cases.plan.forecast import (
+    analyze_history,
+    detect_recurring,
+    forecast_goals,
+    history_window,
+)
 from app.domain.interfaces.repositories import (
     IBudgetRepository,
     IPlanRepository,
@@ -83,6 +89,13 @@ class PlanService:
             period_end=budget.period_end_date,
         )
         plan["top_expenses"] = top
+
+        h_start, h_end = history_window(today)
+        history_txs = self.transaction_repo.get_by_user_between(user_id, h_start, h_end)
+        history = analyze_history(history_txs, today)
+        forecast_goals(plan["goals"], history, today)
+        plan["history"] = history
+        plan["suggested_obligations"] = detect_recurring(history_txs, [o.name for o in obligations])
         return plan
 
     def _flexible_spending(self, user_id, budget, obligations, today):
@@ -269,6 +282,15 @@ class PlanService:
                 if not g["feasible"] and g["achievable_by"]:
                     s += f" — at this pace the goal is reached by {g['achievable_by']}"
             parts.append(s + ".")
+            fc = g.get("forecast") or {}
+            if fc.get("realistic_date"):
+                parts.append((f"За вашим реальним темпом накопичень (за даними банку) це буде близько {fc['realistic_date']}."
+                              if uk else
+                              f"At your actual saving pace (from your bank data) that would be around {fc['realistic_date']}."))
+            elif plan.get("history"):
+                parts.append("Зараз ви витрачаєте більше, ніж заробляєте, тож накопичити не вдається — потрібно скоротити витрати."
+                             if uk else
+                             "You currently spend more than you earn, so saving isn't happening yet — expenses need to come down.")
         if plan["top_expenses"]:
             t = plan["top_expenses"][0]
             parts.append((f"Найбільше йде на «{t['description']}» ({t['total']:.0f} {cur}) — тут найлегше заощадити."

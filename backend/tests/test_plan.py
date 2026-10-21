@@ -239,3 +239,103 @@ def test_goal_in_past_rejected(authed, session):
     app.dependency_overrides[get_plan_service] = lambda: _service(session, FakeAI())
     r = client.post("/api/v1/plan/goals", json={"name": "Old", "target_amount": 100, "deadline": "2000-01-01"})
     assert r.status_code == 422
+
+
+# ------------------------------------------------------------------ forecast
+
+from app.application.use_cases.plan.forecast import (  # noqa: E402
+    analyze_history, detect_recurring, forecast_goals, history_window,
+)
+
+
+def _t(amount, ttype, desc, day, cat=BudgetCategoryEnum.WANTS):
+    return TransactionModel(user_id=1, amount=D(amount), description=desc, category=cat,
+                            transaction_type=ttype, transaction_date=day)
+
+
+E, I = TransactionTypeEnum.EXPENSE, TransactionTypeEnum.INCOME
+
+
+class TestForecast:
+    def test_history_window_is_three_full_previous_months(self):
+        assert history_window(date(2026, 10, 21)) == (date(2026, 7, 1), date(2026, 9, 30))
+        assert history_window(date(2026, 2, 5)) == (date(2025, 11, 1), date(2026, 1, 31))
+
+    def test_analyze_history_averages_surplus_and_ignores_savings_transfers(self):
+        txs = [
+            _t(20000, I, "salary", date(2026, 8, 5)), _t(-12000, E, "life", date(2026, 8, 6)),
+            _t(-3000, E, "to savings", date(2026, 8, 7), BudgetCategoryEnum.SAVINGS),
+            _t(20000, I, "salary", date(2026, 9, 5)), _t(-14000, E, "life", date(2026, 9, 6)),
+        ]
+        h = analyze_history(txs, date(2026, 10, 21))
+        assert h["months_analyzed"] == 2
+        assert h["avg_monthly_surplus"] == 7000.0
+
+    def test_no_history_returns_none(self):
+        assert analyze_history([], date(2026, 10, 21)) is None
+
+    def test_detect_recurring_finds_rent_not_one_offs(self):
+        txs = [
+            _t(-9000, E, "Rent flat", date(2026, 8, 1)), _t(-9100, E, "Rent flat", date(2026, 9, 1)),
+            _t(-500, E, "Cinema", date(2026, 9, 3)),
+            _t(-100, E, "Coffee", date(2026, 8, 3)), _t(-900, E, "Coffee", date(2026, 9, 3)),
+        ]
+        found = detect_recurring(txs, [])
+        assert [f["name"] for f in found] == ["rent flat"]
+        assert detect_recurring(txs, ["Rent"]) == []
+
+    def _goal(self, remaining, monthly, deadline=None):
+        return {"remaining": remaining, "monthly_contribution": monthly, "deadline": deadline,
+                "achievable_by": "2027-01-01"}
+
+    def test_realistic_date_from_actual_surplus(self):
+        g = self._goal(30000, 5000, "2027-12-31")
+        forecast_goals([g], {"avg_monthly_surplus": 6000.0}, date(2026, 10, 21))
+        assert g["forecast"]["months_needed"] == 5.0
+        assert g["forecast"]["on_pace"] is True
+        assert g["forecast"]["planned_date"] == "2027-01-01"
+
+    def test_slow_pace_misses_deadline(self):
+        g = self._goal(30000, 5000, "2026-12-31")
+        forecast_goals([g], {"avg_monthly_surplus": 1000.0}, date(2026, 10, 21))
+        assert g["forecast"]["on_pace"] is False
+
+    def test_negative_surplus_means_no_realistic_date(self):
+        g = self._goal(30000, 5000, "2027-12-31")
+        forecast_goals([g], {"avg_monthly_surplus": -500.0}, date(2026, 10, 21))
+        assert g["forecast"]["realistic_date"] is None
+        assert g["forecast"]["on_pace"] is False
+
+    def test_surplus_is_shared_between_goals_pro_rata(self):
+        a, b = self._goal(10000, 3000), self._goal(10000, 1000)
+        forecast_goals([a, b], {"avg_monthly_surplus": 4000.0}, date(2026, 10, 21))
+        assert a["forecast"]["months_needed"] == pytest.approx(3.3, abs=0.1)
+        assert b["forecast"]["months_needed"] == pytest.approx(10.0, abs=0.1)
+
+    def test_no_history_gives_no_forecast_but_keeps_plan_date(self):
+        g = self._goal(10000, 1000, "2027-12-31")
+        forecast_goals([g], None, date(2026, 10, 21))
+        assert g["forecast"]["realistic_date"] is None
+        assert g["forecast"]["on_pace"] is None
+
+    def test_completed_goal(self):
+        g = self._goal(0, 0)
+        forecast_goals([g], None, date(2026, 10, 21))
+        assert g["forecast"]["months_needed"] == 0.0
+
+
+def test_plan_includes_forecast_and_suggestions(session):
+    svc = _service(session, FakeAI())
+    today = date.today()
+    prev = (today.replace(day=1) - timedelta(days=1))
+    prev2 = (prev.replace(day=1) - timedelta(days=1))
+    for d in (prev, prev2):
+        session.add(_t(25000, I, "salary", d.replace(day=5)))
+        session.add(_t(-9000, E, "Rent flat", d.replace(day=1)))
+        session.add(_t(-6000, E, ("groceries" if d == prev else "taxi"), d.replace(day=10)))
+    session.commit()
+    svc.add_goal(1, "Trip", 20000, today + timedelta(days=400))
+    plan = svc.get_plan(1)
+    assert plan["history"]["avg_monthly_surplus"] == 10000.0
+    assert plan["goals"][0]["forecast"]["realistic_date"] is not None
+    assert [s["name"] for s in plan["suggested_obligations"]] == ["rent flat"]
