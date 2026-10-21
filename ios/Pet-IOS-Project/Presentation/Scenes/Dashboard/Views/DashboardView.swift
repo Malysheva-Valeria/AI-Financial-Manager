@@ -30,7 +30,8 @@ struct DashboardView: View {
                         // Safe-to-Spend Card
                         SafeToSpendCard(
                             amount: viewModel.safeToSpend,
-                            daysLeft: viewModel.daysLeft
+                            daysLeft: viewModel.daysLeft,
+                            fromPlan: viewModel.usesPlan
                         )
                         .padding(.horizontal)
                         
@@ -137,6 +138,7 @@ struct DashboardView: View {
 struct SafeToSpendCard: View {
     let amount: Money
     let daysLeft: Int
+    var fromPlan: Bool = false
     
     var body: some View {
         VStack(spacing: 16) {
@@ -150,6 +152,12 @@ struct SafeToSpendCard: View {
                     Text(String(format: "days_left_format".localized, daysLeft))
                         .font(.caption)
                         .foregroundColor(Color(hex: "#707070"))
+
+                    if fromPlan {
+                        Text("Based on your plan".localized)
+                            .font(.caption)
+                            .foregroundColor(Color(hex: "#A8A8A8"))
+                    }
                 }
                 
                 Spacer()

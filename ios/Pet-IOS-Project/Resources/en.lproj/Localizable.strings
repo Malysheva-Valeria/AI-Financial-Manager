@@ -174,3 +174,4 @@
 "Card" = "Card";
 "Cash on hand_format" = "About %@ %@ in your cash wallet";
 "Cash unlogged_format" = "About %@ %@ of withdrawn cash is not logged and is assumed spent. Tell the advisor what it went on.";
+"Based on your plan" = "Based on your plan";

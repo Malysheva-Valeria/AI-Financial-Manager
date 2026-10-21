@@ -17,6 +17,12 @@ class DashboardViewModel: ObservableObject {
     @Published var syncMessage: String?
     @Published var errorMessage: String?
     @Published var hasBudget: Bool = true
+    /// True when the daily figure comes from the user's personal plan (obligations/goals),
+    /// false when it is the classic 50/30/20 safe-to-spend.
+    @Published var usesPlan = false
+
+    /// Personal-plan source; nil in unit tests that only exercise the classic path.
+    var planProvider: AIAdvisorProtocol?
 
     private let getSafeToSpendUseCase: GetSafeToSpendUseCase
     private let fetchTransactionsUseCase: FetchTransactionsUseCase
@@ -30,6 +36,7 @@ class DashboardViewModel: ObservableObject {
             syncUseCase: SyncTransactionsUseCase(),
             budgetRepository: BudgetRepository()
         )
+        self.planProvider = AIAdvisorService()
     }
 
     init(
@@ -58,6 +65,15 @@ class DashboardViewModel: ObservableObject {
     }
 
     private func loadSafeToSpend() async {
+        // A plan only replaces the classic figure once the user has actually set one up.
+        if let planProvider, let plan = try? await planProvider.getPlan(),
+           !plan.obligations.isEmpty || !plan.goals.isEmpty {
+            safeToSpend = Money(amount: plan.dailyAllowance, currency: plan.currency)
+            daysLeft = plan.daysLeft
+            usesPlan = true
+            return
+        }
+        usesPlan = false
         do {
             let details = try await getSafeToSpendUseCase.executeDetailed()
             safeToSpend = details.dailyAmount

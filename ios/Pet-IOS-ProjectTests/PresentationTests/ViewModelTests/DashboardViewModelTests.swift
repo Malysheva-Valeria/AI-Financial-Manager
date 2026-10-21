@@ -154,4 +154,33 @@ final class DashboardViewModelTests: XCTestCase {
         XCTAssertEqual(vm.syncMessage, "Sync failed")
         XCTAssertFalse(vm.isSyncing)
     }
+
+    // MARK: - Personal plan source
+
+    func test_loadDashboard_usesPlanAllowanceWhenPlanHasObligations() async {
+        let vm = makeViewModel()
+        let advisor = MockAIAdvisorService()
+        advisor.planToReturn = PersonalPlan(
+            currency: "UAH", income: 30000,
+            obligations: [PlanObligation(id: 1, name: "Rent", amount: 10000)], obligationsTotal: 10000,
+            goals: [], goalsMonthlyTotal: 0, dailyAllowance: 640, remainingPool: 12800, daysLeft: 20, status: .onTrack
+        )
+        vm.planProvider = advisor
+
+        await vm.loadDashboard()
+
+        XCTAssertTrue(vm.usesPlan)
+        XCTAssertEqual(vm.safeToSpend.amount, 640)
+        XCTAssertEqual(vm.daysLeft, 20)
+    }
+
+    func test_loadDashboard_fallsBackToClassicWhenPlanIsEmpty() async {
+        let vm = makeViewModel()
+        vm.planProvider = MockAIAdvisorService()   // default plan: no obligations, no goals
+
+        await vm.loadDashboard()
+
+        XCTAssertFalse(vm.usesPlan)
+        XCTAssertEqual(vm.safeToSpend.amount, 50)   // MockBudgetRepository default
+    }
 }
