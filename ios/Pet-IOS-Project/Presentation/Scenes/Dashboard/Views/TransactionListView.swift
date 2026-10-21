@@ -7,6 +7,7 @@ import SwiftUI
 
 struct TransactionListView: View {
     @StateObject private var viewModel = TransactionListViewModel()
+    @State private var editing: Transaction?
 
     var body: some View {
         ZStack {
@@ -67,6 +68,8 @@ struct TransactionListView: View {
                     List {
                         ForEach(viewModel.filtered) { tx in
                             TransactionRowView(transaction: tx)
+                                .contentShape(Rectangle())
+                                .onTapGesture { editing = tx }
                                 .listRowBackground(Color(hex: "#111111"))
                                 .listRowSeparatorTint(Color(hex: "#2A2A2A"))
                                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
@@ -93,6 +96,11 @@ struct TransactionListView: View {
             Button("OK") { viewModel.errorMessage = nil }
         } message: {
             Text(viewModel.errorMessage ?? "")
+        }
+        .sheet(item: $editing) { tx in
+            EditTransactionView(transaction: tx) { updated in
+                await viewModel.update(updated)
+            }
         }
         .task { await viewModel.load() }
     }

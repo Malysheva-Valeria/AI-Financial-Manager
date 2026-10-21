@@ -187,3 +187,9 @@
 "No expenses yet." = "No expenses yet.";
 "Daily expenses" = "Daily expenses";
 "Budget history" = "Budget history";
+
+/* MARK: - Edit transaction */
+"Edit transaction" = "Edit transaction";
+"Imported from your bank: amount and date can't be changed." = "Imported from your bank: amount and date can't be changed.";
+"Could not save changes" = "Could not save changes";
+"Description" = "Description";

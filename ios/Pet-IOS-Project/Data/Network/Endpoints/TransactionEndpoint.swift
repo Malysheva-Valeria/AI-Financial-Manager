@@ -11,6 +11,7 @@ protocol TransactionEndpointProtocol {
     func getTransactions(page: Int, pageSize: Int, startDate: Date?, endDate: Date?) async throws -> TransactionListResponse
     func createTransaction(_ transaction: Transaction) async throws -> TransactionDTO
     func getTransaction(id: String) async throws -> TransactionDTO
+    func updateTransaction(_ transaction: Transaction) async throws -> TransactionDTO
     func deleteTransaction(id: String) async throws
     func syncMonobankTransactions() async throws -> MonobankSyncResponse
 }
@@ -53,6 +54,16 @@ class TransactionEndpoint: TransactionEndpointProtocol {
     /// GET /api/v1/transactions/{id}
     func getTransaction(id: String) async throws -> TransactionDTO {
         return try await client.request("/transactions/\(id)")
+    }
+
+    /// PUT /api/v1/transactions/{id}
+    /// Backend applies amount, description, category and date.
+    func updateTransaction(_ transaction: Transaction) async throws -> TransactionDTO {
+        return try await client.request(
+            "/transactions/\(transaction.id)",
+            method: .put,
+            body: CreateTransactionRequest.from(transaction: transaction)
+        )
     }
 
     /// DELETE /api/v1/transactions/{id} (soft delete)

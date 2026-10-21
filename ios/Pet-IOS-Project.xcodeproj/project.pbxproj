@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1F46566C5373F0AB4D08906B /* EditTransactionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 396900FD7D6FFC5908B517F2 /* EditTransactionView.swift */; };
 		40FE922B2C0F2C4A48188D27 /* StatsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 308CAEC121BAE40FD8B0595E /* StatsViewModelTests.swift */; };
 		AB4A6F07BE555817B20005F5 /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 477297738388A2FE6A260E9B /* StatsView.swift */; };
 		4E050D13A1B5F9E04105CE28 /* StatsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53DA7A07C447068AA4C0BC98 /* StatsViewModel.swift */; };
@@ -126,6 +127,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		396900FD7D6FFC5908B517F2 /* EditTransactionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditTransactionView.swift; sourceTree = "<group>"; };
 		308CAEC121BAE40FD8B0595E /* StatsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsViewModelTests.swift; sourceTree = "<group>"; };
 		477297738388A2FE6A260E9B /* StatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsView.swift; sourceTree = "<group>"; };
 		53DA7A07C447068AA4C0BC98 /* StatsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsViewModel.swift; sourceTree = "<group>"; };
@@ -758,6 +760,7 @@
 		D796701E2F1A460D00FF58D0 /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				396900FD7D6FFC5908B517F2 /* EditTransactionView.swift */,
 				D796701A2F1A460D00FF58D0 /* AddTransactionSheet.swift */,
 				D796701B2F1A460D00FF58D0 /* DashboardView.swift */,
 				D796701C2F1A460D00FF58D0 /* TransactionListView.swift */,
@@ -1224,6 +1227,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1F46566C5373F0AB4D08906B /* EditTransactionView.swift in Sources */,
 				AB4A6F07BE555817B20005F5 /* StatsView.swift in Sources */,
 				4E050D13A1B5F9E04105CE28 /* StatsViewModel.swift in Sources */,
 				4F9F26C42B9003F6BF671170 /* StatsEndpoint.swift in Sources */,

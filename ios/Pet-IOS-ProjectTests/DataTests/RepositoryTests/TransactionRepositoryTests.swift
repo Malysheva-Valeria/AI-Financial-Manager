@@ -25,6 +25,14 @@ final class MockTransactionEndpoint: TransactionEndpointProtocol {
         return createResponseToReturn ?? MockData.transactionDTO()
     }
 
+    var updatedTransaction: Transaction?
+
+    func updateTransaction(_ transaction: Transaction) async throws -> TransactionDTO {
+        if let errorToThrow { throw errorToThrow }
+        updatedTransaction = transaction
+        return MockData.transactionDTO(id: transaction.id, description: transaction.description)
+    }
+
     func getTransaction(id: String) async throws -> TransactionDTO {
         if let errorToThrow { throw errorToThrow }
         return MockData.transactionDTO(id: id)
@@ -134,5 +142,17 @@ final class TransactionRepositoryTests: XCTestCase {
         } catch {
             XCTFail("Unexpected error type: \(error)")
         }
+    }
+
+    func test_update_sendsTransactionAndReturnsDomainModel() async throws {
+        let mock = MockTransactionEndpoint()
+        let repo = TransactionRepository(endpoint: mock)
+        let tx = MockData.transaction(id: "7", description: "Edited")
+
+        let result = try await repo.update(tx)
+
+        XCTAssertEqual(mock.updatedTransaction?.id, "7")
+        XCTAssertEqual(result.id, "7")
+        XCTAssertEqual(result.description, "Edited")
     }
 }

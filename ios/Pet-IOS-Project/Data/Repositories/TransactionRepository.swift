@@ -37,6 +37,14 @@ class TransactionRepository: TransactionRepositoryProtocol {
         return created
     }
 
+    func update(_ transaction: Transaction) async throws -> Transaction {
+        let dto = try await endpoint.updateTransaction(transaction)
+        guard let updated = dto.toDomain() else {
+            throw NetworkError.decodingError(NSError(domain: "TransactionRepository", code: 0))
+        }
+        return updated
+    }
+
     func delete(id: String) async throws {
         try await endpoint.deleteTransaction(id: id)
     }

@@ -55,6 +55,21 @@ class TransactionListViewModel: ObservableObject {
         isLoading = false
     }
 
+    /// Saves an edited transaction and swaps it into the list. Returns true on success.
+    @discardableResult
+    func update(_ transaction: Transaction) async -> Bool {
+        do {
+            let saved = try await transactionRepository.update(transaction)
+            if let index = allTransactions.firstIndex(where: { $0.id == saved.id }) {
+                allTransactions[index] = saved
+            }
+            return true
+        } catch {
+            errorMessage = "Could not save changes"
+            return false
+        }
+    }
+
     func delete(at offsets: IndexSet) async {
         let toDelete = offsets.map { filtered[$0] }
         for tx in toDelete {

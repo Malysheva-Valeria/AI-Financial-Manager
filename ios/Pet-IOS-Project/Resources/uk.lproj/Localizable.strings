@@ -183,3 +183,9 @@
 "No expenses yet." = "Витрат поки немає.";
 "Daily expenses" = "Витрати по днях";
 "Budget history" = "Історія бюджетів";
+
+/* MARK: - Edit transaction */
+"Edit transaction" = "Редагувати транзакцію";
+"Imported from your bank: amount and date can't be changed." = "Імпортовано з банку: суму й дату змінити не можна.";
+"Could not save changes" = "Не вдалося зберегти зміни";
+"Description" = "Опис";

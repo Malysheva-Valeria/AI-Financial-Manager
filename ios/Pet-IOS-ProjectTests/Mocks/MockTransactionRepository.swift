@@ -33,6 +33,14 @@ final class MockTransactionRepository: TransactionRepositoryProtocol {
         return created
     }
 
+    var updatedTransactions: [Transaction] = []
+
+    func update(_ transaction: Transaction) async throws -> Transaction {
+        if let errorToThrow { throw errorToThrow }
+        updatedTransactions.append(transaction)
+        return transaction
+    }
+
     func delete(id: String) async throws {
         if let errorToThrow { throw errorToThrow }
         deletedIds.append(id)
