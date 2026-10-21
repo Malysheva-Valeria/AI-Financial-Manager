@@ -1,9 +1,14 @@
 //
 //  FinanceWidgetBundle.swift
-//  Pet-IOS-Project
-//
-//  Created by Валерія Малишева on 15.01.2026.
+//  FinanceWidget
 //
 
+import WidgetKit
+import SwiftUI
 
-FinanceWidgetBundle.swift
+@main
+struct FinanceWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        FinanceWidget()
+    }
+}

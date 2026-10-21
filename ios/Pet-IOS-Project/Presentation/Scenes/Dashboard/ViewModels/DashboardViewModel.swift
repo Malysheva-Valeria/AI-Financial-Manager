@@ -71,6 +71,16 @@ class DashboardViewModel: ObservableObject {
             safeToSpend = Money(amount: plan.dailyAllowance, currency: plan.currency)
             daysLeft = plan.daysLeft
             usesPlan = true
+            let goal = plan.goals.first { $0.progress < 1 }
+            WidgetSnapshotStore.publish(WidgetSnapshot(
+                dailyAllowance: NSDecimalNumber(decimal: plan.dailyAllowance).doubleValue,
+                currency: plan.currency,
+                daysLeft: plan.daysLeft,
+                remainingPool: NSDecimalNumber(decimal: plan.remainingPool).doubleValue,
+                goalName: goal?.name,
+                goalProgress: goal?.progress,
+                updatedAt: Date()
+            ))
             return
         }
         usesPlan = false
@@ -78,6 +88,13 @@ class DashboardViewModel: ObservableObject {
             let details = try await getSafeToSpendUseCase.executeDetailed()
             safeToSpend = details.dailyAmount
             daysLeft = details.daysLeft
+            WidgetSnapshotStore.publish(WidgetSnapshot(
+                dailyAllowance: NSDecimalNumber(decimal: details.dailyAmount.amount).doubleValue,
+                currency: details.dailyAmount.currency,
+                daysLeft: details.daysLeft,
+                remainingPool: NSDecimalNumber(decimal: details.remainingBudget.amount).doubleValue,
+                goalName: nil, goalProgress: nil, updatedAt: Date()
+            ))
         } catch let error as NetworkError {
             if case .httpError(404, _) = error {
                 hasBudget = false

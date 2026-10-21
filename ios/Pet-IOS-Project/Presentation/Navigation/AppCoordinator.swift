@@ -58,6 +58,7 @@ final class AppCoordinator: ObservableObject {
         KeychainManager.shared.deleteToken()
         KeychainManager.shared.deleteRefreshToken()
         APIClient.shared.clearAccessToken()
+        WidgetSnapshotStore.clear()
         state = .notAuthenticated
     }
 }

@@ -2,8 +2,13 @@
 //  AppGroup.swift
 //  Pet-IOS-Project
 //
-//  Created by Валерія Малишева on 15.01.2026.
+//  Shared between the app and the widget extension.
 //
 
+import Foundation
 
-AppGroup.swift
+enum AppGroup {
+    static let identifier = "group.com.MalyshevaValeria.Pet-IOS-Project"
+
+    static var defaults: UserDefaults? { UserDefaults(suiteName: identifier) }
+}

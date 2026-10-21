@@ -21,5 +21,6 @@ class LogoutUseCase {
         storage.deleteToken()
         storage.deleteRefreshToken()
         APIClient.shared.clearAccessToken()
+        WidgetSnapshotStore.clear()
     }
 }
