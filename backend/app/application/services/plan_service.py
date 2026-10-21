@@ -69,9 +69,11 @@ class PlanService:
         ai_service,
         notifier=None,
         language: str = "uk",
+        language_for=None,
     ):
         self.notifier = notifier
-        self.language = language if language in ("uk", "en") else "uk"
+        self.default_language = language if language in ("uk", "en") else "uk"
+        self._language_for = language_for
         self.plan_repo = plan_repo
         self.budget_repo = budget_repo
         self.transaction_repo = transaction_repo
@@ -224,7 +226,7 @@ class PlanService:
         }
         budget = self.budget_repo.get_current(user_id)
         currency = budget.currency if budget else "UAH"
-        alert = goal_alert({"progress": progress_before}, after, currency, self.language)
+        alert = goal_alert({"progress": progress_before}, after, currency, self._lang(user_id))
         if alert:
             self._push(user_id, *alert)
 
@@ -237,9 +239,17 @@ class PlanService:
             after = self.get_plan(user_id)
         except NoActiveBudget:
             return
-        alert = spending_alert(before, after, self.language)
+        alert = spending_alert(before, after, self._lang(user_id))
         if alert:
             self._push(user_id, *alert)
+
+    def _lang(self, user_id: int) -> str:
+        """The user's device language when known, else the server default."""
+        try:
+            lang = self._language_for(user_id) if self._language_for else None
+        except Exception:
+            lang = None
+        return lang if lang in ("uk", "en") else self.default_language
 
     def _push(self, user_id: int, title: str, body: str) -> None:
         try:

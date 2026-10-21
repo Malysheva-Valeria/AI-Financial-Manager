@@ -161,12 +161,17 @@ class IPlanRepository(abc.ABC):
 
 class IDeviceTokenRepository(abc.ABC):
     @abc.abstractmethod
-    def upsert(self, user_id: int, token: str) -> "DeviceTokenModel":
+    def upsert(self, user_id: int, token: str, language: str = "uk") -> "DeviceTokenModel":
         """Register a token for the user; a token moves to the latest user that registers it."""
         raise NotImplementedError
 
     @abc.abstractmethod
     def list_tokens(self, user_id: int) -> list[str]:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def language_for(self, user_id: int) -> str | None:
+        """UI language of the user's most recently registered device, or None without devices."""
         raise NotImplementedError
 
     @abc.abstractmethod

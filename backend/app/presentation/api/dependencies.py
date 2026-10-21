@@ -131,9 +131,10 @@ def get_plan_service(
     transaction_repo: ITransactionRepository = Depends(get_transaction_repository),
     ai: GeminiAIService = Depends(get_ai_service),
     notifications: INotificationService = Depends(get_notification_service),
+    tokens: IDeviceTokenRepository = Depends(get_device_token_repository),
 ) -> PlanService:
     return PlanService(plan_repo, budget_repo, transaction_repo, ai, notifications,
-                       settings.notification_language)
+                       settings.notification_language, tokens.language_for)
 
 
 def get_transaction_service(

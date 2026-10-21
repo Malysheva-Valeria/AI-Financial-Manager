@@ -56,6 +56,7 @@ async def update_settings(
 class DeviceTokenBody(BaseModel):
     token: str = Field(..., min_length=20, max_length=200, pattern=r"^[0-9a-fA-F]+$",
                        description="APNs device token (hex)")
+    language: str = Field("uk", pattern=r"^(uk|en)$", description="UI language for push texts")
 
 
 @router.post("/me/device-token", status_code=status.HTTP_204_NO_CONTENT)
@@ -65,7 +66,7 @@ def register_device_token(
     tokens: IDeviceTokenRepository = Depends(get_device_token_repository),
 ) -> None:
     """Register this device for push notifications (idempotent)."""
-    tokens.upsert(current_user.id, body.token.lower())
+    tokens.upsert(current_user.id, body.token.lower(), body.language)
 
 
 @router.delete("/me/device-token", status_code=status.HTTP_204_NO_CONTENT)

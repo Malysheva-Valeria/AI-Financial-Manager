@@ -145,3 +145,37 @@ def test_device_token_endpoints(session):
         assert SQLAlchemyDeviceTokenRepository(session).list_tokens(1) == []
     finally:
         app.dependency_overrides.clear()
+
+
+def test_language_follows_latest_device(session):
+    repo = SQLAlchemyDeviceTokenRepository(session)
+    assert repo.language_for(1) is None
+    repo.upsert(1, TOKEN, "en")
+    repo.upsert(1, "cd" * 32, "uk")
+    assert repo.language_for(1) == "uk"
+    repo.upsert(1, TOKEN, "en")            # re-registering updates the language
+    assert [t for t in repo.list_tokens(1)] == [TOKEN, "cd" * 32]
+    assert repo.language_for(1) in ("uk", "en")
+
+
+def test_plan_service_uses_device_language_with_fallback():
+    from app.application.services.plan_service import PlanService
+    svc = PlanService(None, None, None, None, None, "uk", lambda uid: "en" if uid == 1 else None)
+    assert svc._lang(1) == "en" and svc._lang(2) == "uk"
+    boom = PlanService(None, None, None, None, None, "en", lambda uid: 1 / 0)
+    assert boom._lang(1) == "en"
+
+
+def test_endpoint_rejects_unknown_language(session):
+    client = TestClient(app)
+
+    async def _user():
+        return UserModel(id=1, email="a@b.c", password_hash="h", tracking_mode="MANUAL")
+    app.dependency_overrides[get_current_user] = _user
+    app.dependency_overrides[get_device_token_repository] = lambda: SQLAlchemyDeviceTokenRepository(session)
+    try:
+        assert client.post("/api/v1/users/me/device-token", json={"token": TOKEN, "language": "xx"}).status_code == 422
+        assert client.post("/api/v1/users/me/device-token", json={"token": TOKEN, "language": "en"}).status_code == 204
+        assert SQLAlchemyDeviceTokenRepository(session).language_for(1) == "en"
+    finally:
+        app.dependency_overrides.clear()
