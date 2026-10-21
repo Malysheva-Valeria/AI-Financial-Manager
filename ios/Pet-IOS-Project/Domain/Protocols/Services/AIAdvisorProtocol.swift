@@ -42,6 +42,13 @@ struct SuggestedObligation: Identifiable, Equatable {
     let amount: Decimal
 }
 
+struct CashSummary: Equatable {
+    let withdrawnThisPeriod: Decimal
+    let loggedThisPeriod: Decimal
+    let unloggedThisPeriod: Decimal
+    let onHand: Decimal
+}
+
 struct PersonalPlan: Equatable {
     enum Status: String {
         case onTrack = "ON_TRACK"
@@ -62,6 +69,7 @@ struct PersonalPlan: Equatable {
     let status: Status
     var avgMonthlySurplus: Decimal? = nil
     var suggestedObligations: [SuggestedObligation] = []
+    var cash: CashSummary? = nil
 }
 
 enum PurchaseVerdict: String {

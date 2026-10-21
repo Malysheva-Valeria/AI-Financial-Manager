@@ -171,6 +171,9 @@ private struct PlanView: View {
                             if let error = viewModel.errorMessage {
                                 Text(error).font(.footnote).foregroundColor(.red)
                             }
+                            if let cash = plan.cash, cash.withdrawnThisPeriod > 0 || cash.onHand > 0 {
+                                cashCard(cash, currency: plan.currency)
+                            }
                             obligationsSection(plan)
                             goalsSection(plan)
                         }
@@ -239,6 +242,18 @@ private struct PlanView: View {
                 .font(.footnote).foregroundColor(.appTextSecondary)
             if let warning = statusMessage(plan.status) {
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote).foregroundColor(.appAccent)
+            }
+        }
+    }
+
+    private func cashCard(_ cash: CashSummary, currency: String) -> some View {
+        card {
+            Label("Cash".localized, systemImage: "banknote").font(.headline).foregroundColor(.white)
+            Text(String(format: "Cash on hand_format".localized, cash.onHand.formatted(), currency))
+                .font(.subheadline).foregroundColor(.white)
+            if cash.unloggedThisPeriod > 0 {
+                Text(String(format: "Cash unlogged_format".localized, cash.unloggedThisPeriod.formatted(), currency))
                     .font(.footnote).foregroundColor(.appAccent)
             }
         }

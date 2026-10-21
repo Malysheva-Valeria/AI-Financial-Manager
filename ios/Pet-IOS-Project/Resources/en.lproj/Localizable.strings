@@ -167,3 +167,10 @@
 "Forecast_format" = "At your real pace you reach it around %@";
 "No savings pace yet" = "No savings pace yet";
 "Looks like a regular payment" = "Looks like a regular payment";
+
+/* MARK: - Cash */
+"Paid with" = "Paid with";
+"Cash" = "Cash";
+"Card" = "Card";
+"Cash on hand_format" = "About %@ %@ in your cash wallet";
+"Cash unlogged_format" = "About %@ %@ of withdrawn cash is not logged and is assumed spent. Tell the advisor what it went on.";

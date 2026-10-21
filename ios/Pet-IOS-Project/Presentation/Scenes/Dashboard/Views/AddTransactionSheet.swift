@@ -87,6 +87,21 @@ struct AddTransactionView: View {
                                 .padding(.horizontal)
                         }
                         
+                        // Payment method
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Paid with".localized)
+                                .font(.subheadline)
+                                .foregroundColor(.appTextSecondary)
+                                .padding(.horizontal)
+
+                            Picker("Paid with".localized, selection: $viewModel.selectedSource) {
+                                Text("Cash".localized).tag(TransactionSource.cashManual)
+                                Text("Card".localized).tag(TransactionSource.cardAuto)
+                            }
+                            .pickerStyle(.segmented)
+                            .padding(.horizontal)
+                        }
+
                         // Date Picker
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Date")

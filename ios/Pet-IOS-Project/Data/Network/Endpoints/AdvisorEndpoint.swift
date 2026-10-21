@@ -190,6 +190,21 @@ struct PlanDTO: Codable {
     let status: String
     let history: History?
     let suggestedObligations: [Suggested]?
+    let cash: Cash?
+
+    struct Cash: Codable {
+        let withdrawnThisPeriod: Decimal
+        let loggedThisPeriod: Decimal
+        let unloggedThisPeriod: Decimal
+        let onHand: Decimal
+
+        enum CodingKeys: String, CodingKey {
+            case withdrawnThisPeriod = "withdrawn_this_period"
+            case loggedThisPeriod = "logged_this_period"
+            case unloggedThisPeriod = "unlogged_this_period"
+            case onHand = "on_hand"
+        }
+    }
 
     struct History: Codable {
         let avgMonthlySurplus: Decimal
@@ -205,7 +220,7 @@ struct PlanDTO: Codable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case currency, income, obligations, goals, status, history
+        case currency, income, obligations, goals, status, history, cash
         case suggestedObligations = "suggested_obligations"
         case obligationsTotal = "obligations_total"
         case goalsMonthlyTotal = "goals_monthly_total"
@@ -232,7 +247,11 @@ struct PlanDTO: Codable {
             daysLeft: daysLeft,
             status: PersonalPlan.Status(rawValue: status) ?? .onTrack,
             avgMonthlySurplus: history?.avgMonthlySurplus,
-            suggestedObligations: (suggestedObligations ?? []).map { SuggestedObligation(name: $0.name, amount: $0.amount) }
+            suggestedObligations: (suggestedObligations ?? []).map { SuggestedObligation(name: $0.name, amount: $0.amount) },
+            cash: cash.map {
+                CashSummary(withdrawnThisPeriod: $0.withdrawnThisPeriod, loggedThisPeriod: $0.loggedThisPeriod,
+                            unloggedThisPeriod: $0.unloggedThisPeriod, onHand: $0.onHand)
+            }
         )
     }
 }
