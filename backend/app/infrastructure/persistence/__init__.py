@@ -8,6 +8,7 @@ from app.infrastructure.persistence.transaction_model import (
     BudgetCategoryEnum
 )
 from app.infrastructure.persistence.budget_model import BudgetModel
+from app.infrastructure.persistence.plan_model import ObligationModel, GoalModel
 
 __all__ = [
     "UserModel",
@@ -16,5 +17,7 @@ __all__ = [
     "TransactionTypeEnum",
     "TransactionSourceEnum",
     "BudgetCategoryEnum",
-    "BudgetModel"
+    "BudgetModel",
+    "ObligationModel",
+    "GoalModel",
 ]

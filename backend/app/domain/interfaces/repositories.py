@@ -6,6 +6,7 @@ from app.infrastructure.persistence.user_model import UserModel
 if TYPE_CHECKING:
     from app.infrastructure.persistence.transaction_model import TransactionModel
     from app.infrastructure.persistence.budget_model import BudgetModel
+    from app.infrastructure.persistence.plan_model import ObligationModel, GoalModel
 
 
 class IUserRepository(abc.ABC):
@@ -118,4 +119,40 @@ class IBudgetRepository(abc.ABC):
     @abc.abstractmethod
     def list_by_user(self, user_id: int) -> list["BudgetModel"]:
         """Return all of a user's budgets, most recent period first."""
+        raise NotImplementedError
+
+
+class IPlanRepository(abc.ABC):
+    """Obligations (fixed monthly payments) and savings goals."""
+
+    @abc.abstractmethod
+    def list_obligations(self, user_id: int) -> list["ObligationModel"]:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def add_obligation(self, obligation: "ObligationModel") -> "ObligationModel":
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def delete_obligation(self, obligation_id: int, user_id: int) -> bool:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def list_goals(self, user_id: int) -> list["GoalModel"]:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def get_goal(self, goal_id: int, user_id: int) -> Optional["GoalModel"]:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def add_goal(self, goal: "GoalModel") -> "GoalModel":
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def update_goal(self, goal: "GoalModel") -> "GoalModel":
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def delete_goal(self, goal_id: int, user_id: int) -> bool:
         raise NotImplementedError

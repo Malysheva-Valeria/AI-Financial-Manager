@@ -218,3 +218,93 @@ Should they make this purchase? Reply ONLY 'True' for yes, or 'False' for no."""
         except Exception as e:
             logger.error("gemini_purchase_validation_failed", error=str(e))
             return amount <= budget
+
+    # ------------------------------------------------------------------
+    # Personal plan conversation
+    # ------------------------------------------------------------------
+
+    def extract_plan_actions(self, message: str, plan: dict) -> dict:
+        """
+        Turn a chat message into structured plan edits. Returns {"actions": [...]}.
+        The model only *edits inputs* (obligations/goals); it never computes the budget.
+        Without an API key no edits are extracted.
+        """
+        if not self.client or not self._check_rate_limit():
+            return {"actions": []}
+
+        import json
+        from datetime import date
+
+        known = {
+            "obligations": [o["name"] for o in plan.get("obligations", [])],
+            "goals": [g["name"] for g in plan.get("goals", [])],
+        }
+        prompt = f"""Today is {date.today().isoformat()}. Currency: {plan.get('currency', 'UAH')}.
+The user chats with a personal budget assistant. Extract ONLY changes the user explicitly
+asks to make or states as fact. Do not invent amounts. Existing items: {json.dumps(known, ensure_ascii=False)}
+
+Allowed actions (JSON objects):
+- {{"type":"add_obligation","name":str,"amount":number}}   fixed monthly payment (rent, utilities, loan, subscription)
+- {{"type":"remove_obligation","name":str}}
+- {{"type":"add_goal","name":str,"target_amount":number,"deadline":"YYYY-MM-DD"|null,"saved_amount":number}}
+- {{"type":"remove_goal","name":str}}
+- {{"type":"contribute_goal","name":str,"amount":number}}   money the user just put aside
+
+Questions ("can I buy...", "where can I save") need NO action. Reply with JSON: {{"actions":[...]}}
+
+User message: {message}"""
+        try:
+            response = self.client.models.generate_content(
+                model=self.model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.0, response_mime_type="application/json"
+                ),
+            )
+            return json.loads(response.text)
+        except Exception as e:
+            logger.error("gemini_plan_extract_failed", error=str(e))
+            return {"actions": []}
+
+    def narrate_plan(self, message: str, plan: dict, applied: list, rejected: list) -> Optional[str]:
+        """Write the assistant's reply from the already-computed plan. None -> caller falls back."""
+        if not self.client or not self._check_rate_limit():
+            return None
+
+        import json
+
+        facts = {
+            "currency": plan["currency"],
+            "income": plan["income"],
+            "obligations": plan["obligations"],
+            "goals": plan["goals"],
+            "daily_allowance": plan["daily_allowance"],
+            "remaining_pool_this_month": plan["remaining_pool"],
+            "days_left": plan["days_left"],
+            "status": plan["status"],
+            "biggest_everyday_expenses": plan["top_expenses"],
+            "changes_just_applied": applied,
+            "changes_rejected": rejected,
+        }
+        prompt = f"""You are a warm, practical personal budget coach. Fixed obligations (rent, utilities) are
+already reserved; the rest of the money is discussed with the user: goals (e.g. a vacation),
+what to buy, where to save. Use ONLY the numbers in FACTS — never compute or invent new figures.
+Answer in the user's language, in 3-5 short sentences. Be concrete: how much per day they can spend
+while saving, how much to set aside and when, which purchases to skip or delay, where to cut
+(use biggest_everyday_expenses). If a goal is not feasible, say so and offer the achievable date
+or a smaller target. If changes were applied, confirm them first. If the user needs information
+you don't have (e.g. a goal's deadline or amount), ask one short question.
+
+FACTS: {json.dumps(facts, ensure_ascii=False)}
+
+User: {message}"""
+        try:
+            response = self.client.models.generate_content(
+                model=self.model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(temperature=0.6),
+            )
+            return response.text.strip()
+        except Exception as e:
+            logger.error("gemini_plan_narrate_failed", error=str(e))
+            return None

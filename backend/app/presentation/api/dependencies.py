@@ -18,6 +18,9 @@ from app.infrastructure.external.gemini_ai_service import GeminiAIService
 from app.application.services.transaction_service import TransactionService
 from app.application.services.budget_service import BudgetService
 from app.application.services.advisor_service import AdvisorService
+from app.application.services.plan_service import PlanService
+from app.domain.interfaces.repositories import IPlanRepository
+from app.infrastructure.repositories.sqlalchemy_plan_repo import SQLAlchemyPlanRepository
 
 reusable_oauth2 = OAuth2PasswordBearer(
     tokenUrl=f"{settings.api_v1_str}/auth/token"
@@ -107,3 +110,16 @@ def get_advisor_service(
 ) -> AdvisorService:
     return AdvisorService(ai_service=ai, budget_service=budget)
 
+
+
+def get_plan_repository(session: Session = Depends(get_session)) -> IPlanRepository:
+    return SQLAlchemyPlanRepository(session)
+
+
+def get_plan_service(
+    plan_repo: IPlanRepository = Depends(get_plan_repository),
+    budget_repo: IBudgetRepository = Depends(get_budget_repository),
+    transaction_repo: ITransactionRepository = Depends(get_transaction_repository),
+    ai: GeminiAIService = Depends(get_ai_service),
+) -> PlanService:
+    return PlanService(plan_repo, budget_repo, transaction_repo, ai)
