@@ -68,3 +68,19 @@ class PaginatedTransactionResponse(BaseModel):
     page: int
     per_page: int
     total_pages: int
+
+
+class DailyExpense(BaseModel):
+    date: str
+    amount: float
+
+
+class TransactionSummaryResponse(BaseModel):
+    """GET /transactions/summary — totals and breakdowns for a date range."""
+    start_date: str
+    end_date: str
+    total_income: float
+    total_expense: float
+    net: float
+    expense_by_category: dict[str, float]
+    daily_expenses: List[DailyExpense]

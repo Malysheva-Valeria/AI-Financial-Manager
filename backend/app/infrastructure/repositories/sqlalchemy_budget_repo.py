@@ -30,6 +30,14 @@ class SQLAlchemyBudgetRepository(IBudgetRepository):
         )
         return self.session.exec(statement).first()
 
+    def list_by_user(self, user_id: int) -> list[BudgetModel]:
+        statement = (
+            select(BudgetModel)
+            .where(BudgetModel.user_id == user_id)
+            .order_by(BudgetModel.period_start_date.desc())
+        )
+        return list(self.session.exec(statement).all())
+
     def get_by_id(self, budget_id: int, user_id: int) -> Optional[BudgetModel]:
         statement = (
             select(BudgetModel)

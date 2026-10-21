@@ -1,5 +1,5 @@
 from typing import Any
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, Query, HTTPException, status, Response
 
 from app.infrastructure.persistence.user_model import UserModel, TrackingModeEnum
@@ -12,6 +12,7 @@ from app.presentation.api.v1.schemas.transaction_schema import (
     TransactionCreate,
     TransactionResponse,
     PaginatedTransactionResponse,
+    TransactionSummaryResponse,
 )
 
 router = APIRouter()
@@ -42,6 +43,21 @@ async def list_transactions(
 ) -> Any:
     """Retrieve paginated transactions for the current user."""
     return await service.get_user_transactions(user_id=current_user.id, page=page, per_page=per_page)
+
+
+@router.get("/summary", response_model=TransactionSummaryResponse)
+async def get_summary(
+    start: date = Query(..., description="First day of the range (inclusive)"),
+    end: date = Query(..., description="Last day of the range (inclusive)"),
+    current_user: UserModel = Depends(get_current_user),
+    service: TransactionService = Depends(get_transaction_service),
+) -> Any:
+    """Income/expense totals, expense per 50/30/20 category and per day for a date range."""
+    if end < start:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="end must not be before start")
+    if (end - start).days > 366:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Range must not exceed one year")
+    return service.get_summary(current_user.id, start, end)
 
 
 @router.post("/sync", status_code=status.HTTP_200_OK)

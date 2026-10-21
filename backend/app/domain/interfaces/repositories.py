@@ -1,4 +1,5 @@
 import abc
+from datetime import date
 from typing import Optional, TYPE_CHECKING
 from app.infrastructure.persistence.user_model import UserModel
 
@@ -66,6 +67,11 @@ class ITransactionRepository(abc.ABC):
         raise NotImplementedError
 
     @abc.abstractmethod
+    def get_by_user_between(self, user_id: int, start: date, end: date) -> list["TransactionModel"]:
+        """Return non-deleted transactions dated within [start, end] (inclusive), newest first."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
     def get_by_id(self, transaction_id: int, user_id: int) -> Optional["TransactionModel"]:
         """Return a single non-deleted transaction owned by user_id."""
         raise NotImplementedError
@@ -107,4 +113,9 @@ class IBudgetRepository(abc.ABC):
     @abc.abstractmethod
     def update(self, budget: "BudgetModel") -> "BudgetModel":
         """Persist changes to an existing budget."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def list_by_user(self, user_id: int) -> list["BudgetModel"]:
+        """Return all of a user's budgets, most recent period first."""
         raise NotImplementedError

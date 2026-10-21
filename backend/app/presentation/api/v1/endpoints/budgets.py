@@ -38,6 +38,15 @@ def create_budget(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
 
 
+@router.get("/", response_model=list[BudgetResponse])
+def list_budgets(
+    current_user: UserModel = Depends(get_current_user),
+    service: BudgetService = Depends(get_budget_service),
+) -> Any:
+    """All of the user's budgets, most recent period first (history)."""
+    return service.list_budgets(current_user.id)
+
+
 @router.get("/current", response_model=BudgetResponse)
 def get_current_budget(
     current_user: UserModel = Depends(get_current_user),

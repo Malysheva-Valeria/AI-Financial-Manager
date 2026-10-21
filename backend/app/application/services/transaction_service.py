@@ -1,4 +1,5 @@
 import structlog
+from datetime import date
 from typing import Optional
 
 from app.domain.interfaces.repositories import ITransactionRepository
@@ -7,6 +8,7 @@ from app.domain.interfaces.notification_service import INotificationService
 from app.application.services.budget_service import BudgetService
 from app.application.use_cases.transactions.create_transaction import CreateTransactionUseCase
 from app.application.use_cases.transactions.list_transactions import ListTransactionsUseCase
+from app.application.use_cases.transactions.spending_summary import SpendingSummaryUseCase
 from app.infrastructure.persistence.transaction_model import TransactionModel
 
 logger = structlog.get_logger()
@@ -123,3 +125,6 @@ class TransactionService:
         except Exception as exc:
             logger.warning("ai_categorization_failed", error=str(exc))
             return None
+
+    def get_summary(self, user_id: int, start: date, end: date) -> dict:
+        return SpendingSummaryUseCase(self.transaction_repo).execute(user_id, start, end)

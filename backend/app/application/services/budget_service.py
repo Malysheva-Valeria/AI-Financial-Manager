@@ -62,6 +62,9 @@ class BudgetService:
         budget = self.budget_repo.get_current(user_id)
         return _to_response_dict(budget) if budget else None
 
+    def list_budgets(self, user_id: int) -> list[dict]:
+        return [_to_response_dict(b) for b in self.budget_repo.list_by_user(user_id)]
+
     def get_budget_by_id(self, budget_id: int, user_id: int) -> Optional[dict]:
         budget = self.budget_repo.get_by_id(budget_id, user_id)
         return _to_response_dict(budget) if budget else None

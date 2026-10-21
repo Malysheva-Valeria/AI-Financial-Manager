@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from sqlmodel import Session, select, func
@@ -47,6 +47,17 @@ class SQLAlchemyTransactionRepository(ITransactionRepository):
             .where(TransactionModel.deleted_at.is_(None))
         )
         return self.session.exec(statement).one()
+
+    def get_by_user_between(self, user_id: int, start: date, end: date) -> list[TransactionModel]:
+        statement = (
+            select(TransactionModel)
+            .where(TransactionModel.user_id == user_id)
+            .where(TransactionModel.deleted_at.is_(None))
+            .where(TransactionModel.transaction_date >= start)
+            .where(TransactionModel.transaction_date <= end)
+            .order_by(TransactionModel.transaction_date.desc(), TransactionModel.created_at.desc())
+        )
+        return list(self.session.exec(statement).all())
 
     def get_by_id(self, transaction_id: int, user_id: int) -> Optional[TransactionModel]:
         statement = (
