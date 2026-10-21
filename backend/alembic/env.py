@@ -22,7 +22,9 @@ if _root_env.exists():
 from app.core.config import settings  # noqa: E402
 from app.core.database import SQLModel  # noqa: E402
 
-# Import all models to register with metadata
+# Import all models to register with metadata (without this, autogenerate sees an empty
+# schema and would emit DROP TABLE for everything)
+import app.infrastructure.persistence  # noqa: E402,F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
