@@ -486,3 +486,98 @@ def test_chat_without_ai_key_uses_rule_parser(session):
     out = _service(session, NoKeyAI()).chat(1, "платіж інтернет 300")
     assert out["applied"][0]["type"] == "add_obligation"
     assert out["plan"]["obligations_total"] == 300.0
+
+
+# ---------------------------------------------------------------- push alerts
+
+from app.application.use_cases.plan.alerts import goal_alert, spending_alert  # noqa: E402
+
+
+def _snap(spent, pool=10000.0):
+    return {"spent_flexible": spent, "daily_pool": pool, "currency": "UAH", "days_left": 10}
+
+
+class TestAlerts:
+    def test_crossing_80_percent_warns_once(self):
+        assert spending_alert(_snap(7000), _snap(8100)) is not None
+        assert spending_alert(_snap(8100), _snap(8500)) is None          # already past: no repeat
+        assert spending_alert(_snap(1000), _snap(2000)) is None
+
+    def test_crossing_100_percent_is_the_limit_alert_even_if_80_skipped_too(self):
+        title, _ = spending_alert(_snap(7000), _snap(10500))
+        assert "вичерпано" in title
+
+    def test_english_and_no_pool(self):
+        title, _ = spending_alert(_snap(7000), _snap(8100), "en")
+        assert "80%" in title
+        assert spending_alert(_snap(0, 0), _snap(50, 0)) is None
+
+    def test_goal_milestones(self):
+        g = lambda p: {"progress": p, "name": "Trip", "saved_amount": p * 100, "target_amount": 100}  # noqa: E731
+        assert "половина" in goal_alert(g(0.4), g(0.6), "UAH")[0]
+        assert "досягнута" in goal_alert(g(0.9), g(1.0), "UAH")[0]
+        assert goal_alert(g(0.6), g(0.7), "UAH") is None
+
+
+class _Notifier:
+    def __init__(self):
+        self.sent = []
+
+    def send_push_notification(self, user_id, title, body):
+        self.sent.append((user_id, title, body))
+
+
+def test_expense_that_crosses_80_percent_sends_one_push(session):
+    notifier = _Notifier()
+    svc = PlanService(SQLAlchemyPlanRepository(session), SQLAlchemyBudgetRepository(session),
+                      SQLAlchemyTransactionRepository(session), FakeAI(), notifier, "en")
+    today = date.today()
+    first = _c(-20000, E, today, "CARD", "Big purchase")
+    session.add(first)
+    session.commit()
+    svc.check_spending_alert(1, first)
+    assert notifier.sent == []                                    # 67% of 30000: nothing yet
+    second = _c(-5000, E, today, "CARD", "More")
+    session.add(second)
+    session.commit()
+    svc.check_spending_alert(1, second)
+    assert len(notifier.sent) == 1 and "80%" in notifier.sent[0][1]
+    third = _c(-100, E, today, "CARD", "Tiny")
+    session.add(third)
+    session.commit()
+    svc.check_spending_alert(1, third)
+    assert len(notifier.sent) == 1                                # no repeat
+
+
+def test_income_never_triggers_spending_alert(session):
+    notifier = _Notifier()
+    svc = PlanService(SQLAlchemyPlanRepository(session), SQLAlchemyBudgetRepository(session),
+                      SQLAlchemyTransactionRepository(session), FakeAI(), notifier)
+    t = _c(5000, INC, date.today(), "CARD", "Salary")
+    session.add(t)
+    session.commit()
+    svc.check_spending_alert(1, t)
+    assert notifier.sent == []
+
+
+def test_contributing_past_half_sends_goal_push(session):
+    notifier = _Notifier()
+    svc = PlanService(SQLAlchemyPlanRepository(session), SQLAlchemyBudgetRepository(session),
+                      SQLAlchemyTransactionRepository(session), FakeAI(), notifier, "en")
+    g = svc.add_goal(1, "Trip", 1000, None)
+    svc.contribute(1, g.id, 400)
+    assert notifier.sent == []
+    svc.contribute(1, g.id, 200)
+    assert len(notifier.sent) == 1 and "halfway" in notifier.sent[0][1]
+    svc.contribute(1, g.id, 500)
+    assert "reached" in notifier.sent[1][1]
+
+
+def test_push_failure_never_breaks_the_action(session):
+    class Boom:
+        def send_push_notification(self, *a):
+            raise RuntimeError("apns down")
+    svc = PlanService(SQLAlchemyPlanRepository(session), SQLAlchemyBudgetRepository(session),
+                      SQLAlchemyTransactionRepository(session), FakeAI(), Boom())
+    g = svc.add_goal(1, "Trip", 100, None)
+    assert svc.contribute(1, g.id, 100).saved_amount == D("100.00")

@@ -113,20 +113,6 @@ def get_notification_service(
     return ApnsNotificationService(config, tokens.list_tokens, _delete_token_in_new_session)
 
 
-def get_transaction_service(
-    repo: ITransactionRepository = Depends(get_transaction_repository),
-    ai: GeminiAIService = Depends(get_ai_service),
-    budget: BudgetService = Depends(get_budget_service),
-    notifications: INotificationService = Depends(get_notification_service),
-) -> TransactionService:
-    return TransactionService(
-        transaction_repo=repo,
-        ai_service=ai,
-        budget_service=budget,
-        notification_service=notifications,
-    )
-
-
 def get_advisor_service(
     ai: GeminiAIService = Depends(get_ai_service),
     budget: BudgetService = Depends(get_budget_service),
@@ -144,5 +130,23 @@ def get_plan_service(
     budget_repo: IBudgetRepository = Depends(get_budget_repository),
     transaction_repo: ITransactionRepository = Depends(get_transaction_repository),
     ai: GeminiAIService = Depends(get_ai_service),
+    notifications: INotificationService = Depends(get_notification_service),
 ) -> PlanService:
-    return PlanService(plan_repo, budget_repo, transaction_repo, ai)
+    return PlanService(plan_repo, budget_repo, transaction_repo, ai, notifications,
+                       settings.notification_language)
+
+
+def get_transaction_service(
+    repo: ITransactionRepository = Depends(get_transaction_repository),
+    ai: GeminiAIService = Depends(get_ai_service),
+    budget: BudgetService = Depends(get_budget_service),
+    notifications: INotificationService = Depends(get_notification_service),
+    plan: PlanService = Depends(get_plan_service),
+) -> TransactionService:
+    return TransactionService(
+        transaction_repo=repo,
+        ai_service=ai,
+        budget_service=budget,
+        notification_service=notifications,
+        spending_alert=plan.check_spending_alert,
+    )

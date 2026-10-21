@@ -14,6 +14,7 @@ from app.application.use_cases.plan.cash import (
     period_cash_spent,
     wallet,
 )
+from app.application.use_cases.plan.alerts import goal_alert, spending_alert
 from app.application.use_cases.plan.rule_parser import parse_message
 from app.application.use_cases.plan.forecast import (
     analyze_history,
@@ -66,7 +67,11 @@ class PlanService:
         budget_repo: IBudgetRepository,
         transaction_repo: ITransactionRepository,
         ai_service,
+        notifier=None,
+        language: str = "uk",
     ):
+        self.notifier = notifier
+        self.language = language if language in ("uk", "en") else "uk"
         self.plan_repo = plan_repo
         self.budget_repo = budget_repo
         self.transaction_repo = transaction_repo
@@ -74,7 +79,7 @@ class PlanService:
 
     # ------------------------------------------------------------------ plan
 
-    def get_plan(self, user_id: int, today: Optional[date] = None) -> dict:
+    def get_plan(self, user_id: int, today: Optional[date] = None, exclude_tx_id: Optional[int] = None) -> dict:
         today = today or date.today()
         budget = self.budget_repo.get_current(user_id)
         if not budget:
@@ -82,7 +87,7 @@ class PlanService:
 
         obligations = self.plan_repo.list_obligations(user_id)
         goals = self.plan_repo.list_goals(user_id)
-        spent, top, cash = self._flexible_spending(user_id, budget, obligations, today)
+        spent, top, cash = self._flexible_spending(user_id, budget, obligations, today, exclude_tx_id)
 
         plan = build_plan(
             income=budget.monthly_income,
@@ -109,7 +114,7 @@ class PlanService:
         plan["suggested_obligations"] = detect_recurring(history_txs, [o.name for o in obligations])
         return plan
 
-    def _flexible_spending(self, user_id, budget, obligations, today):
+    def _flexible_spending(self, user_id, budget, obligations, today, exclude_tx_id=None):
         """
         Everyday spending so far. Excludes savings, payments matching an obligation name and ATM
         withdrawals (cash moves to the wallet); cash spending is estimated by use_cases.plan.cash.
@@ -119,6 +124,8 @@ class PlanService:
         by_desc: dict[str, Decimal] = defaultdict(Decimal)
         counts: dict[str, int] = defaultdict(int)
         txs = self.transaction_repo.get_by_user_between(user_id, budget.period_start_date, today)
+        if exclude_tx_id is not None:
+            txs = [t for t in txs if t.id != exclude_tx_id]
         cash_expenses: list = []
         for t in txs:
             if t.transaction_type != TransactionTypeEnum.EXPENSE or is_withdrawal(t):
@@ -200,8 +207,45 @@ class PlanService:
         goal = self.plan_repo.get_goal(goal_id, user_id)
         if not goal:
             return None
+        before = float(min(goal.saved_amount / goal.target_amount, Decimal("1"))) if goal.target_amount > 0 else 0.0
         goal.saved_amount = goal.saved_amount + _money(amount)
-        return self.plan_repo.update_goal(goal)
+        saved = self.plan_repo.update_goal(goal)
+        self._notify_goal(user_id, saved, before)
+        return saved
+
+    def _notify_goal(self, user_id: int, goal: GoalModel, progress_before: float) -> None:
+        if not self.notifier or goal.target_amount <= 0:
+            return
+        after = {
+            "progress": float(min(goal.saved_amount / goal.target_amount, Decimal("1"))),
+            "name": goal.name,
+            "saved_amount": float(goal.saved_amount),
+            "target_amount": float(goal.target_amount),
+        }
+        budget = self.budget_repo.get_current(user_id)
+        currency = budget.currency if budget else "UAH"
+        alert = goal_alert({"progress": progress_before}, after, currency, self.language)
+        if alert:
+            self._push(user_id, *alert)
+
+    def check_spending_alert(self, user_id: int, transaction) -> None:
+        """Call after an expense was saved: pushes if it pushed the month past 80% / 100% of the pool."""
+        if not self.notifier or transaction.transaction_type != TransactionTypeEnum.EXPENSE:
+            return
+        try:
+            before = self.get_plan(user_id, exclude_tx_id=transaction.id)
+            after = self.get_plan(user_id)
+        except NoActiveBudget:
+            return
+        alert = spending_alert(before, after, self.language)
+        if alert:
+            self._push(user_id, *alert)
+
+    def _push(self, user_id: int, title: str, body: str) -> None:
+        try:
+            self.notifier.send_push_notification(str(user_id), title, body)
+        except Exception as exc:
+            logger.error("plan_push_failed", error=str(exc))
 
     # --------------------------------------------------------------- chat
 

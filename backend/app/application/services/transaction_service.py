@@ -46,7 +46,9 @@ class TransactionService:
         ai_service: IAIAdvisor,
         budget_service: BudgetService,
         notification_service: INotificationService,
+        spending_alert=None,
     ):
+        self.spending_alert = spending_alert
         self.transaction_repo = transaction_repo
         self.ai_service = ai_service
         self.budget_service = budget_service
@@ -71,6 +73,12 @@ class TransactionService:
             amount=float(saved.amount),
             category=saved.category.value,
         )
+
+        if self.spending_alert:
+            try:
+                self.spending_alert(user_id, saved)
+            except Exception as exc:
+                logger.error("spending_alert_failed", error=str(exc))
 
         if float(saved.amount) > _LARGE_EXPENSE_THRESHOLD:
             self.notification_service.send_push_notification(

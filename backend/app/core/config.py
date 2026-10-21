@@ -53,7 +53,8 @@ class Settings(BaseSettings):
     apns_bundle_id: Optional[str] = None
     apns_key_path: Optional[str] = None       # path to the .p8 AuthKey file
     apns_key: Optional[str] = None            # or the key contents (for secret managers); wins over path
-    apns_use_sandbox: bool = True             # development builds use the sandbox endpoint
+    apns_use_sandbox: bool = True
+    notification_language: str = "uk"          # "uk" or "en" — language of push texts             # development builds use the sandbox endpoint
 
     # CORS
     cors_origins: List[str] = ["http://localhost:3000", "https://yourapp.com"]
