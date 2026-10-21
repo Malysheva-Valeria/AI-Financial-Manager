@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from app.presentation.api.dependencies import get_current_user
+from pydantic import BaseModel, Field
+from app.domain.interfaces.repositories import IDeviceTokenRepository
+from app.presentation.api.dependencies import get_current_user, get_device_token_repository
 from app.core.database import get_session
 from app.presentation.api.v1.schemas.auth_schema import UserResponse
 from app.infrastructure.persistence.user_model import UserModel
@@ -49,6 +51,31 @@ async def update_settings(
         return updated_user
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+class DeviceTokenBody(BaseModel):
+    token: str = Field(..., min_length=20, max_length=200, pattern=r"^[0-9a-fA-F]+$",
+                       description="APNs device token (hex)")
+
+
+@router.post("/me/device-token", status_code=status.HTTP_204_NO_CONTENT)
+def register_device_token(
+    body: DeviceTokenBody,
+    current_user: UserModel = Depends(get_current_user),
+    tokens: IDeviceTokenRepository = Depends(get_device_token_repository),
+) -> None:
+    """Register this device for push notifications (idempotent)."""
+    tokens.upsert(current_user.id, body.token.lower())
+
+
+@router.delete("/me/device-token", status_code=status.HTTP_204_NO_CONTENT)
+def unregister_device_token(
+    token: str,
+    current_user: UserModel = Depends(get_current_user),
+    tokens: IDeviceTokenRepository = Depends(get_device_token_repository),
+) -> None:
+    """Stop pushing to this device (call on logout)."""
+    tokens.delete(token.lower(), current_user.id)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

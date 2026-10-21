@@ -47,6 +47,14 @@ class Settings(BaseSettings):
     redis_host: str = "localhost"
     redis_port: int = 6379
 
+    # Push notifications via APNs (optional — inactive unless key id, team id, bundle id and key are set)
+    apns_key_id: Optional[str] = None
+    apns_team_id: Optional[str] = None
+    apns_bundle_id: Optional[str] = None
+    apns_key_path: Optional[str] = None       # path to the .p8 AuthKey file
+    apns_key: Optional[str] = None            # or the key contents (for secret managers); wins over path
+    apns_use_sandbox: bool = True             # development builds use the sandbox endpoint
+
     # CORS
     cors_origins: List[str] = ["http://localhost:3000", "https://yourapp.com"]
 

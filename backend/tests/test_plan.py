@@ -253,7 +253,7 @@ def _t(amount, ttype, desc, day, cat=BudgetCategoryEnum.WANTS):
                             transaction_type=ttype, transaction_date=day)
 
 
-E, I = TransactionTypeEnum.EXPENSE, TransactionTypeEnum.INCOME
+E, INC = TransactionTypeEnum.EXPENSE, TransactionTypeEnum.INCOME
 
 
 class TestForecast:
@@ -263,9 +263,9 @@ class TestForecast:
 
     def test_analyze_history_averages_surplus_and_ignores_savings_transfers(self):
         txs = [
-            _t(20000, I, "salary", date(2026, 8, 5)), _t(-12000, E, "life", date(2026, 8, 6)),
+            _t(20000, INC, "salary", date(2026, 8, 5)), _t(-12000, E, "life", date(2026, 8, 6)),
             _t(-3000, E, "to savings", date(2026, 8, 7), BudgetCategoryEnum.SAVINGS),
-            _t(20000, I, "salary", date(2026, 9, 5)), _t(-14000, E, "life", date(2026, 9, 6)),
+            _t(20000, INC, "salary", date(2026, 9, 5)), _t(-14000, E, "life", date(2026, 9, 6)),
         ]
         h = analyze_history(txs, date(2026, 10, 21))
         assert h["months_analyzed"] == 2
@@ -330,7 +330,7 @@ def test_plan_includes_forecast_and_suggestions(session):
     prev = (today.replace(day=1) - timedelta(days=1))
     prev2 = (prev.replace(day=1) - timedelta(days=1))
     for d in (prev, prev2):
-        session.add(_t(25000, I, "salary", d.replace(day=5)))
+        session.add(_t(25000, INC, "salary", d.replace(day=5)))
         session.add(_t(-9000, E, "Rent flat", d.replace(day=1)))
         session.add(_t(-6000, E, ("groceries" if d == prev else "taxi"), d.replace(day=10)))
     session.commit()
@@ -373,7 +373,7 @@ class TestCash:
         assert got["unlogged"] == D("700")
 
     def test_cash_income_tops_up_wallet(self):
-        inc = _c(500, I, date(2026, 9, 1), "CASH")
+        inc = _c(500, INC, date(2026, 9, 1), "CASH")
         assert wallet([inc], date(2026, 9, 2))["on_hand"] == D("500")
 
     def test_resolve_payment_method(self):
@@ -384,7 +384,7 @@ class TestCash:
 
     def test_history_counts_withdrawal_instead_of_double_counting(self):
         txs = [
-            _c(20000, I, date(2026, 9, 5), "CARD"),
+            _c(20000, INC, date(2026, 9, 5), "CARD"),
             _c(-3000, E, date(2026, 9, 6), "CASH_WITHDRAWAL"),
             _c(-1000, E, date(2026, 9, 7), "CASH"),    # logged part of the withdrawn cash
             _c(-5000, E, date(2026, 9, 8), "CARD"),

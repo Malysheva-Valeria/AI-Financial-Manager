@@ -1,3 +1,4 @@
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -7,8 +8,8 @@ from pydantic import ValidationError
 from sqlmodel import Session
 
 from app.core.config import settings
-from app.core.database import get_session                                  # re-exported for endpoints
-from app.domain.interfaces.repositories import IUserRepository, ITransactionRepository, IBudgetRepository
+from app.core.database import engine, get_session                                  # re-exported for endpoints
+from app.domain.interfaces.repositories import IDeviceTokenRepository, IUserRepository, ITransactionRepository, IBudgetRepository
 from app.domain.interfaces.notification_service import INotificationService
 from app.infrastructure.persistence.user_model import UserModel
 from app.infrastructure.repositories.sqlalchemy_user_repo import SQLAlchemyUserRepository
@@ -17,6 +18,8 @@ from app.infrastructure.repositories.sqlalchemy_budget_repo import SQLAlchemyBud
 from app.infrastructure.external.gemini_ai_service import GeminiAIService
 from app.application.services.transaction_service import TransactionService
 from app.application.services.budget_service import BudgetService
+from app.infrastructure.external.push_notification_service import ApnsConfig, ApnsNotificationService
+from app.infrastructure.repositories.sqlalchemy_device_token_repo import SQLAlchemyDeviceTokenRepository
 from app.application.services.advisor_service import AdvisorService
 from app.application.services.plan_service import PlanService
 from app.domain.interfaces.repositories import IPlanRepository
@@ -86,8 +89,28 @@ def get_ai_service() -> GeminiAIService:
     return GeminiAIService()
 
 
-def get_notification_service() -> INotificationService:
-    return _NoopNotificationService()
+@lru_cache(maxsize=1)
+def _apns_config() -> ApnsConfig:
+    return ApnsConfig.from_settings()
+
+
+def get_device_token_repository(session: Session = Depends(get_session)) -> IDeviceTokenRepository:
+    return SQLAlchemyDeviceTokenRepository(session)
+
+
+def _delete_token_in_new_session(token: str) -> bool:
+    """APNs replies arrive on a background thread, after the request session is gone."""
+    with Session(engine) as session:
+        return SQLAlchemyDeviceTokenRepository(session).delete(token)
+
+
+def get_notification_service(
+    tokens: IDeviceTokenRepository = Depends(get_device_token_repository),
+) -> INotificationService:
+    config = _apns_config()
+    if not config.is_configured:
+        return _NoopNotificationService()
+    return ApnsNotificationService(config, tokens.list_tokens, _delete_token_in_new_session)
 
 
 def get_transaction_service(

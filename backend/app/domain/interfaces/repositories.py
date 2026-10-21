@@ -7,6 +7,7 @@ if TYPE_CHECKING:
     from app.infrastructure.persistence.transaction_model import TransactionModel
     from app.infrastructure.persistence.budget_model import BudgetModel
     from app.infrastructure.persistence.plan_model import ObligationModel, GoalModel
+    from app.infrastructure.persistence.device_token_model import DeviceTokenModel
 
 
 class IUserRepository(abc.ABC):
@@ -155,4 +156,20 @@ class IPlanRepository(abc.ABC):
 
     @abc.abstractmethod
     def delete_goal(self, goal_id: int, user_id: int) -> bool:
+        raise NotImplementedError
+
+
+class IDeviceTokenRepository(abc.ABC):
+    @abc.abstractmethod
+    def upsert(self, user_id: int, token: str) -> "DeviceTokenModel":
+        """Register a token for the user; a token moves to the latest user that registers it."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def list_tokens(self, user_id: int) -> list[str]:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def delete(self, token: str, user_id: int | None = None) -> bool:
+        """Remove a token (optionally only if it belongs to user_id)."""
         raise NotImplementedError
