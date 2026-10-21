@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5602B98C543456371D9DF623 /* PushRegistrationServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC5806389EB3F1C8AFF5B26D /* PushRegistrationServiceTests.swift */; };
+		7377B995DE32C6ADC7EFF95D /* PushRegistrationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CE7213DE355CB82EAE79B1D /* PushRegistrationService.swift */; };
 		767DE4D5BC5BB07A45C8FC19 /* WidgetSnapshotStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2EFC3744A4238D5C6541A17 /* WidgetSnapshotStoreTests.swift */; };
 		0762D709D9044D869284221A /* BudgetRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCF5ED40A40ABEE0BC2EAD30 /* BudgetRepository.swift */; };
 		0CDDAF6960D3ACA60286A995 /* FinanceWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9D2430A1308487A3F21833E /* FinanceWidget.swift */; };
@@ -160,6 +162,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		FC5806389EB3F1C8AFF5B26D /* PushRegistrationServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushRegistrationServiceTests.swift; sourceTree = "<group>"; };
+		4CE7213DE355CB82EAE79B1D /* PushRegistrationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushRegistrationService.swift; sourceTree = "<group>"; };
 		C2EFC3744A4238D5C6541A17 /* WidgetSnapshotStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotStoreTests.swift; sourceTree = "<group>"; };
 		086C965D2C1B1F73C3538EDD /* FetchTransactionsUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FetchTransactionsUseCaseTests.swift; sourceTree = "<group>"; };
 		0E5005EF73817711DA6AA9DF /* MockData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockData.swift; sourceTree = "<group>"; };
@@ -386,6 +390,7 @@
 		488DCC66A16D122FE85356D5 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				4CE7213DE355CB82EAE79B1D /* PushRegistrationService.swift */,
 				BD9F4BF64EC6AC2BF0FB9BA1 /* AIAdvisorService.swift */,
 			);
 			path = Services;
@@ -394,6 +399,7 @@
 		581D04ABC952C5283F437299 /* DataTests */ = {
 			isa = PBXGroup;
 			children = (
+				FC5806389EB3F1C8AFF5B26D /* PushRegistrationServiceTests.swift */,
 				C2EFC3744A4238D5C6541A17 /* WidgetSnapshotStoreTests.swift */,
 				D63917D277465777A3569EAC /* RepositoryTests */,
 				24B153651D12A1096E7A8FBB /* NetworkTests */,
@@ -1372,6 +1378,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7377B995DE32C6ADC7EFF95D /* PushRegistrationService.swift in Sources */,
 				1F46566C5373F0AB4D08906B /* EditTransactionView.swift in Sources */,
 				AB4A6F07BE555817B20005F5 /* StatsView.swift in Sources */,
 				4E050D13A1B5F9E04105CE28 /* StatsViewModel.swift in Sources */,
@@ -1467,6 +1474,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5602B98C543456371D9DF623 /* PushRegistrationServiceTests.swift in Sources */,
 				767DE4D5BC5BB07A45C8FC19 /* WidgetSnapshotStoreTests.swift in Sources */,
 				40FE922B2C0F2C4A48188D27 /* StatsViewModelTests.swift in Sources */,
 				266AE4D76342737194E8045C /* MockData.swift in Sources */,

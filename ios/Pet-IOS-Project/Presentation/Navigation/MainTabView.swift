@@ -107,6 +107,7 @@ struct MainTabView: View {
         .sheet(isPresented: $showingAddTransaction) {
             AddTransactionView()
         }
+        .task { await PushRegistrationService.shared.requestAuthorizationAndRegister() }
     }
 }
 

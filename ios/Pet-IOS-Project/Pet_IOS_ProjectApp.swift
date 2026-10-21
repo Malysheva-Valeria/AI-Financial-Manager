@@ -6,9 +6,27 @@
 //
 
 import SwiftUI
+import UIKit
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { await PushRegistrationService.shared.didRegister(deviceToken: deviceToken) }
+    }
+
+    func application(_ application: UIApplication,
+                     didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        // Expected until the Push Notifications capability is enabled (and always in the simulator
+        // without an Apple ID); the app works fine without pushes.
+        #if DEBUG
+        print("Push registration unavailable: \(error.localizedDescription)")
+        #endif
+    }
+}
 
 @main
 struct Pet_IOS_ProjectApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var coordinator = AppCoordinator()
 
     init() {

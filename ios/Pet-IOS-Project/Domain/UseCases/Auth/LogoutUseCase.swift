@@ -17,6 +17,8 @@ class LogoutUseCase {
     }
 
     func execute() async throws {
+        // Stop pushes to this device while we still hold a valid access token.
+        await PushRegistrationService.shared.unregister()
         // No working backend logout route exists yet — clear local state only.
         storage.deleteToken()
         storage.deleteRefreshToken()
