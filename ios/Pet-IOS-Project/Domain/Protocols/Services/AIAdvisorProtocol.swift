@@ -30,6 +30,16 @@ struct PlanGoal: Identifiable, Equatable {
     let feasible: Bool
     let achievableBy: String?
     let progress: Double
+    /// When the goal is reached at the user's actual saving pace (from bank/transaction history).
+    var realisticDate: String? = nil
+    /// nil = unknown (no deadline or no history).
+    var onPace: Bool? = nil
+}
+
+struct SuggestedObligation: Identifiable, Equatable {
+    var id: String { name }
+    let name: String
+    let amount: Decimal
 }
 
 struct PersonalPlan: Equatable {
@@ -50,6 +60,8 @@ struct PersonalPlan: Equatable {
     let remainingPool: Decimal
     let daysLeft: Int
     let status: Status
+    var avgMonthlySurplus: Decimal? = nil
+    var suggestedObligations: [SuggestedObligation] = []
 }
 
 enum PurchaseVerdict: String {

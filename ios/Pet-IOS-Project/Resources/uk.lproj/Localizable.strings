@@ -158,3 +158,8 @@
 "Target amount" = "Цільова сума";
 "Deadline" = "Дедлайн";
 "New goal" = "Нова ціль";
+
+/* MARK: - Forecast */
+"Forecast_format" = "За вашим реальним темпом ціль буде досягнута близько %@";
+"No savings pace yet" = "Поки що немає темпу накопичень";
+"Looks like a regular payment" = "Схоже на регулярний платіж";

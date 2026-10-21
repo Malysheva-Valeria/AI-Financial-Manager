@@ -157,9 +157,20 @@ struct PlanDTO: Codable {
         let feasible: Bool
         let achievableBy: String?
         let progress: Double
+        let forecast: Forecast?
+
+        struct Forecast: Codable {
+            let realisticDate: String?
+            let onPace: Bool?
+
+            enum CodingKeys: String, CodingKey {
+                case realisticDate = "realistic_date"
+                case onPace = "on_pace"
+            }
+        }
 
         enum CodingKeys: String, CodingKey {
-            case id, name, deadline, feasible, progress
+            case id, name, deadline, feasible, progress, forecast
             case targetAmount = "target_amount"
             case savedAmount = "saved_amount"
             case monthlyContribution = "monthly_contribution"
@@ -177,9 +188,25 @@ struct PlanDTO: Codable {
     let remainingPool: Decimal
     let daysLeft: Int
     let status: String
+    let history: History?
+    let suggestedObligations: [Suggested]?
+
+    struct History: Codable {
+        let avgMonthlySurplus: Decimal
+
+        enum CodingKeys: String, CodingKey {
+            case avgMonthlySurplus = "avg_monthly_surplus"
+        }
+    }
+
+    struct Suggested: Codable {
+        let name: String
+        let amount: Decimal
+    }
 
     enum CodingKeys: String, CodingKey {
-        case currency, income, obligations, goals, status
+        case currency, income, obligations, goals, status, history
+        case suggestedObligations = "suggested_obligations"
         case obligationsTotal = "obligations_total"
         case goalsMonthlyTotal = "goals_monthly_total"
         case dailyAllowance = "daily_allowance"
@@ -196,13 +223,16 @@ struct PlanDTO: Codable {
             goals: goals.map {
                 PlanGoal(id: $0.id, name: $0.name, targetAmount: $0.targetAmount, savedAmount: $0.savedAmount,
                          deadline: $0.deadline, monthlyContribution: $0.monthlyContribution,
-                         feasible: $0.feasible, achievableBy: $0.achievableBy, progress: $0.progress)
+                         feasible: $0.feasible, achievableBy: $0.achievableBy, progress: $0.progress,
+                         realisticDate: $0.forecast?.realisticDate, onPace: $0.forecast?.onPace)
             },
             goalsMonthlyTotal: goalsMonthlyTotal,
             dailyAllowance: dailyAllowance,
             remainingPool: remainingPool,
             daysLeft: daysLeft,
-            status: PersonalPlan.Status(rawValue: status) ?? .onTrack
+            status: PersonalPlan.Status(rawValue: status) ?? .onTrack,
+            avgMonthlySurplus: history?.avgMonthlySurplus,
+            suggestedObligations: (suggestedObligations ?? []).map { SuggestedObligation(name: $0.name, amount: $0.amount) }
         )
     }
 }

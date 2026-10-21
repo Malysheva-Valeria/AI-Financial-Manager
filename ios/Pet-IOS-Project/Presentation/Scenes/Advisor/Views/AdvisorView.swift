@@ -266,6 +266,21 @@ private struct PlanView: View {
                 Text("Rent, utilities, loans — add what you must pay every month.".localized)
                     .font(.footnote).foregroundColor(.appTextSecondary)
             }
+            ForEach(plan.suggestedObligations) { s in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(s.name.capitalized).foregroundColor(.white)
+                        Text("Looks like a regular payment".localized)
+                            .font(.caption).foregroundColor(.appTextSecondary)
+                    }
+                    Spacer()
+                    Text("\(s.amount.formatted()) \(plan.currency)").foregroundColor(.appTextSecondary)
+                    Button {
+                        Task { await viewModel.addObligation(name: s.name.capitalized, amountText: "\(s.amount)") }
+                    } label: { Image(systemName: "plus.circle") }.tint(.appAccent)
+                }
+                .font(.subheadline)
+            }
             ForEach(plan.obligations) { o in
                 HStack {
                     Text(o.name).foregroundColor(.white)
@@ -302,6 +317,15 @@ private struct PlanView: View {
                     ProgressView(value: g.progress).tint(.appAccent)
                     Text(String(format: "Set aside_format".localized, g.monthlyContribution.formatted(), plan.currency))
                         .font(.footnote).foregroundColor(.appTextSecondary)
+                    if let date = g.realisticDate {
+                        Label(String(format: "Forecast_format".localized, date),
+                              systemImage: g.onPace == false ? "exclamationmark.triangle" : "chart.line.uptrend.xyaxis")
+                            .font(.footnote)
+                            .foregroundColor(g.onPace == false ? .appAccent : .appTextSecondary)
+                    } else if plan.avgMonthlySurplus != nil, g.progress < 1 {
+                        Label("No savings pace yet".localized, systemImage: "exclamationmark.triangle")
+                            .font(.footnote).foregroundColor(.appAccent)
+                    }
                     if !g.feasible, let by = g.achievableBy {
                         Text(String(format: "Reached by_format".localized, by))
                             .font(.footnote).foregroundColor(.appAccent)
