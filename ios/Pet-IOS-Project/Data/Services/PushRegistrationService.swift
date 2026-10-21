@@ -23,9 +23,16 @@ struct DeviceTokenEndpoint: DeviceTokenAPI {
     private let client = APIClient.shared
 
     func register(token: String) async throws {
-        struct Body: Codable { let token: String }
+        struct Body: Codable { let token: String; let language: String }
         struct Empty: Codable {}
-        let _: Empty = try await client.request("/users/me/device-token", method: .post, body: Body(token: token))
+        let _: Empty = try await client.request(
+            "/users/me/device-token", method: .post, body: Body(token: token, language: Self.deviceLanguage)
+        )
+    }
+
+    /// Push texts exist in Ukrainian and English; anything else falls back to English.
+    static var deviceLanguage: String {
+        (Locale.preferredLanguages.first ?? "en").lowercased().hasPrefix("uk") ? "uk" : "en"
     }
 
     func unregister(token: String) async throws {
