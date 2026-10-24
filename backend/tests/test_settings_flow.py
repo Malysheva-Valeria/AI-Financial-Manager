@@ -1,14 +1,19 @@
 import pytest
-from unittest.mock import MagicMock, AsyncMock
+from unittest.mock import AsyncMock
 import unittest.mock
 from fastapi.testclient import TestClient
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, create_engine
 from app.main import app
 from app.core.database import get_session
 from app.infrastructure.persistence.user_model import UserModel
-from app.core import security
+from app.infrastructure.security.jwt_handler import JwtTokenService
+
 from app.infrastructure.external.monobank_gateway import MonobankGateway
 from cryptography.fernet import Fernet
 from app.core.config import settings
+
+security = JwtTokenService()   # issues and reads the tokens the API accepts
 
 client = TestClient(app)
 
@@ -23,17 +28,30 @@ def mock_encryption_key():
     settings.encryption_key = original_key
 
 @pytest.fixture
-def mock_session():
-    mock = MagicMock()
-    app.dependency_overrides[get_session] = lambda: mock
-    yield mock
+def db():
+    """In-memory database wired into the API; tests assert on what was persisted."""
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    SQLModel.metadata.create_all(engine)
+    with Session(engine) as session:
+        app.dependency_overrides[get_session] = lambda: session
+        yield session
     app.dependency_overrides = {}
 
-def test_update_to_auto_valid_token(mock_session):
-    # Setup User (MANUAL)
-    user = UserModel(id=1, email="test@test.com", password_hash="hash", tracking_mode="MANUAL")
-    mock_session.exec.return_value.first.return_value = user
-    mock_session.refresh.side_effect = lambda x: x # Mock refresh
+
+def _seed_user(db, **fields) -> UserModel:
+    user = UserModel(id=1, email="test@test.com", password_hash="x" * 60, **fields)
+    db.add(user)
+    db.commit()
+    return user
+
+
+def _stored_user(db) -> UserModel:
+    db.expire_all()
+    return db.get(UserModel, 1)
+
+
+def test_update_to_auto_valid_token(db):
+    _seed_user(db, tracking_mode="MANUAL")
     
     token = security.create_access_token(email="test@test.com")
     headers = {"Authorization": f"Bearer {token}"}
@@ -56,18 +74,15 @@ def test_update_to_auto_valid_token(mock_session):
         data = response.json()
         assert data["tracking_mode"] == "AUTO_MONO"
         
-        # Verify Encryption (User object should have updated token)
-        # Note: In a real integration test with DB, we'd query the DB. 
-        # Here we check the user object passed to mocks or session.
+        # Verify the persisted user: token stored encrypted, mode switched
+        user = _stored_user(db)
         assert user.mono_token is not None
         assert user.mono_token != "valid_token_123" # Should be encrypted
         assert user.tracking_mode == "AUTO_MONO"
 
-def test_update_to_auto_invalid_token(mock_session):
-    # Setup User (MANUAL)
-    user = UserModel(id=1, email="test@test.com", password_hash="hash", tracking_mode="MANUAL")
-    mock_session.exec.return_value.first.return_value = user
-    
+def test_update_to_auto_invalid_token(db):
+    _seed_user(db, tracking_mode="MANUAL")
+
     token = security.create_access_token(email="test@test.com")
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -85,13 +100,10 @@ def test_update_to_auto_invalid_token(mock_session):
         # Verify
         assert response.status_code == 400
         assert response.json()["detail"] == "Invalid Monobank token"
-        assert user.tracking_mode == "MANUAL"
+        assert _stored_user(db).tracking_mode == "MANUAL"
 
-def test_update_to_manual_clears_token(mock_session):
-    # Setup User (AUTO)
-    user = UserModel(id=1, email="test@test.com", password_hash="hash", tracking_mode="AUTO_MONO", mono_token="encrypted_blob")
-    mock_session.exec.return_value.first.return_value = user
-    mock_session.refresh.side_effect = lambda x: x
+def test_update_to_manual_clears_token(db):
+    _seed_user(db, tracking_mode="AUTO_MONO", mono_token="encrypted_blob")
     
     token = security.create_access_token(email="test@test.com")
     headers = {"Authorization": f"Bearer {token}"}
@@ -108,5 +120,29 @@ def test_update_to_manual_clears_token(mock_session):
     data = response.json()
     assert data["tracking_mode"] == "MANUAL"
     
+    user = _stored_user(db)
     assert user.mono_token is None
     assert user.tracking_mode == "MANUAL"
+
+
+def test_cash_reminder_is_saved_and_returned(db):
+    _seed_user(db, tracking_mode="MANUAL")
+    headers = {"Authorization": f"Bearer {security.create_access_token(email='test@test.com')}"}
+
+    response = client.put("/api/v1/users/me/settings", json={"cash_reminder_enabled": True}, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["cash_reminder_enabled"] is True
+    assert response.json()["tracking_mode"] == "MANUAL"
+    assert _stored_user(db).cash_reminder_enabled is True
+    assert client.get("/api/v1/users/me", headers=headers).json()["cash_reminder_enabled"] is True
+
+
+def test_tracking_mode_update_keeps_cash_reminder(db):
+    _seed_user(db, tracking_mode="MANUAL", cash_reminder_enabled=True)
+    headers = {"Authorization": f"Bearer {security.create_access_token(email='test@test.com')}"}
+
+    response = client.put("/api/v1/users/me/settings", json={"tracking_mode": "MANUAL"}, headers=headers)
+
+    assert response.status_code == 200
+    assert _stored_user(db).cash_reminder_enabled is True

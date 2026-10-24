@@ -14,10 +14,8 @@ import pytest
 
 from app.application.use_cases.budget.apply_50_30_20_rule import apply_50_30_20
 from app.application.use_cases.budget.calculate_safe_spend import CalculateSafeSpendUseCase
-from app.infrastructure.persistence.transaction_model import (
-    BudgetCategoryEnum,
-    TransactionTypeEnum,
-)
+from app.domain.value_objects.budget_category import BudgetCategory
+from app.domain.value_objects.transaction_type import TransactionType
 
 
 # ---------------------------------------------------------------------------
@@ -91,8 +89,8 @@ def _make_budget(
     return budget
 
 
-def _make_transaction(amount, category=BudgetCategoryEnum.WANTS,
-                       transaction_type=TransactionTypeEnum.EXPENSE,
+def _make_transaction(amount, category=BudgetCategory.WANTS,
+                       transaction_type=TransactionType.EXPENSE,
                        transaction_date=None):
     t = MagicMock()
     t.amount = Decimal(amount)
@@ -172,8 +170,8 @@ class TestCalculateSafeSpend:
         )
         self.budget_repo.get_current.return_value = budget
         self.transaction_repo.get_by_user.return_value = [
-            _make_transaction("50.00", category=BudgetCategoryEnum.NEEDS),
-            _make_transaction("50.00", category=BudgetCategoryEnum.SAVINGS),
+            _make_transaction("50.00", category=BudgetCategory.NEEDS),
+            _make_transaction("50.00", category=BudgetCategory.SAVINGS),
         ]
 
         result = self.use_case.execute(user_id=1)
@@ -190,8 +188,8 @@ class TestCalculateSafeSpend:
         )
         self.budget_repo.get_current.return_value = budget
         self.transaction_repo.get_by_user.return_value = [
-            _make_transaction("50.00", category=BudgetCategoryEnum.WANTS,
-                               transaction_type=TransactionTypeEnum.INCOME),
+            _make_transaction("50.00", category=BudgetCategory.WANTS,
+                               transaction_type=TransactionType.INCOME),
         ]
 
         result = self.use_case.execute(user_id=1)

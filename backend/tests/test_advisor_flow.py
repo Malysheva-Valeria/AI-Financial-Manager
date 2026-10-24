@@ -26,7 +26,7 @@ client = TestClient(app)
 # ---------------------------------------------------------------------------
 
 def _make_user(user_id: int = 1, email: str = "test@example.com") -> UserModel:
-    return UserModel(id=user_id, email=email, password_hash="hashed", tracking_mode="MANUAL")
+    return UserModel(id=user_id, email=email, password_hash="x" * 60, tracking_mode="MANUAL")
 
 
 def _auth_override(user: UserModel):

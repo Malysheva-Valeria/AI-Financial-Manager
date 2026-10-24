@@ -1,5 +1,5 @@
 from app.domain.interfaces.repositories import ITransactionRepository
-from app.infrastructure.persistence.transaction_model import TransactionModel
+from app.domain.entities import Transaction
 
 
 class ListTransactionsUseCase:
@@ -8,7 +8,7 @@ class ListTransactionsUseCase:
 
     async def execute(
         self, user_id: int, page: int, per_page: int
-    ) -> tuple[list[TransactionModel], int]:
+    ) -> tuple[list[Transaction], int]:
         """Return one page of non-deleted transactions for the user (newest
         first) plus the total count, paginated at the SQL level."""
         offset = (page - 1) * per_page

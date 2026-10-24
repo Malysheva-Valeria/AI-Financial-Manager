@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.infrastructure.persistence.user_model import UserModel
+from app.domain.entities import User
 from app.application.services.advisor_service import AdvisorService
 from app.presentation.api.dependencies import get_current_user, get_advisor_service
 from app.presentation.api.v1.schemas.advisor_schema import (
@@ -16,7 +16,7 @@ router = APIRouter()
 @router.post("/advice", response_model=AdviceResponse)
 def get_advice(
     body: AdviceRequest,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: AdvisorService = Depends(get_advisor_service),
 ) -> AdviceResponse:
     """Get AI financial advice for a user question, enriched with budget context."""
@@ -27,7 +27,7 @@ def get_advice(
 @router.post("/validate-purchase", response_model=ValidatePurchaseResponse)
 def validate_purchase(
     body: ValidatePurchaseRequest,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: AdvisorService = Depends(get_advisor_service),
 ) -> ValidatePurchaseResponse:
     """Check whether a planned purchase fits the remaining WANTS budget."""

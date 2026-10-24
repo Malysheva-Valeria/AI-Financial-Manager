@@ -22,5 +22,6 @@ class TrackingModeUpdateDTO(BaseModel):
     Enum validation for mode is handled by SQLModel or Pydantic if defined explicitly.
     Here we use string to match the request, validation happens in UseCase or Schema.
     """
-    tracking_mode: str # "AUTO_MONO" or "MANUAL"
+    tracking_mode: Optional[str] = None  # "AUTO_MONO" or "MANUAL"; omit to leave unchanged
     mono_token: Optional[str] = None
+    cash_reminder_enabled: Optional[bool] = None

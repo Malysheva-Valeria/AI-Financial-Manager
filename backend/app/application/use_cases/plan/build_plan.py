@@ -10,10 +10,11 @@ The AI never does this arithmetic; it only edits the inputs (obligations/goals)
 from conversation and narrates the result.
 """
 from datetime import date, timedelta
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from typing import Optional
 
-CENT = Decimal("0.01")
+from app.domain.value_objects.money import round_money
+
 DAYS_PER_MONTH = Decimal("30.44")
 # Never let goals eat the whole free income: this share of (income - obligations)
 # is always kept for everyday life (food, transport...).
@@ -22,8 +23,7 @@ LIVING_RESERVE_SHARE = Decimal("0.30")
 OPEN_GOAL_SHARE = Decimal("0.20")
 
 
-def _q(v: Decimal) -> Decimal:
-    return v.quantize(CENT, rounding=ROUND_HALF_UP)
+_q = round_money
 
 
 def _months_between(today: date, deadline: date) -> Decimal:

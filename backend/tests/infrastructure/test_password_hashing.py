@@ -1,7 +1,10 @@
 """
 Unit tests for password hashing and verification.
 """
-from app.core.security import hash_password, verify_password
+from app.infrastructure.security.password_hasher import BcryptPasswordHasher
+
+_hasher = BcryptPasswordHasher()
+hash_password, verify_password = _hasher.hash, _hasher.verify
 
 
 class TestPasswordHashing:

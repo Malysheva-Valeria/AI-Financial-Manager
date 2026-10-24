@@ -1,5 +1,5 @@
 from app.domain.interfaces.repositories import IUserRepository
-from app.infrastructure.persistence.user_model import UserModel
+from app.domain.entities import User
 
 
 class DeleteAccountUseCase:
@@ -13,5 +13,5 @@ class DeleteAccountUseCase:
     def __init__(self, user_repo: IUserRepository):
         self.user_repo = user_repo
 
-    def execute(self, user: UserModel) -> None:
+    def execute(self, user: User) -> None:
         self.user_repo.delete(user.id)

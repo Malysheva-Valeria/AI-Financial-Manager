@@ -1,10 +1,8 @@
-from typing import Annotated
+from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import ValidationError
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlmodel import Session
 
-from app.core.database import get_session
-from app.core import security
 from app.presentation.api.v1.schemas.auth_schema import (
     UserRegisterRequest, TokenResponse, UserLoginRequest, RefreshTokenRequest,
 )
@@ -12,14 +10,39 @@ from app.application.dto.auth_dto import RegisterUserDTO, LoginUserDTO
 from app.application.use_cases.auth.register_user import RegisterUserUseCase
 from app.application.use_cases.auth.login_user import LoginUserUseCase
 from app.application.use_cases.auth.refresh_token import RefreshTokenUseCase
-from app.infrastructure.repositories.sqlalchemy_user_repo import SQLAlchemyUserRepository
+from app.domain.errors import InvalidTokenError
+from app.domain.interfaces.password_hasher import IPasswordHasher
+from app.domain.interfaces.repositories import IUserRepository
+from app.domain.interfaces.token_service import ITokenService
+from app.domain.interfaces.unit_of_work import IUnitOfWork
+from app.presentation.api.dependencies import (
+    get_password_hasher, get_token_service, get_unit_of_work, get_user_repository,
+)
 
 router = APIRouter()
+
+_BAD_CREDENTIALS = HTTPException(
+    status_code=status.HTTP_401_UNAUTHORIZED,
+    detail="Incorrect email or password",
+    headers={"WWW-Authenticate": "Bearer"},
+)
+
+
+def _login_dto(email: str, password: str) -> Optional[LoginUserDTO]:
+    """A malformed email can't belong to any account: answer like a wrong password, not with a 500."""
+    try:
+        return LoginUserDTO(email=email, password=password)
+    except ValidationError:
+        return None
+
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register(
     request: UserRegisterRequest,
-    session: Session = Depends(get_session)
+    repo: IUserRepository = Depends(get_user_repository),
+    hasher: IPasswordHasher = Depends(get_password_hasher),
+    tokens: ITokenService = Depends(get_token_service),
+    uow: IUnitOfWork = Depends(get_unit_of_work),
 ) -> TokenResponse:
     """
     Register a new user.
@@ -28,8 +51,7 @@ async def register(
     - Creates user with MANUAL tracking mode
     - Returns access token (immediate login)
     """
-    repo = SQLAlchemyUserRepository(session)
-    use_case = RegisterUserUseCase(repo)
+    use_case = RegisterUserUseCase(repo, hasher, uow)
     
     dto = RegisterUserDTO(email=request.email, password=request.password)
     
@@ -50,23 +72,26 @@ async def register(
 
     # Convert to TokenResponse (Immediate Login)
     return TokenResponse(
-        access_token=security.create_access_token(email=user.email),
-        refresh_token=security.create_refresh_token(email=user.email),
+        access_token=tokens.create_access_token(email=user.email),
+        refresh_token=tokens.create_refresh_token(email=user.email),
         token_type="bearer"
     )
 
 @router.post("/token", response_model=TokenResponse)
 async def login_form(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
-    session: Session = Depends(get_session)
+    repo: IUserRepository = Depends(get_user_repository),
+    hasher: IPasswordHasher = Depends(get_password_hasher),
+    tokens: ITokenService = Depends(get_token_service),
 ) -> TokenResponse:
     """
     OAuth2 form login — required for Swagger UI auth and iOS URLSession form encoding.
     Accepts: application/x-www-form-urlencoded  (username + password).
     """
-    repo = SQLAlchemyUserRepository(session)
-    use_case = LoginUserUseCase(repo)
-    dto = LoginUserDTO(email=form_data.username, password=form_data.password)
+    use_case = LoginUserUseCase(repo, hasher)
+    dto = _login_dto(form_data.username, form_data.password)
+    if dto is None:
+        raise _BAD_CREDENTIALS
     user = use_case.execute(dto)
     if not user:
         raise HTTPException(
@@ -75,23 +100,26 @@ async def login_form(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return TokenResponse(
-        access_token=security.create_access_token(email=user.email),
-        refresh_token=security.create_refresh_token(email=user.email),
+        access_token=tokens.create_access_token(email=user.email),
+        refresh_token=tokens.create_refresh_token(email=user.email),
     )
 
 
 @router.post("/login", response_model=TokenResponse)
 async def login_json(
     request: UserLoginRequest,
-    session: Session = Depends(get_session)
+    repo: IUserRepository = Depends(get_user_repository),
+    hasher: IPasswordHasher = Depends(get_password_hasher),
+    tokens: ITokenService = Depends(get_token_service),
 ) -> TokenResponse:
     """
     JSON login — preferred endpoint for mobile clients.
     Accepts: application/json  { "email": "...", "password": "..." }
     """
-    repo = SQLAlchemyUserRepository(session)
-    use_case = LoginUserUseCase(repo)
-    dto = LoginUserDTO(email=request.email, password=request.password)
+    use_case = LoginUserUseCase(repo, hasher)
+    dto = _login_dto(request.email, request.password)
+    if dto is None:
+        raise _BAD_CREDENTIALS
     user = use_case.execute(dto)
     if not user:
         raise HTTPException(
@@ -100,23 +128,31 @@ async def login_json(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return TokenResponse(
-        access_token=security.create_access_token(email=user.email),
-        refresh_token=security.create_refresh_token(email=user.email),
+        access_token=tokens.create_access_token(email=user.email),
+        refresh_token=tokens.create_refresh_token(email=user.email),
     )
 
 
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh_access_token(
     request: RefreshTokenRequest,
-    session: Session = Depends(get_session)
+    repo: IUserRepository = Depends(get_user_repository),
+    hasher: IPasswordHasher = Depends(get_password_hasher),
+    tokens: ITokenService = Depends(get_token_service),
 ) -> TokenResponse:
     """
     Exchange a valid refresh token for a new access/refresh token pair
     (refresh tokens rotate on every use).
     """
-    repo = SQLAlchemyUserRepository(session)
-    use_case = RefreshTokenUseCase(repo)
-    user = use_case.execute(request.refresh_token)
+    use_case = RefreshTokenUseCase(repo, tokens)
+    try:
+        user = use_case.execute(request.refresh_token)
+    except InvalidTokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate refresh token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     if not user:
         raise HTTPException(
@@ -126,6 +162,6 @@ async def refresh_access_token(
         )
 
     return TokenResponse(
-        access_token=security.create_access_token(email=user.email),
-        refresh_token=security.create_refresh_token(email=user.email),
+        access_token=tokens.create_access_token(email=user.email),
+        refresh_token=tokens.create_refresh_token(email=user.email),
     )

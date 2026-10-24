@@ -1,18 +1,19 @@
 from typing import Optional
 from app.domain.interfaces.repositories import IUserRepository
-from app.infrastructure.persistence.user_model import UserModel
+from app.domain.entities import User
 from app.application.dto.auth_dto import LoginUserDTO
-from app.core import security
+from app.domain.interfaces.password_hasher import IPasswordHasher
 
 class LoginUserUseCase:
     """
     Use Case for logging in a user.
     """
     
-    def __init__(self, user_repo: IUserRepository):
+    def __init__(self, user_repo: IUserRepository, password_hasher: IPasswordHasher):
         self.user_repo = user_repo
+        self.password_hasher = password_hasher
 
-    def execute(self, dto: LoginUserDTO) -> Optional[UserModel]:
+    def execute(self, dto: LoginUserDTO) -> Optional[User]:
         """
         Authenticate user.
         
@@ -20,7 +21,7 @@ class LoginUserUseCase:
             dto: Login credentials
             
         Returns:
-            UserModel: if credentials are valid
+            User: if credentials are valid
             None: if authentication fails
         """
         # 1. Find user by email
@@ -29,7 +30,7 @@ class LoginUserUseCase:
             return None
             
         # 2. Verify password
-        if not security.verify_password(dto.password, user.password_hash):
+        if not self.password_hasher.verify(dto.password, user.password_hash):
             return None
             
         return user

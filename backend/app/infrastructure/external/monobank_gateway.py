@@ -2,11 +2,12 @@ import structlog
 
 import httpx
 from app.core.config import settings
+from app.domain.interfaces.payment_gateway import IPaymentGateway
 
 logger = structlog.get_logger()
 
 
-class MonobankGateway:
+class MonobankGateway(IPaymentGateway):
     """
     Gateway for interacting with Monobank Public API.
     """

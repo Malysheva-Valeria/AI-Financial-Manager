@@ -1,0 +1,26 @@
+# Reverse proxy with automatic HTTPS (Let's Encrypt). API_DOMAIN comes from the environment (.env).
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	# Only the API is exposed; everything else on the host stays closed.
+	reverse_proxy api:8000 {
+		# Caddy sets X-Forwarded-For / X-Forwarded-Proto itself; uvicorn trusts them (--proxy-headers).
+		health_uri /health
+		health_interval 30s
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	# The Monobank webhook URL contains a secret hash: keep it out of the proxy access log (the API masks it in its own).
+	@webhook path /api/v1/webhooks/*
+	log_skip @webhook
+
+	log {
+		output stdout
+		format json
+	}
+}

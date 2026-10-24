@@ -14,7 +14,7 @@ trusted, lazy logging is never taken as "I spent nothing".
 from datetime import date
 from decimal import Decimal
 
-from app.infrastructure.persistence.transaction_model import TransactionTypeEnum
+from app.domain.value_objects.transaction_type import TransactionType
 
 CASH_SPEND_DAYS = 14
 WALLET_LOOKBACK_DAYS = 60
@@ -25,11 +25,11 @@ def is_withdrawal(t) -> bool:
 
 
 def is_cash_expense(t) -> bool:
-    return t.payment_method == "CASH" and t.transaction_type == TransactionTypeEnum.EXPENSE
+    return t.payment_method == "CASH" and t.transaction_type == TransactionType.EXPENSE
 
 
 def is_cash_income(t) -> bool:
-    return t.payment_method == "CASH" and t.transaction_type == TransactionTypeEnum.INCOME
+    return t.payment_method == "CASH" and t.transaction_type == TransactionType.INCOME
 
 
 def assumed_spent(withdrawals: list, today: date) -> Decimal:

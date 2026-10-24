@@ -1,13 +1,8 @@
 import abc
 from datetime import date
-from typing import Optional, TYPE_CHECKING
-from app.infrastructure.persistence.user_model import UserModel
+from typing import Optional
 
-if TYPE_CHECKING:
-    from app.infrastructure.persistence.transaction_model import TransactionModel
-    from app.infrastructure.persistence.budget_model import BudgetModel
-    from app.infrastructure.persistence.plan_model import ObligationModel, GoalModel
-    from app.infrastructure.persistence.device_token_model import DeviceTokenModel
+from app.domain.entities import Budget, DeviceToken, Goal, Obligation, Transaction, User
 
 
 class IUserRepository(abc.ABC):
@@ -17,22 +12,22 @@ class IUserRepository(abc.ABC):
     """
 
     @abc.abstractmethod
-    def get_by_email(self, email: str) -> Optional[UserModel]:
+    def get_by_email(self, email: str) -> Optional[User]:
         """Find user by email."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get_by_webhook_hash(self, webhook_hash: str) -> Optional[UserModel]:
+    def get_by_webhook_hash(self, webhook_hash: str) -> Optional[User]:
         """Find user by their unique webhook hash."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def add(self, user: UserModel) -> UserModel:
+    def add(self, user: User) -> User:
         """Add new user to repository."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def update(self, user: UserModel) -> UserModel:
+    def update(self, user: User) -> User:
         """Update existing user."""
         raise NotImplementedError
 
@@ -49,17 +44,17 @@ class ITransactionRepository(abc.ABC):
     """
 
     @abc.abstractmethod
-    def add(self, transaction: "TransactionModel") -> "TransactionModel":
+    def add(self, transaction: Transaction) -> Transaction:
         """Persist a new transaction and return the saved instance."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get_by_user(self, user_id: int) -> list["TransactionModel"]:
+    def get_by_user(self, user_id: int) -> list[Transaction]:
         """Return all non-deleted transactions for a user."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get_by_user_page(self, user_id: int, offset: int, limit: int) -> list["TransactionModel"]:
+    def get_by_user_page(self, user_id: int, offset: int, limit: int) -> list[Transaction]:
         """Return one page of non-deleted transactions for a user, newest first."""
         raise NotImplementedError
 
@@ -69,17 +64,17 @@ class ITransactionRepository(abc.ABC):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get_by_user_between(self, user_id: int, start: date, end: date) -> list["TransactionModel"]:
+    def get_by_user_between(self, user_id: int, start: date, end: date) -> list[Transaction]:
         """Return non-deleted transactions dated within [start, end] (inclusive), newest first."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get_by_id(self, transaction_id: int, user_id: int) -> Optional["TransactionModel"]:
+    def get_by_id(self, transaction_id: int, user_id: int) -> Optional[Transaction]:
         """Return a single non-deleted transaction owned by user_id."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def update(self, transaction: "TransactionModel") -> "TransactionModel":
+    def update(self, transaction: Transaction) -> Transaction:
         """Persist changes to an existing transaction."""
         raise NotImplementedError
 
@@ -89,7 +84,7 @@ class ITransactionRepository(abc.ABC):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get_by_mono_transaction_id(self, mono_id: str) -> Optional["TransactionModel"]:
+    def get_by_mono_transaction_id(self, mono_id: str) -> Optional[Transaction]:
         """Find a transaction by Monobank transaction ID (for deduplication)."""
         raise NotImplementedError
 
@@ -98,27 +93,27 @@ class IBudgetRepository(abc.ABC):
     """Budget Repository Interface. Follows Dependency Inversion Principle."""
 
     @abc.abstractmethod
-    def add(self, budget: "BudgetModel") -> "BudgetModel":
+    def add(self, budget: Budget) -> Budget:
         """Persist a new budget."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get_current(self, user_id: int) -> Optional["BudgetModel"]:
+    def get_current(self, user_id: int) -> Optional[Budget]:
         """Return the budget whose period covers today, or None."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get_by_id(self, budget_id: int, user_id: int) -> Optional["BudgetModel"]:
+    def get_by_id(self, budget_id: int, user_id: int) -> Optional[Budget]:
         """Return budget by id owned by user_id."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def update(self, budget: "BudgetModel") -> "BudgetModel":
+    def update(self, budget: Budget) -> Budget:
         """Persist changes to an existing budget."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def list_by_user(self, user_id: int) -> list["BudgetModel"]:
+    def list_by_user(self, user_id: int) -> list[Budget]:
         """Return all of a user's budgets, most recent period first."""
         raise NotImplementedError
 
@@ -127,11 +122,11 @@ class IPlanRepository(abc.ABC):
     """Obligations (fixed monthly payments) and savings goals."""
 
     @abc.abstractmethod
-    def list_obligations(self, user_id: int) -> list["ObligationModel"]:
+    def list_obligations(self, user_id: int) -> list[Obligation]:
         raise NotImplementedError
 
     @abc.abstractmethod
-    def add_obligation(self, obligation: "ObligationModel") -> "ObligationModel":
+    def add_obligation(self, obligation: Obligation) -> Obligation:
         raise NotImplementedError
 
     @abc.abstractmethod
@@ -139,19 +134,19 @@ class IPlanRepository(abc.ABC):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def list_goals(self, user_id: int) -> list["GoalModel"]:
+    def list_goals(self, user_id: int) -> list[Goal]:
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get_goal(self, goal_id: int, user_id: int) -> Optional["GoalModel"]:
+    def get_goal(self, goal_id: int, user_id: int) -> Optional[Goal]:
         raise NotImplementedError
 
     @abc.abstractmethod
-    def add_goal(self, goal: "GoalModel") -> "GoalModel":
+    def add_goal(self, goal: Goal) -> Goal:
         raise NotImplementedError
 
     @abc.abstractmethod
-    def update_goal(self, goal: "GoalModel") -> "GoalModel":
+    def update_goal(self, goal: Goal) -> Goal:
         raise NotImplementedError
 
     @abc.abstractmethod
@@ -161,7 +156,7 @@ class IPlanRepository(abc.ABC):
 
 class IDeviceTokenRepository(abc.ABC):
     @abc.abstractmethod
-    def upsert(self, user_id: int, token: str, language: str = "uk") -> "DeviceTokenModel":
+    def upsert(self, user_id: int, token: str, language: str = "uk") -> DeviceToken:
         """Register a token for the user; a token moves to the latest user that registers it."""
         raise NotImplementedError
 

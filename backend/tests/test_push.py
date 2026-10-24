@@ -9,6 +9,7 @@ from jose import jwt
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
+from fakes import NullUnitOfWork
 from app.infrastructure.external.push_notification_service import (
     ApnsConfig, ApnsNotificationService, PROD_HOST, SANDBOX_HOST,
 )
@@ -113,8 +114,8 @@ def session():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     SQLModel.metadata.create_all(engine)
     with Session(engine) as s:
-        s.add(UserModel(id=1, email="a@b.c", password_hash="h", tracking_mode="MANUAL"))
-        s.add(UserModel(id=2, email="d@e.f", password_hash="h", tracking_mode="MANUAL"))
+        s.add(UserModel(id=1, email="a@b.c", password_hash="x" * 60, tracking_mode="MANUAL"))
+        s.add(UserModel(id=2, email="d@e.f", password_hash="x" * 60, tracking_mode="MANUAL"))
         s.commit()
         yield s
 
@@ -134,7 +135,7 @@ def test_device_token_endpoints(session):
     client = TestClient(app)
 
     async def _user():
-        return UserModel(id=1, email="a@b.c", password_hash="h", tracking_mode="MANUAL")
+        return UserModel(id=1, email="a@b.c", password_hash="x" * 60, tracking_mode="MANUAL")
     app.dependency_overrides[get_current_user] = _user
     app.dependency_overrides[get_device_token_repository] = lambda: SQLAlchemyDeviceTokenRepository(session)
     try:
@@ -160,9 +161,9 @@ def test_language_follows_latest_device(session):
 
 def test_plan_service_uses_device_language_with_fallback():
     from app.application.services.plan_service import PlanService
-    svc = PlanService(None, None, None, None, None, "uk", lambda uid: "en" if uid == 1 else None)
+    svc = PlanService(None, None, None, None, None, "uk", lambda uid: "en" if uid == 1 else None, uow=NullUnitOfWork())
     assert svc._lang(1) == "en" and svc._lang(2) == "uk"
-    boom = PlanService(None, None, None, None, None, "en", lambda uid: 1 / 0)
+    boom = PlanService(None, None, None, None, None, "en", lambda uid: 1 / 0, uow=NullUnitOfWork())
     assert boom._lang(1) == "en"
 
 
@@ -170,7 +171,7 @@ def test_endpoint_rejects_unknown_language(session):
     client = TestClient(app)
 
     async def _user():
-        return UserModel(id=1, email="a@b.c", password_hash="h", tracking_mode="MANUAL")
+        return UserModel(id=1, email="a@b.c", password_hash="x" * 60, tracking_mode="MANUAL")
     app.dependency_overrides[get_current_user] = _user
     app.dependency_overrides[get_device_token_repository] = lambda: SQLAlchemyDeviceTokenRepository(session)
     try:

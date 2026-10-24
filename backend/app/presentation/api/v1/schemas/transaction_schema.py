@@ -2,6 +2,13 @@ from typing import Optional, List
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 from datetime import date
 
+from app.application.dto.page import Page
+from app.domain.entities import Transaction
+from app.domain.value_objects.money import MAX_AMOUNT
+from app.shared.validators import currency_code, not_in_future, within_limit
+
+from app.presentation.api.v1.schemas.common import PaginatedResponse
+
 
 class TransactionCreate(BaseModel):
     """
@@ -22,7 +29,7 @@ class TransactionCreate(BaseModel):
     def amount_not_zero(cls, v: float) -> float:
         if v == 0:
             raise ValueError("Amount cannot be zero")
-        return v
+        return within_limit(v, MAX_AMOUNT)  # NUMERIC(10, 2): anything larger used to overflow in Postgres as a 500
 
     @field_validator("payment_method")
     @classmethod
@@ -45,9 +52,12 @@ class TransactionCreate(BaseModel):
     @field_validator("transaction_date")
     @classmethod
     def date_not_future(cls, v: Optional[date]) -> Optional[date]:
-        if v and v > date.today():
-            raise ValueError("transaction_date cannot be in the future")
-        return v
+        return not_in_future(v, "transaction_date")
+
+    @field_validator("currency")
+    @classmethod
+    def normalise_currency(cls, v: str) -> str:
+        return currency_code(v)
 
 
 class TransactionResponse(BaseModel):
@@ -73,13 +83,34 @@ class TransactionResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+    @classmethod
+    def from_entity(cls, t: Transaction) -> "TransactionResponse":
+        return cls(
+            id=str(t.id),
+            user_id=str(t.user_id),
+            type=t.transaction_type.value,
+            amount=float(t.amount),
+            currency=t.currency,
+            source=t.source.value,
+            category=t.category.value,
+            description=t.description or None,
+            transaction_date=t.transaction_date.isoformat() if t.transaction_date else None,
+            monobank_transaction_id=t.mono_transaction_id,
+            is_deleted=t.is_deleted,
+            created_at=t.created_at.isoformat(),
+            updated_at=t.created_at.isoformat(),   # transactions have no separate update time
+            is_ai_categorized=t.is_ai_categorized,
+            payment_method=t.payment_method,
+        )
 
-class PaginatedTransactionResponse(BaseModel):
-    items: List[TransactionResponse]
-    total: int
-    page: int
-    per_page: int
-    total_pages: int
+
+class PaginatedTransactionResponse(PaginatedResponse[TransactionResponse]):
+    @classmethod
+    def from_page(cls, page: Page[Transaction]) -> "PaginatedTransactionResponse":
+        return cls(
+            items=[TransactionResponse.from_entity(t) for t in page.items],
+            total=page.total, page=page.page, per_page=page.per_page, total_pages=page.total_pages,
+        )
 
 
 class DailyExpense(BaseModel):

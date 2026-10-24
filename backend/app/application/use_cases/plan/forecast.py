@@ -9,10 +9,9 @@ from decimal import Decimal
 from typing import Optional
 
 from app.application.use_cases.plan.cash import is_cash_expense, is_withdrawal
-from app.infrastructure.persistence.transaction_model import (
-    BudgetCategoryEnum,
-    TransactionTypeEnum,
-)
+from app.shared.helpers import last_day_of_previous_month, shift_months
+from app.domain.value_objects.budget_category import BudgetCategory
+from app.domain.value_objects.transaction_type import TransactionType
 
 DAYS_PER_MONTH = Decimal("30.44")
 HISTORY_MONTHS = 3
@@ -21,13 +20,7 @@ _NORMALIZE = re.compile(r"[^\w\s]|\d+", re.UNICODE)
 
 def history_window(today: date) -> tuple[date, date]:
     """First day of the month HISTORY_MONTHS ago .. last day of the previous month."""
-    first_this = today.replace(day=1)
-    end = first_this - timedelta(days=1)
-    y, m = first_this.year, first_this.month - HISTORY_MONTHS
-    while m <= 0:
-        m += 12
-        y -= 1
-    return date(y, m, 1), end
+    return shift_months(today, -HISTORY_MONTHS), last_day_of_previous_month(today)
 
 
 def _month_key(d: date) -> tuple[int, int]:
@@ -55,9 +48,9 @@ def analyze_history(transactions: list, today: date) -> Optional[dict]:
         amount = abs(t.amount)
         if is_withdrawal(t):
             bucket["withdrawn"] += amount      # cash wallet top-up, counted below
-        elif t.transaction_type == TransactionTypeEnum.INCOME:
+        elif t.transaction_type == TransactionType.INCOME:
             bucket["income"] += amount
-        elif t.category != BudgetCategoryEnum.SAVINGS:
+        elif t.category != BudgetCategory.SAVINGS:
             if is_cash_expense(t):
                 bucket["cash_logged"] += amount
             else:
@@ -87,7 +80,7 @@ def detect_recurring(transactions: list, known_names: list[str]) -> list[dict]:
     """
     groups: dict[str, list] = defaultdict(list)
     for t in transactions:
-        if t.transaction_type != TransactionTypeEnum.EXPENSE or t.transaction_date is None:
+        if t.transaction_type != TransactionType.EXPENSE or t.transaction_date is None:
             continue
         if is_withdrawal(t):
             continue

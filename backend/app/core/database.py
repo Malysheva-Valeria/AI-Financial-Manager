@@ -9,10 +9,10 @@ from app.core.config import settings
 # Create engine with connection pooling
 engine = create_engine(
     settings.database_url,
-    echo=settings.debug,  # Log SQL queries in debug mode
+    echo=settings.sql_echo,  # statements are logged with their parameters: opt-in only
     pool_pre_ping=True,  # Verify connections before using
-    pool_size=10,  # Number of connections to maintain
-    max_overflow=20  # Max additional connections when pool is full
+    pool_size=settings.db_pool_size,
+    max_overflow=settings.db_max_overflow,
 )
 
 

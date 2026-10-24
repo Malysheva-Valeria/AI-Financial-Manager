@@ -4,7 +4,10 @@ Follows Single Responsibility Principle - only handles configuration.
 """
 from typing import List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
+
+
+_PLACEHOLDER_SECRETS = {"changeme", "secret", "your-secret-key", "change-me", "supersecret", "password"}
 
 
 class Settings(BaseSettings):
@@ -31,6 +34,11 @@ class Settings(BaseSettings):
     db_name: str
     db_host: str = "db"
     db_port: int = 5432
+    # Per worker process. Total connections = workers x (pool + overflow) must stay below Postgres'
+    # max_connections (100 by default): 4 workers x 15 = 60.
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+    sql_echo: bool = False   # logs every statement WITH its parameters (emails, amounts): never in production
 
     # Security
     secret_key: str
@@ -57,10 +65,13 @@ class Settings(BaseSettings):
     notification_language: str = "uk"          # "uk" or "en" — language of push texts             # development builds use the sandbox endpoint
 
     # CORS
-    cors_origins: List[str] = ["http://localhost:3000", "https://yourapp.com"]
+    # Browsers only: the iOS app is not subject to CORS. Empty means no browser origin is allowed.
+    cors_origins: List[str] = []
 
-    # Rate Limiting
-    rate_limit_per_minute: int = 60
+    # Rate limiting (per client IP, in-memory; see presentation/middleware/rate_limiter.py)
+    rate_limit_enabled: bool = True
+    rate_limit_per_minute: int = 120        # all API calls
+    auth_rate_limit_per_minute: int = 10    # login / register / refresh: brute-force protection
 
     # Error tracking (optional — inactive unless set; see app/main.py)
     sentry_dsn: Optional[str] = None
@@ -83,6 +94,27 @@ class Settings(BaseSettings):
                 # Handle comma-separated string
                 return [origin.strip() for origin in v.split(",")]
         return v
+
+
+    @model_validator(mode="after")
+    def refuse_unsafe_production_config(self):
+        """Fail at startup, loudly, rather than run production with a development configuration."""
+        if self.environment.strip().lower() != "production":
+            return self
+        problems = []
+        if self.debug:
+            problems.append("DEBUG must be false (it exposes error details and the API docs)")
+        if self.sql_echo:
+            problems.append("SQL_ECHO must be false (statements are logged with personal data)")
+        if len(self.secret_key) < 32 or self.secret_key.lower() in _PLACEHOLDER_SECRETS:
+            problems.append("SECRET_KEY must be a random string of at least 32 characters (openssl rand -hex 32)")
+        if "*" in self.cors_origins:
+            problems.append("CORS_ORIGINS must not contain '*'")
+        if any("yourapp.com" in origin for origin in self.cors_origins):
+            problems.append("CORS_ORIGINS still contains the placeholder yourapp.com")
+        if problems:
+            raise ValueError("Unsafe production configuration: " + "; ".join(problems))
+        return self
 
 
 # Singleton instance

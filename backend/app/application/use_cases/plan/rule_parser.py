@@ -2,7 +2,8 @@
 Offline fallback for the plan chat: a deliberately conservative phrase parser used only
 when no AI is available (no Gemini key). It recognises a few unambiguous patterns in
 Ukrainian/English and returns the same action dicts the AI extractor produces; anything
-unclear yields no action (the user can always use the Plan screen).
+unclear yields no action (the user can always use the Plan screen). A message with several
+intents ("rent 8000 and save 15000 for a trip") is split into clauses that are read one by one.
 """
 import re
 from datetime import date, timedelta
@@ -15,6 +16,12 @@ _OBLIGATION_WORDS = (
     "obligation", "rent", "utilities", "loan", "mortgage", "subscription", "internet",
 )
 _GOAL_WORDS = ("ціль", "цілі", "накопич", "відкласти на", "goal", "save for", "saving for")
+_SAVE_FOR = re.compile(
+    r"(?:відкласти|відкладати|накопичити|накопичувати|save|set aside)\s+"
+    r"(?P<amount>\d[\d\s]*(?:[.,]\d{1,2})?)\s*(?:грн|uah|₴)?\s+(?:на|for)\s+(?P<name>.+)",
+    re.IGNORECASE,
+)
+_CLAUSE_SPLIT = re.compile(r"\s*(?:;|\n|,\s|\s(?:і|та|а ще|ще|and|also)\s)\s*", re.IGNORECASE)
 _CASH_WORDS = ("готівк", "cash")
 _SPEND_WORDS = ("витрат", "купив", "купила", "заплатив", "заплатила", "spent", "paid", "bought")
 _NEEDS_WORDS = ("продукт", "ринок", "ринк", "аптек", "проїзд", "groceries", "market", "pharmacy", "transport")
@@ -34,8 +41,8 @@ def _number(text: str) -> Optional[float]:
 
 
 def _clean_name(text: str, drop: tuple[str, ...]) -> str:
-    text = re.sub(r"(?:за|in|через)\s+\d{1,2}\s*(?:міс\w*|months?)|(?:до|by)?\s*\d{4}-\d{2}-\d{2}", " ", text,
-                  flags=re.IGNORECASE)
+    text = re.sub(r"(?:за|in|через)\s+\d{1,4}\s*(?:міс\w*|months?|дн\w*|days?)|(?:до|by)?\s*\d{4}-\d{2}-\d{2}", " ",
+                  text, flags=re.IGNORECASE)
     text = _AMOUNT.sub(" ", text)
     for w in drop:
         text = re.sub(w + r"\w*", " ", text, flags=re.IGNORECASE)
@@ -51,11 +58,22 @@ def _deadline(text: str, today: date) -> Optional[str]:
     m = re.search(r"(?:за|in|через)\s+(\d{1,2})\s*(?:міс|month)", text, re.IGNORECASE)
     if m:
         return (today + timedelta(days=int(int(m.group(1)) * 30.44))).isoformat()
+    m = re.search(r"(?:за|in|через)\s+(\d{1,4})\s*(?:дн|day)", text, re.IGNORECASE)
+    if m:
+        return (today + timedelta(days=int(m.group(1)))).isoformat()
     return None
 
 
 def parse_message(message: str, goal_names: list[str], today: Optional[date] = None) -> list[dict]:
     today = today or date.today()
+    clauses = [c for c in _CLAUSE_SPLIT.split(message) if c and re.search(r"\d", c)]
+    actions: list[dict] = []
+    for clause in clauses:
+        actions += _parse_clause(clause, goal_names, today)
+    return actions[:5]
+
+
+def _parse_clause(message: str, goal_names: list[str], today: date) -> list[dict]:
     low = message.lower()
     amount = _number(low)
     if amount is None:
@@ -75,6 +93,15 @@ def parse_message(message: str, goal_names: list[str], today: Optional[date] = N
             # compare on a stem so Ukrainian case endings match ("відпустка" ~ "відпустку")
             if name.lower()[: max(len(name) - 1, 4)] in low:
                 return [{"type": "contribute_goal", "name": name, "amount": amount}]
+
+    # New goal from a sentence: "хочу відкласти 15000 на відпустку за 150 днів"
+    saving = _SAVE_FOR.search(low)
+    if saving:
+        name = _clean_name(saving.group("name"), ())
+        target = _number(saving.group("amount"))
+        if name and target:
+            return [{"type": "add_goal", "name": name.capitalize(), "target_amount": target,
+                     "deadline": _deadline(low, today)}]
 
     # New goal: "ціль відпустка 30000 за 5 місяців"
     if has(_GOAL_WORDS):

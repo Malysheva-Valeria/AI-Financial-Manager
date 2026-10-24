@@ -48,6 +48,7 @@ class UserResponse(BaseModel):
     id: int
     email: EmailStr
     tracking_mode: str 
+    cash_reminder_enabled: bool = False
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

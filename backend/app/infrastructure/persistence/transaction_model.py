@@ -8,29 +8,13 @@ from typing import Optional, TYPE_CHECKING
 from sqlmodel import SQLModel, Field, Column, Relationship
 from sqlalchemy import Numeric, String, Enum as SQLEnum, DateTime, Date, ForeignKey, CheckConstraint
 from pydantic import field_validator
-import enum
+
+from app.domain.value_objects.budget_category import BudgetCategory
+from app.domain.value_objects.transaction_source import TransactionSource
+from app.domain.value_objects.transaction_type import TransactionType
 
 if TYPE_CHECKING:
     from app.infrastructure.persistence.user_model import UserModel
-
-
-class TransactionTypeEnum(str, enum.Enum):
-    """Transaction type: Income or Expense."""
-    INCOME = "INCOME"
-    EXPENSE = "EXPENSE"
-
-
-class TransactionSourceEnum(str, enum.Enum):
-    """Transaction source: Manual or Monobank."""
-    MANUAL = "MANUAL"
-    MONOBANK = "MONOBANK"
-
-
-class BudgetCategoryEnum(str, enum.Enum):
-    """Budget category: 50/30/20 rule."""
-    NEEDS = "NEEDS"
-    WANTS = "WANTS"
-    SAVINGS = "SAVINGS"
 
 
 class TransactionModel(SQLModel, table=True):
@@ -82,22 +66,22 @@ class TransactionModel(SQLModel, table=True):
     )
 
     # Categorization
-    category: BudgetCategoryEnum = Field(
-        sa_column=Column(SQLEnum(BudgetCategoryEnum), nullable=False),
+    category: BudgetCategory = Field(
+        sa_column=Column(SQLEnum(BudgetCategory, name="budgetcategoryenum"), nullable=False),
         description="Budget category (NEEDS/WANTS/SAVINGS)"
     )
     
-    transaction_type: TransactionTypeEnum = Field(
-        sa_column=Column(SQLEnum(TransactionTypeEnum), nullable=False),
+    transaction_type: TransactionType = Field(
+        sa_column=Column(SQLEnum(TransactionType, name="transactiontypeenum"), nullable=False),
         description="Income or Expense"
     )
     
-    source: TransactionSourceEnum = Field(
-        default=TransactionSourceEnum.MANUAL,
+    source: TransactionSource = Field(
+        default=TransactionSource.MANUAL,
         sa_column=Column(
-            SQLEnum(TransactionSourceEnum),
+            SQLEnum(TransactionSource, name="transactionsourceenum"),
             nullable=False,
-            server_default=TransactionSourceEnum.MANUAL.value
+            server_default=TransactionSource.MANUAL.value
         ),
         description="Manual or Monobank"
     )

@@ -2,18 +2,23 @@
 FastAPI Application Entry Point
 Follows Clean Architecture and Dependency Injection patterns
 """
-from fastapi import FastAPI, Request, status
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, status
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import structlog
-from typing import Dict, Any
+from typing import Dict
 
-from app.core import settings, AppException
+from app.core import engine, settings
+from app.infrastructure.rate_limit.factory import create_rate_limiter
+from app.presentation.middleware.error_handler import register_exception_handlers
+from app.presentation.middleware.logging_middleware import RequestLoggingMiddleware
+from app.presentation.middleware.rate_limiter import RateLimitMiddleware
 from app.presentation.api.v1.router import api_router
+from app.shared.logger import configure_logging
 
-
-# Configure structured logging
+configure_logging(settings.debug)
 logger = structlog.get_logger()
 
 # Error tracking — inactive (no-op) unless SENTRY_DSN is set in the
@@ -65,7 +70,22 @@ app = FastAPI(
 )
 
 
-# Configure CORS
+# Middleware: the last one added is the outermost, so CORS wraps logging wraps rate limiting
+API_PREFIX = "/api/v1"
+
+if settings.rate_limit_enabled:
+    app.add_middleware(
+        RateLimitMiddleware,
+        limit_per_minute=settings.rate_limit_per_minute,
+        auth_limit_per_minute=settings.auth_rate_limit_per_minute,
+        auth_prefix=f"{API_PREFIX}/auth",
+        # Never throttle the bank's webhook deliveries (a dropped one is a lost transaction) or health checks
+        exempt_prefixes=(f"{API_PREFIX}/webhooks", "/health"),
+        limiter=create_rate_limiter(),
+    )
+
+app.add_middleware(RequestLoggingMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -75,73 +95,42 @@ app.add_middleware(
 )
 
 
-# Global exception handler
-@app.exception_handler(AppException)
-async def app_exception_handler(request: Request, exc: AppException):
-    """Handle custom application exceptions."""
-    logger.error(
-        "application_error",
-        error=exc.message,
-        status_code=exc.status_code,
-        details=exc.details,
-        path=request.url.path
-    )
-
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={
-            "error": exc.message,
-            "details": exc.details,
-            "path": str(request.url.path)
-        }
-    )
-
-
-@app.exception_handler(Exception)
-async def general_exception_handler(request: Request, exc: Exception):
-    """Handle unexpected exceptions."""
-    logger.exception(
-        "unexpected_error",
-        error=str(exc),
-        path=request.url.path
-    )
-
-    return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={
-            "error": "Internal server error",
-            "details": {} if not settings.debug else {"message": str(exc)},
-            "path": str(request.url.path)
-        }
-    )
+register_exception_handlers(app)
 
 
 # Health check endpoint
+def _database_reachable() -> bool:
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        return True
+    except Exception as exc:
+        logger.error("health_database_unreachable", error=str(exc))
+        return False
+
+
 @app.get(
     "/health",
     tags=["Health"],
-    response_model=Dict[str, Any],
-    status_code=status.HTTP_200_OK,
     summary="Health Check",
-    description="Check if the API is running and database is accessible"
+    description="200 when the API is up and the database answers, 503 when the database does not",
 )
-async def health_check() -> Dict[str, Any]:
-    """
-    Health check endpoint for monitoring and load balancers.
-
-    Returns:
-        Dictionary with application status and version info
-    """
-    return {
-        "status": "healthy",
-        "app_name": settings.app_name,
-        "version": settings.app_version,
-        "environment": settings.environment,
-        "database": {
-            "host": settings.db_host,
-            "status": "connected"  # Will be enhanced with actual DB check later
-        }
-    }
+def health_check():
+    """Used by load balancers and the container healthcheck. The database host is only shown in debug mode."""
+    reachable = _database_reachable()
+    database = {"status": "connected" if reachable else "unreachable"}
+    if settings.debug:
+        database["host"] = settings.db_host
+    return JSONResponse(
+        status_code=status.HTTP_200_OK if reachable else status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={
+            "status": "healthy" if reachable else "unhealthy",
+            "app_name": settings.app_name,
+            "version": settings.app_version,
+            "environment": settings.environment,
+            "database": database,
+        },
+    )
 
 
 # Root endpoint
@@ -162,7 +151,7 @@ async def root() -> Dict[str, str]:
     }
 
 
-app.include_router(api_router, prefix="/api/v1")
+app.include_router(api_router, prefix=API_PREFIX)
 
 
 if __name__ == "__main__":

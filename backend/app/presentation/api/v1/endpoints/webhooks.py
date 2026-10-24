@@ -29,13 +29,10 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
-from sqlmodel import Session
 
-from app.core.database import get_session
-from app.infrastructure.repositories.sqlalchemy_user_repo import SQLAlchemyUserRepository
-from app.presentation.api.dependencies import get_transaction_service
+from app.domain.interfaces.repositories import IUserRepository
+from app.presentation.api.dependencies import get_transaction_service, get_user_repository
 from app.application.services.transaction_service import TransactionService
-from app.application.use_cases.transactions.sync_bank_transactions import SyncBankTransactionsUseCase
 
 router = APIRouter()
 
@@ -79,7 +76,7 @@ class MonobankWebhookPayload(BaseModel):
 async def monobank_webhook(
     webhook_hash: str,
     payload: MonobankWebhookPayload,
-    session: Session = Depends(get_session),
+    user_repo: IUserRepository = Depends(get_user_repository),
     transaction_service: TransactionService = Depends(get_transaction_service),
 ) -> Any:
     """
@@ -96,7 +93,6 @@ async def monobank_webhook(
         return {"status": "ignored", "reason": "not a StatementItem"}
 
     # Resolve user by webhook_hash
-    user_repo = SQLAlchemyUserRepository(session)
     user = user_repo.get_by_webhook_hash(webhook_hash)
 
     if not user:
@@ -104,17 +100,9 @@ async def monobank_webhook(
         return {"status": "ignored", "reason": "unknown webhook_hash"}
 
     statement = payload.data.statementItem.model_dump()
-    use_case = SyncBankTransactionsUseCase(
-        transaction_repo=transaction_service.transaction_repo,
-        transaction_service=transaction_service,
-    )
-
-    result = await use_case.execute(
-        user_id=user.id,
-        statement_item=statement,
-    )
+    result = await transaction_service.import_bank_item(user.id, statement)
 
     if result is None:
         return {"status": "duplicate", "mono_id": statement.get("id")}
 
-    return {"status": "created", "transaction_id": result.get("id")}
+    return {"status": "created", "transaction_id": result.id}

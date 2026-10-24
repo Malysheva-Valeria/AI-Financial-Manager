@@ -1,14 +1,14 @@
-from sqlmodel import Session, select
+from sqlmodel import select
 
+from app.domain.entities import DeviceToken
 from app.domain.interfaces.repositories import IDeviceTokenRepository
 from app.infrastructure.persistence.device_token_model import DeviceTokenModel
+from app.infrastructure.persistence.mappers import to_entity
+from app.infrastructure.repositories._base import SQLAlchemyRepository
 
 
-class SQLAlchemyDeviceTokenRepository(IDeviceTokenRepository):
-    def __init__(self, session: Session):
-        self.session = session
-
-    def upsert(self, user_id: int, token: str, language: str = "uk") -> DeviceTokenModel:
+class SQLAlchemyDeviceTokenRepository(SQLAlchemyRepository, IDeviceTokenRepository):
+    def upsert(self, user_id: int, token: str, language: str = "uk") -> DeviceToken:
         row = self.session.exec(select(DeviceTokenModel).where(DeviceTokenModel.token == token)).first()
         if row:
             row.user_id = user_id
@@ -16,9 +16,9 @@ class SQLAlchemyDeviceTokenRepository(IDeviceTokenRepository):
         else:
             row = DeviceTokenModel(user_id=user_id, token=token, language=language)
         self.session.add(row)
-        self.session.commit()
+        self.session.flush()
         self.session.refresh(row)
-        return row
+        return to_entity(row, DeviceToken)
 
     def list_tokens(self, user_id: int) -> list[str]:
         stmt = select(DeviceTokenModel.token).where(DeviceTokenModel.user_id == user_id)
@@ -40,5 +40,5 @@ class SQLAlchemyDeviceTokenRepository(IDeviceTokenRepository):
         if not row:
             return False
         self.session.delete(row)
-        self.session.commit()
+        self.session.flush()
         return True

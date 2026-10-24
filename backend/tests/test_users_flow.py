@@ -4,7 +4,10 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.core.database import get_session
 from app.infrastructure.persistence.user_model import UserModel
-from app.core import security
+from app.infrastructure.security.jwt_handler import JwtTokenService
+
+security = JwtTokenService()   # issues and reads the tokens the API accepts
+
 
 client = TestClient(app)
 
@@ -21,7 +24,7 @@ def test_get_user_profile_success(mock_session):
     mock_user = UserModel(
         id=1,
         email=test_email, 
-        password_hash="hash",
+        password_hash="x" * 60,
         tracking_mode="MANUAL"
     )
     
@@ -67,7 +70,7 @@ def test_delete_account_success(mock_session):
     mock_user = UserModel(
         id=1,
         email=test_email,
-        password_hash="hash",
+        password_hash="x" * 60,
         tracking_mode="MANUAL"
     )
 

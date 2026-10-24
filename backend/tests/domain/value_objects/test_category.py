@@ -1,7 +1,8 @@
 """
 Unit tests for Category value object.
 """
-from app.domain.value_objects.category import Category, BudgetType
+from app.domain.value_objects.category import Category
+from app.domain.value_objects.budget_category import BudgetCategory
 
 
 class TestCategoryBasics:
@@ -25,28 +26,28 @@ class TestBudgetTypeMapping:
     """Test budget type classification."""
     
     def test_needs_categories_return_needs_budget_type(self):
-        """NEEDS categories should return BudgetType.NEEDS."""
-        assert Category.GROCERIES.get_budget_type() == BudgetType.NEEDS
-        assert Category.HOUSING.get_budget_type() == BudgetType.NEEDS
-        assert Category.UTILITIES.get_budget_type() == BudgetType.NEEDS
-        assert Category.TRANSPORT.get_budget_type() == BudgetType.NEEDS
-        assert Category.INSURANCE.get_budget_type() == BudgetType.NEEDS
-        assert Category.HEALTHCARE.get_budget_type() == BudgetType.NEEDS
+        """NEEDS categories should return BudgetCategory.NEEDS."""
+        assert Category.GROCERIES.get_budget_type() == BudgetCategory.NEEDS
+        assert Category.HOUSING.get_budget_type() == BudgetCategory.NEEDS
+        assert Category.UTILITIES.get_budget_type() == BudgetCategory.NEEDS
+        assert Category.TRANSPORT.get_budget_type() == BudgetCategory.NEEDS
+        assert Category.INSURANCE.get_budget_type() == BudgetCategory.NEEDS
+        assert Category.HEALTHCARE.get_budget_type() == BudgetCategory.NEEDS
     
     def test_wants_categories_return_wants_budget_type(self):
-        """WANTS categories should return BudgetType.WANTS."""
-        assert Category.RESTAURANTS.get_budget_type() == BudgetType.WANTS
-        assert Category.ENTERTAINMENT.get_budget_type() == BudgetType.WANTS
-        assert Category.SHOPPING.get_budget_type() == BudgetType.WANTS
-        assert Category.HOBBIES.get_budget_type() == BudgetType.WANTS
-        assert Category.TRAVEL.get_budget_type() == BudgetType.WANTS
-        assert Category.BEAUTY.get_budget_type() == BudgetType.WANTS
+        """WANTS categories should return BudgetCategory.WANTS."""
+        assert Category.RESTAURANTS.get_budget_type() == BudgetCategory.WANTS
+        assert Category.ENTERTAINMENT.get_budget_type() == BudgetCategory.WANTS
+        assert Category.SHOPPING.get_budget_type() == BudgetCategory.WANTS
+        assert Category.HOBBIES.get_budget_type() == BudgetCategory.WANTS
+        assert Category.TRAVEL.get_budget_type() == BudgetCategory.WANTS
+        assert Category.BEAUTY.get_budget_type() == BudgetCategory.WANTS
     
     def test_savings_categories_return_savings_budget_type(self):
-        """SAVINGS categories should return BudgetType.SAVINGS."""
-        assert Category.SAVINGS_ACCOUNT.get_budget_type() == BudgetType.SAVINGS
-        assert Category.INVESTMENTS.get_budget_type() == BudgetType.SAVINGS
-        assert Category.DEBT_REPAYMENT.get_budget_type() == BudgetType.SAVINGS
+        """SAVINGS categories should return BudgetCategory.SAVINGS."""
+        assert Category.SAVINGS_ACCOUNT.get_budget_type() == BudgetCategory.SAVINGS
+        assert Category.INVESTMENTS.get_budget_type() == BudgetCategory.SAVINGS
+        assert Category.DEBT_REPAYMENT.get_budget_type() == BudgetCategory.SAVINGS
     
     def test_income_category_returns_none(self):
         """INCOME category doesn't belong to any budget type."""
@@ -54,7 +55,7 @@ class TestBudgetTypeMapping:
     
     def test_other_category_defaults_to_wants(self):
         """OTHER category defaults to WANTS."""
-        assert Category.OTHER.get_budget_type() == BudgetType.WANTS
+        assert Category.OTHER.get_budget_type() == BudgetCategory.WANTS
 
 
 class TestCategoryFiltering:
@@ -108,9 +109,9 @@ class TestCategoryFiltering:
     
     def test_get_all_by_budget_type(self):
         """Generic method should work for any budget type."""
-        needs = Category.get_all_by_budget_type(BudgetType.NEEDS)
-        wants = Category.get_all_by_budget_type(BudgetType.WANTS)
-        savings = Category.get_all_by_budget_type(BudgetType.SAVINGS)
+        needs = Category.get_all_by_budget_type(BudgetCategory.NEEDS)
+        wants = Category.get_all_by_budget_type(BudgetCategory.WANTS)
+        savings = Category.get_all_by_budget_type(BudgetCategory.SAVINGS)
         
         assert len(needs) == 6
         assert len(wants) == 7
@@ -168,7 +169,7 @@ class TestCategoryBusinessLogic:
         transaction_category = Category.GROCERIES
         budget_type = transaction_category.get_budget_type()
         
-        assert budget_type == BudgetType.NEEDS
+        assert budget_type == BudgetCategory.NEEDS
         # This would affect the NEEDS (50%) budget bucket
     
     def test_income_category_special_handling(self):

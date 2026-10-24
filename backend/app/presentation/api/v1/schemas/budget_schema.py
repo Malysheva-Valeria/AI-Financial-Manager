@@ -3,10 +3,14 @@ from datetime import date
 
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 
+from app.domain.entities import Budget
+from app.domain.value_objects.money import MAX_AMOUNT
+from app.shared.validators import currency_code
+
 
 class BudgetCreate(BaseModel):
     """iOS CreateBudgetRequest."""
-    monthly_income: Decimal = Field(..., gt=0, description="Monthly income (positive)")
+    monthly_income: Decimal = Field(..., gt=0, le=MAX_AMOUNT, description="Monthly income (positive)")
     currency: str = Field(default="UAH", min_length=3, max_length=3)
     period_start_date: date = Field(..., description="First day of the budget month")
     period_end_date: date = Field(..., description="Last day of the budget month")
@@ -20,12 +24,12 @@ class BudgetCreate(BaseModel):
     @field_validator("currency")
     @classmethod
     def upper_currency(cls, v: str) -> str:
-        return v.upper()
+        return currency_code(v)
 
 
 class BudgetUpdate(BaseModel):
     """iOS UpdateBudgetRequest — only income can change (50/30/20 auto-recalculates)."""
-    monthly_income: Decimal = Field(..., gt=0)
+    monthly_income: Decimal = Field(..., gt=0, le=MAX_AMOUNT)
 
 
 class BudgetResponse(BaseModel):
@@ -43,6 +47,22 @@ class BudgetResponse(BaseModel):
     updated_at: str
 
     model_config = ConfigDict(from_attributes=True)
+
+    @classmethod
+    def from_entity(cls, b: Budget) -> "BudgetResponse":
+        return cls(
+            id=str(b.id),
+            user_id=str(b.user_id),
+            monthly_income=float(b.monthly_income),
+            currency=b.currency,
+            allocated_needs=float(b.needs_allocated),
+            allocated_wants=float(b.wants_allocated),
+            allocated_savings=float(b.savings_allocated),
+            period_start_date=b.period_start_date.isoformat(),
+            period_end_date=b.period_end_date.isoformat(),
+            created_at=b.created_at.isoformat(),
+            updated_at=b.created_at.isoformat(),
+        )
 
 
 class SafeToSpendResponse(BaseModel):

@@ -6,12 +6,21 @@ from typing import Optional
 from google import genai
 from google.genai import types
 import redis
-from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
 
 from app.core.config import settings
 from app.domain.interfaces.ai_service import IAIAdvisor
+from app.infrastructure.external.circuit_breaker import CircuitBreaker
 
 logger = structlog.get_logger()
+
+# A chat turn makes two model calls and the user is waiting: fail fast and use the rule-based fallbacks.
+REQUEST_TIMEOUT_MS = 8000
+BREAKER_COOLDOWN_SECONDS = 60.0
+
+
+class AIUnavailableError(Exception):
+    """The model was failing a moment ago; callers fall back without waiting for it again."""
+
 
 class GeminiAIService(IAIAdvisor):
     """
@@ -26,7 +35,14 @@ class GeminiAIService(IAIAdvisor):
             logger.warning("gemini_api_key_missing")
             self.client = None
         else:
-            self.client = genai.Client(api_key=api_key)
+            # No SDK-level retries: a 503 is answered by the fallback, not by making the user wait.
+            self.client = genai.Client(
+                api_key=api_key,
+                http_options=types.HttpOptions(
+                    timeout=REQUEST_TIMEOUT_MS,
+                    retry_options=types.HttpRetryOptions(attempts=1),
+                ),
+            )
             
         # Initialize Redis for caching and rate limiting
         try:
@@ -41,8 +57,27 @@ class GeminiAIService(IAIAdvisor):
             self.redis_client = None
 
         self.model_name = 'gemini-2.5-flash'
+        self._breaker = CircuitBreaker(BREAKER_COOLDOWN_SECONDS)
         self.rate_limit_token_bucket_key = "gemini_rate_limit"
         self.max_requests_per_minute = 10  # Arbitrary limit
+
+    @property
+    def is_available(self) -> bool:
+        return self.client is not None and not self._breaker.is_open
+
+    def _generate(self, prompt: str, config: types.GenerateContentConfig):
+        """The only place that talks to the model: one attempt, a timeout, and a cooldown after a failure."""
+        if self._breaker.is_open:
+            raise AIUnavailableError("Gemini cooling down after a failure")
+        try:
+            response = self.client.models.generate_content(
+                model=self.model_name, contents=prompt, config=config
+            )
+        except Exception:
+            self._breaker.record_failure()
+            raise
+        self._breaker.record_success()
+        return response
 
     def _check_rate_limit(self) -> bool:
         """
@@ -65,41 +100,36 @@ class GeminiAIService(IAIAdvisor):
         cache_str = f"{description.lower()}{amount}"
         return hashlib.md5(cache_str.encode()).hexdigest()
 
-    def _rule_based_categorization(self, description: str) -> str:
-        """Fallback rule-based categorization."""
-        desc_lower = description.lower()
-        if "сільпо" in desc_lower or "atb" in desc_lower or "novus" in desc_lower or "food" in desc_lower:
-            return "Продукти"
-        elif "movie" in desc_lower or "cinema" in desc_lower or "netflix" in desc_lower:
-            return "Розваги"
-        elif "uber" in desc_lower or "bolt" in desc_lower or "taxi" in desc_lower:
-            return "Транспорт"
-        return "Інше"
+    _NEEDS_WORDS = ("сільпо", "silpo", "atb", "атб", "novus", "varus", "магазин", "аптек", "pharmacy",
+                    "uber", "bolt", "taxi", "таксі", "метро", "комунал", "оренд", "інтернет")
+    _WANTS_WORDS = ("movie", "cinema", "кіно", "netflix", "spotify", "steam", "cafe", "кафе", "coffee", "кава",
+                    "restaurant", "ресторан", "mcdonald", "kfc", "starbucks", "pizza", "піца")
 
-    @retry(
-        wait=wait_exponential(multiplier=1, min=2, max=10),
-        stop=stop_after_attempt(3),
-        retry=retry_if_exception_type(Exception)  # Catch general exceptions for retry
-    )
+    def _rule_based_categorization(self, description: str) -> Optional[str]:
+        """Fallback when the model is unavailable: a 50/30/20 bucket, or None if no rule matches."""
+        text = description.lower()
+        if any(word in text for word in self._WANTS_WORDS):
+            return "WANTS"
+        if any(word in text for word in self._NEEDS_WORDS):
+            return "NEEDS"
+        return None
+
     def _call_gemini_predict(self, description: str, amount: float) -> Optional[str]:
         prompt = f"""Аналізуй цю транзакцію:
 Опис: {description}
 Сума: {amount} UAH
 
-Визнач категорію з списку:
-NEEDS: Продукти, Комунальні, Транспорт, Здоров'я, Житло
-WANTS: Кафе/Ресторани, Розваги, Шопінг, Хобі, Подорожі
-SAVINGS: Заощадження, Інвестиції
+Віднеси її до однієї групи правила 50/30/20:
+NEEDS: продукти, комунальні, транспорт, здоров'я, житло
+WANTS: кафе і ресторани, розваги, шопінг, хобі, подорожі
+SAVINGS: заощадження, інвестиції
 
-Поверни ТІЛЬКИ назву категорії українською. Нічого більше."""
+Поверни ТІЛЬКИ одне слово: NEEDS, WANTS або SAVINGS. Нічого більше."""
 
         if not self.client:
            return None
 
-        response = self.client.models.generate_content(
-            model=self.model_name,
-            contents=prompt,
-            config=types.GenerateContentConfig(
+        response = self._generate(prompt, types.GenerateContentConfig(
                 temperature=0.1, # Low temperature for more deterministic output
             ),
         )
@@ -108,13 +138,13 @@ SAVINGS: Заощадження, Інвестиції
     def predict_category(self, description: str, amount: float) -> Optional[str]:
         """
         Predict the category of a transaction.
-        Implements Caching, Rate Limiting, and API calls with Retry.
+        Cached, rate limited, one model attempt; falls back to keyword rules.
         """
         # 1. Check Cache
         cache_key = f"cat_cache_{self._get_cache_key(description, amount)}"
         if self._redis_available:
             cached_result = self.redis_client.get(cache_key)
-            if cached_result:
+            if cached_result in ("NEEDS", "WANTS", "SAVINGS"):  # older entries held free-text names
                 logger.debug("category_cache_hit")
                 return cached_result
 
@@ -126,22 +156,17 @@ SAVINGS: Заощадження, Інвестиції
         if not self._check_rate_limit():
             return self._rule_based_categorization(description)
 
-        # 4. Call Model via Refined Retry Mechanism
+        # 4. Ask the model
         try:
             logger.debug("gemini_predict_category_call")
-            predicted_category = self._call_gemini_predict(description, amount)
-            
-            # Simple validation to ensure it didn't return a whole paragraph
-            if predicted_category and len(predicted_category) < 25: 
-                # 5. Cache success outcome
+            answer = (self._call_gemini_predict(description, amount) or "").strip().upper()
+            if answer in ("NEEDS", "WANTS", "SAVINGS"):
                 if self._redis_available:
-                    # Cache for 30 days
-                    self.redis_client.setex(cache_key, 30 * 24 * 60 * 60, predicted_category)
-                return predicted_category
-            else:
-                logger.warning("gemini_unexpected_response_format", response=predicted_category)
-                return "Інше"
-                
+                    self.redis_client.setex(cache_key, 30 * 24 * 60 * 60, answer)  # cache for 30 days
+                return answer
+            logger.warning("gemini_unexpected_response_format", response=answer[:40])
+            return self._rule_based_categorization(description)
+
         except Exception as e:
              logger.error("gemini_predict_category_failed", error=str(e))
              return self._rule_based_categorization(description)
@@ -171,10 +196,7 @@ SAVINGS: Заощадження, Інвестиції
         )
 
         try:
-            response = self.client.models.generate_content(
-                model=self.model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(temperature=0.7),
+            response = self._generate(prompt, types.GenerateContentConfig(temperature=0.7),
             )
             return response.text.strip()
         except Exception as e:
@@ -206,10 +228,7 @@ Their current remaining budget for this category is {budget}.
 Should they make this purchase? Reply ONLY 'True' for yes, or 'False' for no."""
 
         try:
-            response = self.client.models.generate_content(
-                model=self.model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
+            response = self._generate(prompt, types.GenerateContentConfig(
                     temperature=0.1,
                 ),
             )
@@ -255,10 +274,7 @@ Questions ("can I buy...", "where can I save") need NO action. Reply with JSON: 
 
 User message: {message}"""
         try:
-            response = self.client.models.generate_content(
-                model=self.model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(
+            response = self._generate(prompt, types.GenerateContentConfig(
                     temperature=0.0, response_mime_type="application/json"
                 ),
             )
@@ -307,10 +323,7 @@ FACTS: {json.dumps(facts, ensure_ascii=False)}
 
 User: {message}"""
         try:
-            response = self.client.models.generate_content(
-                model=self.model_name,
-                contents=prompt,
-                config=types.GenerateContentConfig(temperature=0.6),
+            response = self._generate(prompt, types.GenerateContentConfig(temperature=0.6),
             )
             return response.text.strip()
         except Exception as e:

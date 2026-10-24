@@ -3,25 +3,36 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
-from pydantic import ValidationError
 from sqlmodel import Session
 
 from app.core.config import settings
 from app.core.database import engine, get_session                                  # re-exported for endpoints
 from app.domain.interfaces.repositories import IDeviceTokenRepository, IUserRepository, ITransactionRepository, IBudgetRepository
+from app.domain.errors import InvalidTokenError
+from app.domain.interfaces.payment_gateway import IPaymentGateway
+from app.domain.interfaces.encryption_service import IEncryptionService
 from app.domain.interfaces.notification_service import INotificationService
-from app.infrastructure.persistence.user_model import UserModel
+from app.domain.interfaces.password_hasher import IPasswordHasher
+from app.domain.interfaces.token_service import ITokenService
+from app.domain.interfaces.unit_of_work import IUnitOfWork
+from app.domain.entities import User
+from app.infrastructure.persistence.unit_of_work import SQLAlchemyUnitOfWork
 from app.infrastructure.repositories.sqlalchemy_user_repo import SQLAlchemyUserRepository
 from app.infrastructure.repositories.sqlalchemy_transaction_repo import SQLAlchemyTransactionRepository
 from app.infrastructure.repositories.sqlalchemy_budget_repo import SQLAlchemyBudgetRepository
 from app.infrastructure.external.gemini_ai_service import GeminiAIService
+from app.infrastructure.external.monobank_gateway import MonobankGateway
+from app.infrastructure.security.encryption_handler import EncryptionHandler
+from app.infrastructure.security.jwt_handler import JwtTokenService
+from app.infrastructure.security.password_hasher import BcryptPasswordHasher
 from app.application.services.transaction_service import TransactionService
 from app.application.services.budget_service import BudgetService
 from app.infrastructure.external.push_notification_service import ApnsConfig, ApnsNotificationService
 from app.infrastructure.repositories.sqlalchemy_device_token_repo import SQLAlchemyDeviceTokenRepository
 from app.application.services.advisor_service import AdvisorService
+from app.application.services.plan_chat_service import PlanChatService
 from app.application.services.plan_service import PlanService
+from app.application.services.user_service import UserService
 from app.domain.interfaces.repositories import IPlanRepository
 from app.infrastructure.repositories.sqlalchemy_plan_repo import SQLAlchemyPlanRepository
 
@@ -34,25 +45,36 @@ reusable_oauth2 = OAuth2PasswordBearer(
 # User dependencies
 # ---------------------------------------------------------------------------
 
+def get_unit_of_work(session: Session = Depends(get_session)) -> IUnitOfWork:
+    """One per request, on the same session as the repositories."""
+    return SQLAlchemyUnitOfWork(session)
+
+
 def get_user_repository(session: Session = Depends(get_session)) -> IUserRepository:
     return SQLAlchemyUserRepository(session)
+
+
+def get_password_hasher() -> IPasswordHasher:
+    return BcryptPasswordHasher()
+
+
+def get_token_service() -> ITokenService:
+    return JwtTokenService()
 
 
 async def get_current_user(
     token: Annotated[str, Depends(reusable_oauth2)],
     user_repo: Annotated[IUserRepository, Depends(get_user_repository)],
-) -> UserModel:
+    tokens: Annotated[ITokenService, Depends(get_token_service)],
+) -> User:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
-        email: str = payload.get("sub")
-        if email is None:
-            raise credentials_exception
-    except (JWTError, ValidationError):
+        email = tokens.decode_access_token(token)
+    except InvalidTokenError:
         raise credentials_exception
 
     user = user_repo.get_by_email(email)
@@ -81,8 +103,17 @@ def get_budget_repository(session: Session = Depends(get_session)) -> IBudgetRep
 def get_budget_service(
     budget_repo: IBudgetRepository = Depends(get_budget_repository),
     transaction_repo: ITransactionRepository = Depends(get_transaction_repository),
+    uow: IUnitOfWork = Depends(get_unit_of_work),
 ) -> BudgetService:
-    return BudgetService(budget_repo=budget_repo, transaction_repo=transaction_repo)
+    return BudgetService(budget_repo=budget_repo, transaction_repo=transaction_repo, uow=uow)
+
+
+def get_encryption_service() -> IEncryptionService:
+    return EncryptionHandler()
+
+
+def get_payment_gateway() -> IPaymentGateway:
+    return MonobankGateway()
 
 
 def get_ai_service() -> GeminiAIService:
@@ -98,10 +129,21 @@ def get_device_token_repository(session: Session = Depends(get_session)) -> IDev
     return SQLAlchemyDeviceTokenRepository(session)
 
 
+def get_user_service(
+    users: IUserRepository = Depends(get_user_repository),
+    tokens: IDeviceTokenRepository = Depends(get_device_token_repository),
+    encryption: IEncryptionService = Depends(get_encryption_service),
+    gateway: IPaymentGateway = Depends(get_payment_gateway),
+    uow: IUnitOfWork = Depends(get_unit_of_work),
+) -> UserService:
+    return UserService(users, tokens, encryption, gateway, uow=uow)
+
+
 def _delete_token_in_new_session(token: str) -> bool:
     """APNs replies arrive on a background thread, after the request session is gone."""
     with Session(engine) as session:
-        return SQLAlchemyDeviceTokenRepository(session).delete(token)
+        with SQLAlchemyUnitOfWork(session).transaction():
+            return SQLAlchemyDeviceTokenRepository(session).delete(token)
 
 
 def get_notification_service(
@@ -132,9 +174,18 @@ def get_plan_service(
     ai: GeminiAIService = Depends(get_ai_service),
     notifications: INotificationService = Depends(get_notification_service),
     tokens: IDeviceTokenRepository = Depends(get_device_token_repository),
+    uow: IUnitOfWork = Depends(get_unit_of_work),
 ) -> PlanService:
     return PlanService(plan_repo, budget_repo, transaction_repo, ai, notifications,
-                       settings.notification_language, tokens.language_for)
+                       settings.notification_language, tokens.language_for, uow=uow)
+
+
+def get_plan_chat_service(
+    plans: PlanService = Depends(get_plan_service),
+    ai: GeminiAIService = Depends(get_ai_service),
+    uow: IUnitOfWork = Depends(get_unit_of_work),
+) -> PlanChatService:
+    return PlanChatService(plans, ai, uow)
 
 
 def get_transaction_service(
@@ -143,6 +194,7 @@ def get_transaction_service(
     budget: BudgetService = Depends(get_budget_service),
     notifications: INotificationService = Depends(get_notification_service),
     plan: PlanService = Depends(get_plan_service),
+    uow: IUnitOfWork = Depends(get_unit_of_work),
 ) -> TransactionService:
     return TransactionService(
         transaction_repo=repo,
@@ -150,4 +202,5 @@ def get_transaction_service(
         budget_service=budget,
         notification_service=notifications,
         spending_alert=plan.check_spending_alert,
+        uow=uow,
     )

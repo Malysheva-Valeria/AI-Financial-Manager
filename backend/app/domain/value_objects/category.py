@@ -6,12 +6,7 @@ Each category automatically maps to NEEDS/WANTS/SAVINGS for 50/30/20 rule.
 from enum import Enum
 from typing import List, Optional
 
-
-class BudgetType(str, Enum):
-    """Budget types for 50/30/20 rule."""
-    NEEDS = "NEEDS"      # 50% - essentials
-    WANTS = "WANTS"      # 30% - lifestyle
-    SAVINGS = "SAVINGS"  # 20% - future
+from app.domain.value_objects.budget_category import BudgetCategory
 
 
 class Category(str, Enum):
@@ -47,12 +42,12 @@ class Category(str, Enum):
     INCOME = "INCOME"
     OTHER = "OTHER"
     
-    def get_budget_type(self) -> Optional[BudgetType]:
+    def get_budget_type(self) -> Optional[BudgetCategory]:
         """
         Get the budget type (NEEDS/WANTS/SAVINGS) for this category.
         
         Returns:
-            BudgetType: The budget type this category belongs to
+            BudgetCategory: The budget type this category belongs to
             None: For INCOME category (doesn't belong to any budget)
         """
         # Use string value as key
@@ -72,7 +67,7 @@ class Category(str, Enum):
         return metadata["icon"] if metadata else "questionmark.circle"
     
     @classmethod
-    def get_all_by_budget_type(cls, budget_type: BudgetType) -> List["Category"]:
+    def get_all_by_budget_type(cls, budget_type: BudgetCategory) -> List["Category"]:
         """Get all categories that belong to a specific budget type."""
         return [
             category for category in cls
@@ -82,98 +77,98 @@ class Category(str, Enum):
     @classmethod
     def get_needs_categories(cls) -> List["Category"]:
         """Get all NEEDS categories (50% budget)."""
-        return cls.get_all_by_budget_type(BudgetType.NEEDS)
+        return cls.get_all_by_budget_type(BudgetCategory.NEEDS)
     
     @classmethod
     def get_wants_categories(cls) -> List["Category"]:
         """Get all WANTS categories (30% budget)."""
-        return cls.get_all_by_budget_type(BudgetType.WANTS)
+        return cls.get_all_by_budget_type(BudgetCategory.WANTS)
     
     @classmethod
     def get_savings_categories(cls) -> List["Category"]:
         """Get all SAVINGS categories (20% budget)."""
-        return cls.get_all_by_budget_type(BudgetType.SAVINGS)
+        return cls.get_all_by_budget_type(BudgetCategory.SAVINGS)
 
 
 # Metadata defined AFTER enum to avoid circular reference
 _CATEGORY_METADATA = {
     # NEEDS (50%)
     "HOUSING": {
-        "budget_type": BudgetType.NEEDS,
+        "budget_type": BudgetCategory.NEEDS,
         "display_name_ua": "Житло",
         "icon": "house.fill"
     },
     "UTILITIES": {
-        "budget_type": BudgetType.NEEDS,
+        "budget_type": BudgetCategory.NEEDS,
         "display_name_ua": "Комунальні",
         "icon": "bolt.fill"
     },
     "GROCERIES": {
-        "budget_type": BudgetType.NEEDS,
+        "budget_type": BudgetCategory.NEEDS,
         "display_name_ua": "Продукти",
         "icon": "cart.fill"
     },
     "TRANSPORT": {
-        "budget_type": BudgetType.NEEDS,
+        "budget_type": BudgetCategory.NEEDS,
         "display_name_ua": "Транспорт",
         "icon": "car.fill"
     },
     "INSURANCE": {
-        "budget_type": BudgetType.NEEDS,
+        "budget_type": BudgetCategory.NEEDS,
         "display_name_ua": "Страхування",
         "icon": "shield.fill"
     },
     "HEALTHCARE": {
-        "budget_type": BudgetType.NEEDS,
+        "budget_type": BudgetCategory.NEEDS,
         "display_name_ua": "Здоров'я",
         "icon": "cross.case.fill"
     },
     
     # WANTS (30%)
     "ENTERTAINMENT": {
-        "budget_type": BudgetType.WANTS,
+        "budget_type": BudgetCategory.WANTS,
         "display_name_ua": "Розваги",
         "icon": "tv.fill"
     },
     "RESTAURANTS": {
-        "budget_type": BudgetType.WANTS,
+        "budget_type": BudgetCategory.WANTS,
         "display_name_ua": "Ресторани",
         "icon": "fork.knife"
     },
     "SHOPPING": {
-        "budget_type": BudgetType.WANTS,
+        "budget_type": BudgetCategory.WANTS,
         "display_name_ua": "Шопінг",
         "icon": "bag.fill"
     },
     "HOBBIES": {
-        "budget_type": BudgetType.WANTS,
+        "budget_type": BudgetCategory.WANTS,
         "display_name_ua": "Хобі",
         "icon": "sportscourt.fill"
     },
     "TRAVEL": {
-        "budget_type": BudgetType.WANTS,
+        "budget_type": BudgetCategory.WANTS,
         "display_name_ua": "Подорожі",
         "icon": "airplane"
     },
     "BEAUTY": {
-        "budget_type": BudgetType.WANTS,
+        "budget_type": BudgetCategory.WANTS,
         "display_name_ua": "Краса",
         "icon": "sparkles"
     },
     
     # SAVINGS (20%)
     "SAVINGS_ACCOUNT": {
-        "budget_type": BudgetType.SAVINGS,
+        "budget_type": BudgetCategory.SAVINGS,
         "display_name_ua": "Заощадження",
         "icon": "banknote.fill"
     },
     "INVESTMENTS": {
-        "budget_type": BudgetType.SAVINGS,
+        "budget_type": BudgetCategory.SAVINGS,
         "display_name_ua": "Інвестиції",
         "icon": "chart.line.uptrend.xyaxis"
     },
     "DEBT_REPAYMENT": {
-        "budget_type": BudgetType.SAVINGS,
+        "budget_type": BudgetCategory.SAVINGS,
         "display_name_ua": "Погашення боргів",
         "icon": "creditcard.fill"
     },
@@ -185,7 +180,7 @@ _CATEGORY_METADATA = {
         "icon": "arrow.down.circle.fill"
     },
     "OTHER": {
-        "budget_type": BudgetType.WANTS,
+        "budget_type": BudgetCategory.WANTS,
         "display_name_ua": "Інше",
         "icon": "questionmark.circle.fill"
     },

@@ -7,17 +7,12 @@ from typing import Optional, List, TYPE_CHECKING
 from sqlmodel import SQLModel, Field, Column, Relationship
 from sqlalchemy import String, Enum as SQLEnum, DateTime
 from pydantic import EmailStr, field_validator
-import enum
+
+from app.domain.value_objects.tracking_mode import TrackingMode
 
 if TYPE_CHECKING:
     from app.infrastructure.persistence.transaction_model import TransactionModel
     from app.infrastructure.persistence.budget_model import BudgetModel
-
-
-class TrackingModeEnum(str, enum.Enum):
-    """Tracking mode: Auto (Monobank) or Manual."""
-    AUTO_MONO = "AUTO_MONO"
-    MANUAL = "MANUAL"
 
 
 class UserModel(SQLModel, table=True):
@@ -45,12 +40,12 @@ class UserModel(SQLModel, table=True):
     )
 
     # Tracking Settings
-    tracking_mode: TrackingModeEnum = Field(
-        default=TrackingModeEnum.MANUAL,
+    tracking_mode: TrackingMode = Field(
+        default=TrackingMode.MANUAL,
         sa_column=Column(
-            SQLEnum(TrackingModeEnum),
+            SQLEnum(TrackingMode, name="trackingmodeenum"),
             nullable=False,
-            server_default=TrackingModeEnum.MANUAL.value
+            server_default=TrackingMode.MANUAL.value
         ),
         description="AUTO_MONO or MANUAL tracking"
     )

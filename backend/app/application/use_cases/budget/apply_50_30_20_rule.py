@@ -1,7 +1,6 @@
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
-
-_CENT = Decimal("0.01")
+from app.domain.value_objects.money import round_money
 
 
 def apply_50_30_20(income: Decimal) -> tuple[Decimal, Decimal, Decimal]:
@@ -14,8 +13,8 @@ def apply_50_30_20(income: Decimal) -> tuple[Decimal, Decimal, Decimal]:
 
     # Quantize income to cents up front so needs (computed as a remainder
     # below) can't inherit sub-cent precision from an unusually precise input.
-    income  = income.quantize(_CENT, rounding=ROUND_HALF_UP)
-    wants   = (income * Decimal("0.30")).quantize(_CENT, rounding=ROUND_HALF_UP)
-    savings = (income * Decimal("0.20")).quantize(_CENT, rounding=ROUND_HALF_UP)
+    income  = round_money(income)
+    wants   = round_money(income * Decimal("0.30"))
+    savings = round_money(income * Decimal("0.20"))
     needs   = income - wants - savings          # absorbs any rounding remainder
     return needs, wants, savings

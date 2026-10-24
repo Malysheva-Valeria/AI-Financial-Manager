@@ -1,0 +1,86 @@
+# Production stack. NOT for local development (use docker-compose.yml).
+#
+#   docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+#
+# What differs from the development file: the production image stage (no reload, no source mount), no database or
+# API port on the host (only the proxy publishes 80/443), Redis for rate limiting shared by all workers,
+# HTTPS from Caddy, restart policies that survive a reboot. See docs/DEPLOYMENT.md.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [backend]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Counters only (rate limit, AI cache): losing them on restart is harmless, so no persistence.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [backend]
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: production
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ENVIRONMENT: production
+      DEBUG: "false"
+      SQL_ECHO: "false"
+      DB_HOST: db
+      REDIS_HOST: redis
+      WEB_CONCURRENCY: "2"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "8000"          # reachable by the proxy only: never published on the host
+    volumes:
+      - db_backups:/app/backups   # pre-migration dumps survive container replacement
+    networks: [backend]
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data           # certificates
+      - caddy_config:/config
+    networks: [backend]
+
+volumes:
+  pg_data:
+  db_backups:
+  caddy_data:
+  caddy_config:
+
+networks:
+  backend:
+    driver: bridge

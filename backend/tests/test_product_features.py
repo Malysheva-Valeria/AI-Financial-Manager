@@ -12,11 +12,9 @@ from app.main import app
 from app.application.services.advisor_service import AdvisorService
 from app.application.use_cases.advisor.validate_purchase import ValidatePurchaseUseCase
 from app.application.use_cases.transactions.spending_summary import SpendingSummaryUseCase
-from app.infrastructure.persistence.transaction_model import (
-    BudgetCategoryEnum,
-    TransactionModel,
-    TransactionTypeEnum,
-)
+from app.infrastructure.persistence.transaction_model import TransactionModel
+from app.domain.value_objects.budget_category import BudgetCategory
+from app.domain.value_objects.transaction_type import TransactionType
 from app.infrastructure.persistence.user_model import UserModel
 from app.presentation.api.dependencies import (
     get_advisor_service,
@@ -79,10 +77,10 @@ class TestSpendingSummaryUseCase:
     def test_aggregates_income_expense_category_and_day(self):
         repo = MagicMock()
         repo.get_by_user_between.return_value = [
-            _tx(-200, TransactionTypeEnum.EXPENSE, BudgetCategoryEnum.NEEDS, date(2026, 9, 2)),
-            _tx(-50, TransactionTypeEnum.EXPENSE, BudgetCategoryEnum.WANTS, date(2026, 9, 2)),
-            _tx(30, TransactionTypeEnum.EXPENSE, BudgetCategoryEnum.WANTS, date(2026, 9, 1)),
-            _tx(1000, TransactionTypeEnum.INCOME, BudgetCategoryEnum.SAVINGS, date(2026, 9, 1)),
+            _tx(-200, TransactionType.EXPENSE, BudgetCategory.NEEDS, date(2026, 9, 2)),
+            _tx(-50, TransactionType.EXPENSE, BudgetCategory.WANTS, date(2026, 9, 2)),
+            _tx(30, TransactionType.EXPENSE, BudgetCategory.WANTS, date(2026, 9, 1)),
+            _tx(1000, TransactionType.INCOME, BudgetCategory.SAVINGS, date(2026, 9, 1)),
         ]
         r = SpendingSummaryUseCase(repo).execute(1, date(2026, 9, 1), date(2026, 9, 30))
         assert r["total_income"] == 1000.0
@@ -104,7 +102,7 @@ class TestSpendingSummaryUseCase:
 
 @pytest.fixture
 def authed():
-    user = UserModel(id=1, email="t@example.com", password_hash="h", tracking_mode="MANUAL")
+    user = UserModel(id=1, email="t@example.com", password_hash="x" * 60, tracking_mode="MANUAL")
 
     async def _user():
         return user

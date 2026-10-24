@@ -1,0 +1,38 @@
+"""Small pure helpers used by several layers (no I/O, no framework)."""
+import re
+from datetime import date, timedelta
+
+_CYRILLIC = re.compile(r"[а-яіїєґА-ЯІЇЄҐ]")
+
+
+def fold(text) -> str:
+    """Trim and lower-case for comparisons; None becomes ''."""
+    return str(text or "").strip().lower()
+
+
+def clip(text, limit: int) -> str:
+    """Trim and cut to at most `limit` characters (a column or display limit)."""
+    return str(text or "").strip()[:limit]
+
+
+def is_cyrillic(text) -> bool:
+    """True if the text contains Ukrainian/Russian letters: used to answer in the user's language."""
+    return bool(_CYRILLIC.search(str(text or "")))
+
+
+_SECRET_PATH = re.compile(r"(/webhooks/[^/]+/)[^/]+")
+
+
+def mask_path(path: str) -> str:
+    """The Monobank webhook URL carries a secret hash: never write it to logs."""
+    return _SECRET_PATH.sub(r"\1***", path)
+
+
+def shift_months(day: date, months: int) -> date:
+    """The first day of the month `months` away from `day`'s month (negative goes back)."""
+    index = day.year * 12 + (day.month - 1) + months
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def last_day_of_previous_month(day: date) -> date:
+    return day.replace(day=1) - timedelta(days=1)

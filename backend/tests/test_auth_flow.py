@@ -4,8 +4,11 @@ import unittest.mock
 from fastapi.testclient import TestClient
 from app.main import app
 from app.core.database import get_session
-from app.core import security
+from app.infrastructure.security.jwt_handler import JwtTokenService
+
 from app.infrastructure.persistence.user_model import UserModel
+
+security = JwtTokenService()   # issues and reads the tokens the API accepts
 
 client = TestClient(app)
 
@@ -47,7 +50,7 @@ def test_register_user_success(mock_session):
 def test_register_user_duplicate_email(mock_session):
     # Setup
     mock_exec_result = MagicMock()
-    mock_exec_result.first.return_value = UserModel(email="existing@example.com", password_hash="hash")
+    mock_exec_result.first.return_value = UserModel(email="existing@example.com", password_hash="x" * 60)
     mock_session.exec.return_value = mock_exec_result
     
     payload = {
@@ -74,7 +77,7 @@ def test_login_success(mock_session):
     mock_session.exec.return_value = mock_exec_result
     
     # Mock verify_password to return True
-    with unittest.mock.patch('app.core.security.verify_password', return_value=True):
+    with unittest.mock.patch('app.infrastructure.security.password_hasher.BcryptPasswordHasher.verify', return_value=True):
         payload = {
             "username": "user@example.com",
             "password": password
@@ -91,13 +94,13 @@ def test_login_success(mock_session):
 
 def test_login_invalid_credentials(mock_session):
     # Setup
-    mock_user = UserModel(email="user@example.com", password_hash="hash")
+    mock_user = UserModel(email="user@example.com", password_hash="x" * 60)
     mock_exec_result = MagicMock()
     mock_exec_result.first.return_value = mock_user
     mock_session.exec.return_value = mock_exec_result
     
     # Mock verify_password to return False
-    with unittest.mock.patch('app.core.security.verify_password', return_value=False):
+    with unittest.mock.patch('app.infrastructure.security.password_hasher.BcryptPasswordHasher.verify', return_value=False):
         payload = {
             "username": "user@example.com",
             "password": "WrongPassword"
@@ -133,7 +136,7 @@ def test_register_returns_refresh_token(mock_session):
 
 def test_refresh_with_valid_token_issues_new_pair(mock_session):
     refresh_token = security.create_refresh_token(email="user@example.com")
-    mock_user = UserModel(email="user@example.com", password_hash="hash")
+    mock_user = UserModel(email="user@example.com", password_hash="x" * 60)
 
     mock_exec_result = MagicMock()
     mock_exec_result.first.return_value = mock_user
@@ -177,3 +180,13 @@ def test_refresh_for_deleted_user_rejected(mock_session):
 
     assert response.status_code == 401
     assert response.json()["detail"] == "User not found"
+
+
+@pytest.mark.parametrize("endpoint,kwargs", [
+    ("/api/v1/auth/login", {"json": {"email": "a@exampleb@example.com.com", "password": "Whatever1"}}),
+    ("/api/v1/auth/token", {"data": {"username": "not-an-email", "password": "Whatever1"}}),
+])
+def test_login_malformed_email_is_401_not_500(mock_session, endpoint, kwargs):
+    response = client.post(endpoint, **kwargs)
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Incorrect email or password"

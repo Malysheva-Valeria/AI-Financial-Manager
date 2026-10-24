@@ -1,7 +1,8 @@
 from cryptography.fernet import Fernet
 from app.core.config import settings
+from app.domain.interfaces.encryption_service import IEncryptionService
 
-class EncryptionHandler:
+class EncryptionHandler(IEncryptionService):
     """
     Handles symmetric encryption using Fernet (AES-128 via CBC).
     Used for securing sensitive tokens in the database.

@@ -2,9 +2,10 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
+from app.application.services.plan_chat_service import PlanChatService
 from app.application.services.plan_service import NoActiveBudget, PlanService
-from app.infrastructure.persistence.user_model import UserModel
-from app.presentation.api.dependencies import get_current_user, get_plan_service
+from app.domain.entities import User
+from app.presentation.api.dependencies import get_current_user, get_plan_service, get_plan_chat_service
 from app.presentation.api.v1.schemas.plan_schema import (
     ContributeRequest,
     GoalCreate,
@@ -28,7 +29,7 @@ def _plan_or_404(service: PlanService, user_id: int) -> dict:
 
 @router.get("/", response_model=PlanResponse)
 def get_plan(
-    current_user: UserModel = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: PlanService = Depends(get_plan_service),
 ) -> Any:
     """Obligations, goals and the resulting daily allowance for the current month."""
@@ -38,7 +39,7 @@ def get_plan(
 @router.post("/obligations", response_model=PlanResponse, status_code=status.HTTP_201_CREATED)
 def add_obligation(
     body: ObligationCreate,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: PlanService = Depends(get_plan_service),
 ) -> Any:
     service.add_obligation(current_user.id, body.name, body.amount)
@@ -48,10 +49,10 @@ def add_obligation(
 @router.delete("/obligations/{obligation_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 def delete_obligation(
     obligation_id: int,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: PlanService = Depends(get_plan_service),
 ) -> Response:
-    if not service.plan_repo.delete_obligation(obligation_id, current_user.id):
+    if not service.remove_obligation(current_user.id, obligation_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Obligation not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -59,7 +60,7 @@ def delete_obligation(
 @router.post("/goals", response_model=PlanResponse, status_code=status.HTTP_201_CREATED)
 def add_goal(
     body: GoalCreate,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: PlanService = Depends(get_plan_service),
 ) -> Any:
     try:
@@ -73,7 +74,7 @@ def add_goal(
 def contribute_to_goal(
     goal_id: int,
     body: ContributeRequest,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: PlanService = Depends(get_plan_service),
 ) -> Any:
     if service.contribute(current_user.id, goal_id, body.amount) is None:
@@ -84,10 +85,10 @@ def contribute_to_goal(
 @router.delete("/goals/{goal_id}", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
 def delete_goal(
     goal_id: int,
-    current_user: UserModel = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
     service: PlanService = Depends(get_plan_service),
 ) -> Response:
-    if not service.plan_repo.delete_goal(goal_id, current_user.id):
+    if not service.remove_goal(current_user.id, goal_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Goal not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -95,8 +96,8 @@ def delete_goal(
 @router.post("/chat", response_model=PlanChatResponse)
 def plan_chat(
     body: PlanChatRequest,
-    current_user: UserModel = Depends(get_current_user),
-    service: PlanService = Depends(get_plan_service),
+    current_user: User = Depends(get_current_user),
+    service: PlanChatService = Depends(get_plan_chat_service),
 ) -> Any:
     """
     Talk to the budget coach. It records obligations/goals you mention, recomputes the plan,

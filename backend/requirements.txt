@@ -30,7 +30,7 @@ hyperframe==6.1.0
 # Caching & Rate Limiting
 redis==7.2.0
 
-# Retry logic
+# Required by google-genai (pinned for reproducible builds); application code does not import it
 tenacity==9.1.4
 
 # Utilities

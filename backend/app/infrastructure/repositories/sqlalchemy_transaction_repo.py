@@ -1,34 +1,32 @@
 from datetime import date, datetime, timezone
 from typing import Optional
 
-from sqlmodel import Session, select, func
+from sqlmodel import func, select
 
+from app.domain.entities import Transaction
 from app.domain.interfaces.repositories import ITransactionRepository
+from app.infrastructure.persistence.mappers import to_entity
 from app.infrastructure.persistence.transaction_model import TransactionModel
+from app.infrastructure.repositories._base import SQLAlchemyRepository
 
 
-class SQLAlchemyTransactionRepository(ITransactionRepository):
-    """SQLAlchemy implementation of ITransactionRepository."""
+class SQLAlchemyTransactionRepository(SQLAlchemyRepository, ITransactionRepository):
+    def add(self, transaction: Transaction) -> Transaction:
+        return self._insert(transaction, TransactionModel)
 
-    def __init__(self, session: Session):
-        self.session = session
+    def _list(self, statement) -> list[Transaction]:
+        return [to_entity(r, Transaction) for r in self.session.exec(statement).all()]
 
-    def add(self, transaction: TransactionModel) -> TransactionModel:
-        self.session.add(transaction)
-        self.session.commit()
-        self.session.refresh(transaction)
-        return transaction
-
-    def get_by_user(self, user_id: int) -> list[TransactionModel]:
+    def get_by_user(self, user_id: int) -> list[Transaction]:
         statement = (
             select(TransactionModel)
             .where(TransactionModel.user_id == user_id)
             .where(TransactionModel.deleted_at.is_(None))
             .order_by(TransactionModel.created_at.desc())
         )
-        return list(self.session.exec(statement).all())
+        return self._list(statement)
 
-    def get_by_user_page(self, user_id: int, offset: int, limit: int) -> list[TransactionModel]:
+    def get_by_user_page(self, user_id: int, offset: int, limit: int) -> list[Transaction]:
         statement = (
             select(TransactionModel)
             .where(TransactionModel.user_id == user_id)
@@ -37,7 +35,7 @@ class SQLAlchemyTransactionRepository(ITransactionRepository):
             .offset(offset)
             .limit(limit)
         )
-        return list(self.session.exec(statement).all())
+        return self._list(statement)
 
     def count_by_user(self, user_id: int) -> int:
         statement = (
@@ -48,7 +46,7 @@ class SQLAlchemyTransactionRepository(ITransactionRepository):
         )
         return self.session.exec(statement).one()
 
-    def get_by_user_between(self, user_id: int, start: date, end: date) -> list[TransactionModel]:
+    def get_by_user_between(self, user_id: int, start: date, end: date) -> list[Transaction]:
         statement = (
             select(TransactionModel)
             .where(TransactionModel.user_id == user_id)
@@ -57,9 +55,9 @@ class SQLAlchemyTransactionRepository(ITransactionRepository):
             .where(TransactionModel.transaction_date <= end)
             .order_by(TransactionModel.transaction_date.desc(), TransactionModel.created_at.desc())
         )
-        return list(self.session.exec(statement).all())
+        return self._list(statement)
 
-    def get_by_id(self, transaction_id: int, user_id: int) -> Optional[TransactionModel]:
+    def _get_row(self, transaction_id: int, user_id: int) -> Optional[TransactionModel]:
         statement = (
             select(TransactionModel)
             .where(TransactionModel.id == transaction_id)
@@ -68,26 +66,28 @@ class SQLAlchemyTransactionRepository(ITransactionRepository):
         )
         return self.session.exec(statement).first()
 
-    def update(self, transaction: TransactionModel) -> TransactionModel:
-        self.session.add(transaction)
-        self.session.commit()
-        self.session.refresh(transaction)
-        return transaction
+    def get_by_id(self, transaction_id: int, user_id: int) -> Optional[Transaction]:
+        row = self._get_row(transaction_id, user_id)
+        return to_entity(row, Transaction) if row else None
+
+    def update(self, transaction: Transaction) -> Transaction:
+        return self._save(transaction, TransactionModel)
 
     def delete(self, transaction_id: int, user_id: int) -> bool:
-        transaction = self.get_by_id(transaction_id, user_id)
-        if not transaction:
+        row = self._get_row(transaction_id, user_id)
+        if not row:
             return False
-        transaction.deleted_at = datetime.now(timezone.utc)
-        self.session.add(transaction)
-        self.session.commit()
+        row.deleted_at = datetime.now(timezone.utc)
+        self.session.add(row)
+        self.session.flush()
         return True
 
-    def get_by_mono_transaction_id(self, mono_id: str) -> Optional[TransactionModel]:
+    def get_by_mono_transaction_id(self, mono_id: str) -> Optional[Transaction]:
         """Find a non-deleted transaction by Monobank transaction ID."""
         statement = (
             select(TransactionModel)
             .where(TransactionModel.mono_transaction_id == mono_id)
             .where(TransactionModel.deleted_at.is_(None))
         )
-        return self.session.exec(statement).first()
+        row = self.session.exec(statement).first()
+        return to_entity(row, Transaction) if row else None

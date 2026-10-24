@@ -3,10 +3,8 @@ from decimal import Decimal
 from typing import Optional
 
 from app.domain.interfaces.repositories import IBudgetRepository, ITransactionRepository
-from app.infrastructure.persistence.transaction_model import (
-    TransactionTypeEnum,
-    BudgetCategoryEnum,
-)
+from app.domain.value_objects.transaction_type import TransactionType
+from app.domain.value_objects.budget_category import BudgetCategory
 
 
 class CalculateSafeSpendUseCase:
@@ -35,8 +33,8 @@ class CalculateSafeSpendUseCase:
         spent_wants = Decimal("0")
         for t in all_transactions:
             if (
-                t.transaction_type == TransactionTypeEnum.EXPENSE
-                and t.category == BudgetCategoryEnum.WANTS
+                t.transaction_type == TransactionType.EXPENSE
+                and t.category == BudgetCategory.WANTS
                 and t.transaction_date is not None
                 and budget.period_start_date <= t.transaction_date <= today
             ):

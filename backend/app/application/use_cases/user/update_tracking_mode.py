@@ -2,10 +2,11 @@ import secrets
 from typing import Optional
 
 from app.domain.interfaces.repositories import IUserRepository
-from app.infrastructure.persistence.user_model import UserModel, TrackingModeEnum
+from app.domain.entities import User
+from app.domain.value_objects.tracking_mode import TrackingMode
 from app.application.dto.auth_dto import TrackingModeUpdateDTO
-from app.infrastructure.security.encryption_handler import EncryptionHandler
-from app.infrastructure.external.monobank_gateway import MonobankGateway
+from app.domain.interfaces.payment_gateway import IPaymentGateway
+from app.domain.interfaces.encryption_service import IEncryptionService
 
 
 def _pick_main_account(accounts: list[dict]) -> Optional[str]:
@@ -31,21 +32,27 @@ class UpdateTrackingModeUseCase:
     def __init__(
         self,
         user_repo: IUserRepository,
-        encryption_handler: EncryptionHandler,
-        monobank_gateway: MonobankGateway,
+        encryption_handler: IEncryptionService,
+        monobank_gateway: IPaymentGateway,
     ):
         self.user_repo = user_repo
         self.encryption_handler = encryption_handler
         self.monobank_gateway = monobank_gateway
 
-    async def execute(self, user: UserModel, dto: TrackingModeUpdateDTO) -> UserModel:
+    async def execute(self, user: User, dto: TrackingModeUpdateDTO) -> User:
         """
         Execute mode update.
 
         Raises:
             ValueError: If token is missing or invalid for AUTO mode.
         """
-        if dto.tracking_mode == TrackingModeEnum.AUTO_MONO:
+        if dto.cash_reminder_enabled is not None:
+            user.cash_reminder_enabled = dto.cash_reminder_enabled
+
+        if dto.tracking_mode is None:
+            pass
+
+        elif dto.tracking_mode == TrackingMode.AUTO_MONO:
             if not dto.mono_token:
                 raise ValueError("Monobank token is required for AUTO mode")
 
@@ -66,12 +73,12 @@ class UpdateTrackingModeUseCase:
                 user.webhook_hash = secrets.token_hex(32)
 
             user.mono_token = self.encryption_handler.encrypt(dto.mono_token)
-            user.tracking_mode = TrackingModeEnum.AUTO_MONO
+            user.tracking_mode = TrackingMode.AUTO_MONO
 
-        elif dto.tracking_mode == TrackingModeEnum.MANUAL:
+        elif dto.tracking_mode == TrackingMode.MANUAL:
             user.mono_token = None
             user.mono_account_id = None
-            user.tracking_mode = TrackingModeEnum.MANUAL
+            user.tracking_mode = TrackingMode.MANUAL
 
         else:
             raise ValueError(f"Invalid tracking mode: {dto.tracking_mode}")

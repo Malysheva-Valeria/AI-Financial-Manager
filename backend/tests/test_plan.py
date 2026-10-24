@@ -8,18 +8,21 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
+from fakes import FakeAI
+from plan_support import make_plan_stack
 from app.application.services.plan_service import NoActiveBudget, PlanService
 from app.application.use_cases.plan.build_plan import build_plan
 from app.infrastructure.persistence.budget_model import BudgetModel
-from app.infrastructure.persistence.transaction_model import (
-    BudgetCategoryEnum, TransactionModel, TransactionTypeEnum,
-)
+from app.infrastructure.persistence.unit_of_work import SQLAlchemyUnitOfWork
+from app.infrastructure.persistence.transaction_model import TransactionModel
+from app.domain.value_objects.budget_category import BudgetCategory
+from app.domain.value_objects.transaction_type import TransactionType
 from app.infrastructure.persistence.user_model import UserModel
 from app.infrastructure.repositories.sqlalchemy_budget_repo import SQLAlchemyBudgetRepository
 from app.infrastructure.repositories.sqlalchemy_plan_repo import SQLAlchemyPlanRepository
 from app.infrastructure.repositories.sqlalchemy_transaction_repo import SQLAlchemyTransactionRepository
 from app.main import app
-from app.presentation.api.dependencies import get_current_user, get_plan_service
+from app.presentation.api.dependencies import get_current_user, get_plan_chat_service, get_plan_service
 
 D = Decimal
 TODAY = date(2026, 9, 10)
@@ -92,23 +95,12 @@ class TestBuildPlan:
 
 # ------------------------------------------------------------------ service
 
-class FakeAI:
-    def __init__(self, actions=None, reply=None):
-        self.actions, self.reply = actions or [], reply
-
-    def extract_plan_actions(self, message, plan):
-        return {"actions": self.actions}
-
-    def narrate_plan(self, message, plan, applied, rejected):
-        return self.reply
-
-
 @pytest.fixture
 def session():
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     SQLModel.metadata.create_all(engine)
     with Session(engine) as s:
-        s.add(UserModel(id=1, email="a@b.c", password_hash="h", tracking_mode="MANUAL"))
+        s.add(UserModel(id=1, email="a@b.c", password_hash="x" * 60, tracking_mode="MANUAL"))
         today = date.today()
         s.add(BudgetModel(
             user_id=1, monthly_income=D("30000"), needs_allocated=D("15000"),
@@ -120,8 +112,7 @@ def session():
 
 
 def _service(session, ai):
-    return PlanService(SQLAlchemyPlanRepository(session), SQLAlchemyBudgetRepository(session),
-                       SQLAlchemyTransactionRepository(session), ai)
+    return make_plan_stack(session, ai)
 
 
 class TestPlanService:
@@ -180,8 +171,8 @@ class TestPlanService:
         today = date.today()
         for desc, amt in (("Rent for September", -10000), ("Coffee", -100)):
             session.add(TransactionModel(
-                user_id=1, amount=D(amt), description=desc, category=BudgetCategoryEnum.NEEDS,
-                transaction_type=TransactionTypeEnum.EXPENSE, transaction_date=today))
+                user_id=1, amount=D(amt), description=desc, category=BudgetCategory.NEEDS,
+                transaction_type=TransactionType.EXPENSE, transaction_date=today))
         session.commit()
         plan = svc.get_plan(1)
         assert plan["spent_flexible"] == 100.0
@@ -202,7 +193,7 @@ client = TestClient(app)
 @pytest.fixture
 def authed():
     async def _user():
-        return UserModel(id=1, email="t@e.c", password_hash="h", tracking_mode="MANUAL")
+        return UserModel(id=1, email="t@e.c", password_hash="x" * 60, tracking_mode="MANUAL")
     app.dependency_overrides[get_current_user] = _user
     yield
     app.dependency_overrides.clear()
@@ -211,9 +202,10 @@ def authed():
 def test_endpoints_404_without_budget(authed, session):
     svc = _service(session, FakeAI())
     app.dependency_overrides[get_plan_service] = lambda: svc
+    app.dependency_overrides[get_plan_chat_service] = lambda: svc
     # user 1 exists with a budget in this fixture; use a user without one
     async def other():
-        return UserModel(id=2, email="o@e.c", password_hash="h", tracking_mode="MANUAL")
+        return UserModel(id=2, email="o@e.c", password_hash="x" * 60, tracking_mode="MANUAL")
     app.dependency_overrides[get_current_user] = other
     assert client.get("/api/v1/plan/").status_code == 404
     assert client.post("/api/v1/plan/chat", json={"message": "hi"}).status_code == 404
@@ -222,6 +214,7 @@ def test_endpoints_404_without_budget(authed, session):
 def test_endpoints_full_flow(authed, session):
     svc = _service(session, FakeAI(reply="hello"))
     app.dependency_overrides[get_plan_service] = lambda: svc
+    app.dependency_overrides[get_plan_chat_service] = lambda: svc
     r = client.post("/api/v1/plan/obligations", json={"name": "Rent", "amount": 9000})
     assert r.status_code == 201 and r.json()["obligations_total"] == 9000.0
     oid = r.json()["obligations"][0]["id"]
@@ -236,7 +229,9 @@ def test_endpoints_full_flow(authed, session):
 
 
 def test_goal_in_past_rejected(authed, session):
-    app.dependency_overrides[get_plan_service] = lambda: _service(session, FakeAI())
+    _stack = _service(session, FakeAI())
+    app.dependency_overrides[get_plan_service] = lambda: _stack
+    app.dependency_overrides[get_plan_chat_service] = lambda: _stack
     r = client.post("/api/v1/plan/goals", json={"name": "Old", "target_amount": 100, "deadline": "2000-01-01"})
     assert r.status_code == 422
 
@@ -248,12 +243,12 @@ from app.application.use_cases.plan.forecast import (  # noqa: E402
 )
 
 
-def _t(amount, ttype, desc, day, cat=BudgetCategoryEnum.WANTS):
+def _t(amount, ttype, desc, day, cat=BudgetCategory.WANTS):
     return TransactionModel(user_id=1, amount=D(amount), description=desc, category=cat,
                             transaction_type=ttype, transaction_date=day)
 
 
-E, INC = TransactionTypeEnum.EXPENSE, TransactionTypeEnum.INCOME
+E, INC = TransactionType.EXPENSE, TransactionType.INCOME
 
 
 class TestForecast:
@@ -264,7 +259,7 @@ class TestForecast:
     def test_analyze_history_averages_surplus_and_ignores_savings_transfers(self):
         txs = [
             _t(20000, INC, "salary", date(2026, 8, 5)), _t(-12000, E, "life", date(2026, 8, 6)),
-            _t(-3000, E, "to savings", date(2026, 8, 7), BudgetCategoryEnum.SAVINGS),
+            _t(-3000, E, "to savings", date(2026, 8, 7), BudgetCategory.SAVINGS),
             _t(20000, INC, "salary", date(2026, 9, 5)), _t(-14000, E, "life", date(2026, 9, 6)),
         ]
         h = analyze_history(txs, date(2026, 10, 21))
@@ -344,10 +339,11 @@ def test_plan_includes_forecast_and_suggestions(session):
 # ---------------------------------------------------------------------- cash
 
 from app.application.use_cases.plan.cash import period_cash_spent, wallet  # noqa: E402
-from app.application.use_cases.transactions.create_transaction import resolve_payment_method  # noqa: E402
+from app.application.dto.transaction_dto import UpdateTransactionDTO  # noqa: E402
+from app.domain.value_objects.payment_method import PaymentMethod  # noqa: E402
 
 
-def _c(amount, ttype, day, method, desc="x", cat=BudgetCategoryEnum.WANTS):
+def _c(amount, ttype, day, method, desc="x", cat=BudgetCategory.WANTS):
     t = _t(amount, ttype, desc, day, cat)
     t.payment_method = method
     return t
@@ -377,10 +373,10 @@ class TestCash:
         assert wallet([inc], date(2026, 9, 2))["on_hand"] == D("500")
 
     def test_resolve_payment_method(self):
-        assert resolve_payment_method({}) == "CARD"
-        assert resolve_payment_method({"source": "CASH_MANUAL"}) == "CASH"
-        assert resolve_payment_method({"payment_method": "cash"}) == "CASH"
-        assert resolve_payment_method({"payment_method": "bogus", "source": "MONOBANK"}) == "CARD"
+        assert PaymentMethod.resolve() is PaymentMethod.CARD
+        assert PaymentMethod.resolve(source="CASH_MANUAL") is PaymentMethod.CASH
+        assert PaymentMethod.resolve("cash") is PaymentMethod.CASH
+        assert PaymentMethod.resolve("bogus", "MONOBANK") is PaymentMethod.CARD
 
     def test_history_counts_withdrawal_instead_of_double_counting(self):
         txs = [
@@ -399,7 +395,7 @@ def test_plan_counts_cash_and_exposes_wallet(session):
     start = today.replace(day=1)
     d = max(start, today - timedelta(days=20))
     session.add(_c(-2800, E, d, "CASH_WITHDRAWAL", "ATM"))
-    session.add(_c(-100, E, today, "CASH", "Market", BudgetCategoryEnum.NEEDS))
+    session.add(_c(-100, E, today, "CASH", "Market", BudgetCategory.NEEDS))
     session.add(_c(-400, E, today, "CARD", "Cafe"))
     session.commit()
     plan = svc.get_plan(1)
@@ -430,11 +426,12 @@ def test_bank_imported_transaction_keeps_amount_and_date(session):
     t.mono_transaction_id = "abc"
     session.add(t)
     session.commit()
-    svc = TransactionService(repo, MagicMock(), MagicMock(), MagicMock())
+    svc = TransactionService(repo, MagicMock(), MagicMock(), MagicMock(), uow=SQLAlchemyUnitOfWork(session))
     out = asyncio.run(svc.update_transaction(
-        t.id, 1, {"amount": 5, "description": "Renamed", "category": "NEEDS", "transaction_date": date(2026, 9, 9)}))
-    assert out["amount"] == -100.0 and out["transaction_date"] == "2026-09-01"
-    assert out["description"] == "Renamed" and out["category"] == "NEEDS"
+        t.id, 1, UpdateTransactionDTO(amount=5, description="Renamed", category="NEEDS",
+                                      transaction_date=date(2026, 9, 9))))
+    assert out.amount == Decimal("-100") and out.transaction_date == date(2026, 9, 1)
+    assert out.description == "Renamed" and out.category == BudgetCategory.NEEDS
 
 
 # ------------------------------------------------------------ offline parser
@@ -474,6 +471,33 @@ class TestRuleParser:
         assert a == [{"type": "contribute_goal", "name": "Відпустка", "amount": 2000.0}]
         assert self.parse("відклав 2000 на машину", goals=["Відпустка"]) == []
 
+    def test_one_message_with_two_intents_gives_two_actions(self):
+        a = self.parse("платіж інтернет 300 і хочу відкласти 15000 на відпустку за 150 днів")
+        assert a == [
+            {"type": "add_obligation", "name": "Інтернет", "amount": 300.0},
+            {"type": "add_goal", "name": "Відпустку", "target_amount": 15000.0,
+             "deadline": (self.TODAY + timedelta(days=150)).isoformat()},
+        ]
+
+    def test_clauses_can_be_separated_by_semicolons_commas_and_english_and(self):
+        assert [x["name"] for x in self.parse("rent 12 000; internet 300")] == ["Rent", "Internet"]
+        assert [x["name"] for x in self.parse("оренда 9000, інтернет 300")] == ["Оренда", "Інтернет"]
+        assert [x["type"] for x in self.parse("add rent 8000 and save 5000 for laptop in 3 months")] == [
+            "add_obligation", "add_goal"]
+
+    def test_a_thousands_separator_is_not_a_clause_boundary(self):
+        a = self.parse("add rent 12 000 per month")
+        assert len(a) == 1 and a[0]["amount"] == 12000.0
+
+    def test_goal_deadline_in_days(self):
+        a = self.parse("goal laptop 50000 in 90 days")
+        assert a[0]["deadline"] == (self.TODAY + timedelta(days=90)).isoformat()
+
+    def test_clauses_without_numbers_are_ignored_and_the_result_is_capped(self):
+        assert self.parse("привіт; як справи, дякую") == []
+        many = "; ".join(f"rent{i} {100 + i}" for i in range(9))
+        assert len(self.parse(many)) == 5
+
     def test_questions_and_numberless_text_do_nothing(self):
         assert self.parse("Скільки я можу витрачати на день?") == []
         assert self.parse("Чи можу я купити телефон за 15000?") == []
@@ -481,9 +505,7 @@ class TestRuleParser:
 
 
 def test_chat_without_ai_key_uses_rule_parser(session):
-    class NoKeyAI:
-        client = None
-    out = _service(session, NoKeyAI()).chat(1, "платіж інтернет 300")
+    out = _service(session, FakeAI(available=False)).chat(1, "платіж інтернет 300")
     assert out["applied"][0]["type"] == "add_obligation"
     assert out["plan"]["obligations_total"] == 300.0
 
@@ -530,7 +552,8 @@ class _Notifier:
 def test_expense_that_crosses_80_percent_sends_one_push(session):
     notifier = _Notifier()
     svc = PlanService(SQLAlchemyPlanRepository(session), SQLAlchemyBudgetRepository(session),
-                      SQLAlchemyTransactionRepository(session), FakeAI(), notifier, "en")
+                      SQLAlchemyTransactionRepository(session), FakeAI(), notifier, "en",
+                      uow=SQLAlchemyUnitOfWork(session))
     today = date.today()
     first = _c(-20000, E, today, "CARD", "Big purchase")
     session.add(first)
@@ -552,7 +575,8 @@ def test_expense_that_crosses_80_percent_sends_one_push(session):
 def test_income_never_triggers_spending_alert(session):
     notifier = _Notifier()
     svc = PlanService(SQLAlchemyPlanRepository(session), SQLAlchemyBudgetRepository(session),
-                      SQLAlchemyTransactionRepository(session), FakeAI(), notifier)
+                      SQLAlchemyTransactionRepository(session), FakeAI(), notifier,
+                      uow=SQLAlchemyUnitOfWork(session))
     t = _c(5000, INC, date.today(), "CARD", "Salary")
     session.add(t)
     session.commit()
@@ -563,7 +587,8 @@ def test_income_never_triggers_spending_alert(session):
 def test_contributing_past_half_sends_goal_push(session):
     notifier = _Notifier()
     svc = PlanService(SQLAlchemyPlanRepository(session), SQLAlchemyBudgetRepository(session),
-                      SQLAlchemyTransactionRepository(session), FakeAI(), notifier, "en")
+                      SQLAlchemyTransactionRepository(session), FakeAI(), notifier, "en",
+                      uow=SQLAlchemyUnitOfWork(session))
     g = svc.add_goal(1, "Trip", 1000, None)
     svc.contribute(1, g.id, 400)
     assert notifier.sent == []
@@ -578,6 +603,7 @@ def test_push_failure_never_breaks_the_action(session):
         def send_push_notification(self, *a):
             raise RuntimeError("apns down")
     svc = PlanService(SQLAlchemyPlanRepository(session), SQLAlchemyBudgetRepository(session),
-                      SQLAlchemyTransactionRepository(session), FakeAI(), Boom())
+                      SQLAlchemyTransactionRepository(session), FakeAI(), Boom(),
+                      uow=SQLAlchemyUnitOfWork(session))
     g = svc.add_goal(1, "Trip", 100, None)
     assert svc.contribute(1, g.id, 100).saved_amount == D("100.00")

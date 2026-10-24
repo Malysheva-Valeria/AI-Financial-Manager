@@ -2,10 +2,8 @@ from datetime import date
 from decimal import Decimal
 
 from app.domain.interfaces.repositories import ITransactionRepository
-from app.infrastructure.persistence.transaction_model import (
-    BudgetCategoryEnum,
-    TransactionTypeEnum,
-)
+from app.domain.value_objects.budget_category import BudgetCategory
+from app.domain.value_objects.transaction_type import TransactionType
 
 
 class SpendingSummaryUseCase:
@@ -17,12 +15,12 @@ class SpendingSummaryUseCase:
     def execute(self, user_id: int, start: date, end: date) -> dict:
         income = Decimal("0")
         expense = Decimal("0")
-        by_category = {c: Decimal("0") for c in BudgetCategoryEnum}
+        by_category = {c: Decimal("0") for c in BudgetCategory}
         by_day: dict[date, Decimal] = {}
 
         for t in self.transaction_repo.get_by_user_between(user_id, start, end):
             amount = abs(t.amount)
-            if t.transaction_type == TransactionTypeEnum.INCOME:
+            if t.transaction_type == TransactionType.INCOME:
                 income += amount
                 continue
             expense += amount

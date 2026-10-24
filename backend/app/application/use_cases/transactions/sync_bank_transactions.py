@@ -7,10 +7,11 @@ negative values for expenses and positive for income.
 """
 from decimal import Decimal
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Awaitable, Callable, Optional
 
+from app.application.dto.transaction_dto import CreateTransactionDTO
+from app.domain.entities import Transaction
 from app.domain.interfaces.repositories import ITransactionRepository
-from app.application.services.transaction_service import TransactionService
 
 _CURRENCY_MAP: dict[int, str] = {
     980: "UAH",
@@ -49,23 +50,22 @@ class SyncBankTransactionsUseCase:
     """
     Processes a single Monobank webhook statement item.
 
-    Returns the created transaction dict (same shape as TransactionResponse),
-    or None if the item is a duplicate.
+    Returns the created Transaction, or None if the item is a duplicate.
     """
 
     def __init__(
         self,
         transaction_repo: ITransactionRepository,
-        transaction_service: TransactionService,
+        create_transaction: Callable[..., Awaitable[Transaction]],
     ):
         self.transaction_repo = transaction_repo
-        self.transaction_service = transaction_service
+        self.create_transaction = create_transaction
 
     async def execute(
         self,
         user_id: int,
         statement_item: dict,
-    ) -> Optional[dict]:
+    ) -> Optional[Transaction]:
         """
         Map a Monobank StatementItem to a transaction and persist it.
 
@@ -99,22 +99,19 @@ class SyncBankTransactionsUseCase:
         time_unix = statement_item.get("time", 0)
         transaction_date = datetime.fromtimestamp(time_unix, tz=timezone.utc).date()
 
-        transaction_data = {
-            "amount": amount,
-            "currency": currency,
-            "description": description[:255],
-            "category": category,
-            "transaction_type": transaction_type,
-            "source": "MONOBANK",
-            "payment_method": (
+        dto = CreateTransactionDTO(
+            amount=amount,
+            currency=currency,
+            description=description[:255],
+            category=category,
+            transaction_type=transaction_type,
+            source="MONOBANK",
+            payment_method=(
                 "CASH_WITHDRAWAL" if amount < 0 and mcc in _CASH_WITHDRAWAL_MCCS else "CARD"
             ),
-            "mono_transaction_id": mono_id,
-            "transaction_date": transaction_date,
-            "is_ai_categorized": False,
-        }
-
-        return await self.transaction_service.create_transaction(
-            user_id=user_id,
-            transaction_data=transaction_data,
+            mono_transaction_id=mono_id,
+            transaction_date=transaction_date,
+            is_ai_categorized=False,
         )
+
+        return await self.create_transaction(user_id=user_id, dto=dto)

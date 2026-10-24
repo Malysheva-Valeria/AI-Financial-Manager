@@ -1,46 +1,34 @@
 from typing import Optional
-from sqlmodel import Session, select
+
+from sqlmodel import select
+
+from app.domain.entities import User
 from app.domain.interfaces.repositories import IUserRepository
+from app.infrastructure.persistence.mappers import to_entity
 from app.infrastructure.persistence.user_model import UserModel
+from app.infrastructure.repositories._base import SQLAlchemyRepository
 
-class SQLAlchemyUserRepository(IUserRepository):
-    """
-    SQLAlchemy implementation of User Repository.
-    """
-    
-    def __init__(self, session: Session):
-        self.session = session
-        
-    def get_by_email(self, email: str) -> Optional[UserModel]:
-        """
-        Find user by email (case-insensitive due to normalization).
-        Returns None if user not found.
-        """
-        statement = select(UserModel).where(UserModel.email == email)
-        result = self.session.exec(statement)
-        return result.first()
 
-    def get_by_webhook_hash(self, webhook_hash: str) -> Optional[UserModel]:
+class SQLAlchemyUserRepository(SQLAlchemyRepository, IUserRepository):
+    def get_by_email(self, email: str) -> Optional[User]:
+        """Find user by email (case-insensitive due to normalization)."""
+        row = self.session.exec(select(UserModel).where(UserModel.email == email)).first()
+        return to_entity(row, User) if row else None
+
+    def get_by_webhook_hash(self, webhook_hash: str) -> Optional[User]:
         """Find user by their unique Monobank webhook hash."""
-        statement = select(UserModel).where(UserModel.webhook_hash == webhook_hash)
-        return self.session.exec(statement).first()
+        row = self.session.exec(select(UserModel).where(UserModel.webhook_hash == webhook_hash)).first()
+        return to_entity(row, User) if row else None
 
-    def add(self, user: UserModel) -> UserModel:
-        """Add new user to database and commit."""
-        self.session.add(user)
-        self.session.commit()
-        self.session.refresh(user)
-        return user
+    def add(self, user: User) -> User:
+        return self._insert(user, UserModel)
 
-    def update(self, user: UserModel) -> UserModel:
-        self.session.add(user)
-        self.session.commit()
-        self.session.refresh(user)
-        return user
+    def update(self, user: User) -> User:
+        return self._save(user, UserModel)
 
     def delete(self, user_id: int) -> None:
         """Permanently delete the user row. Transactions and budgets cascade via FK ondelete=CASCADE."""
-        user = self.session.get(UserModel, user_id)
-        if user is not None:
-            self.session.delete(user)
-            self.session.commit()
+        row = self.session.get(UserModel, user_id)
+        if row is not None:
+            self.session.delete(row)
+            self.session.flush()
