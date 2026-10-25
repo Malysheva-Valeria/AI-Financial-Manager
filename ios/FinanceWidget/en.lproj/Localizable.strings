@@ -2,3 +2,6 @@
 "Open the app to set up your budget" = "Open the app to set up your budget";
 "Daily allowance" = "Daily allowance";
 "How much you can safely spend today." = "How much you can safely spend today.";
+"%lld days left" = "%lld days left";
+"Left this month: %@" = "Left this month: %@";
+"After bills and goals" = "After bills and goals";

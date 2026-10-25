@@ -12,6 +12,9 @@ protocol GetAIAdviceUseCaseProtocol {
 }
 
 class GetAIAdviceUseCase: GetAIAdviceUseCaseProtocol {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     private let advisorService: AIAdvisorProtocol
 
     init() {
@@ -32,6 +35,9 @@ protocol ValidatePurchaseUseCaseProtocol {
 }
 
 class ValidatePurchaseUseCase: ValidatePurchaseUseCaseProtocol {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     private let advisorService: AIAdvisorProtocol
 
     init() {

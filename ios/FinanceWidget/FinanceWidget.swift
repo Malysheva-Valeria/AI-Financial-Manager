@@ -36,7 +36,17 @@ struct FinanceWidgetEntryView: View {
 
     private var amountText: String {
         guard let s = entry.snapshot else { return "—" }
-        return s.dailyAllowance.formatted(.number.precision(.fractionLength(0)))
+        return Self.money(s.dailyAllowance, s.currency)
+    }
+
+    /// Same look as the app ("3 530 ₴"), whole hryvnias to fit the widget.
+    static func money(_ value: Double, _ currency: String) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .currency
+        f.currencyCode = currency
+        f.locale = Locale(identifier: currency == "UAH" ? "uk_UA" : "en_US")
+        f.maximumFractionDigits = 0
+        return f.string(from: NSNumber(value: value)) ?? "\(Int(value)) \(currency)"
     }
 
     var body: some View {
@@ -44,12 +54,11 @@ struct FinanceWidgetEntryView: View {
         case .accessoryCircular:
             VStack(spacing: 0) {
                 Text(amountText).font(.headline).minimumScaleFactor(0.5)
-                Text(entry.snapshot?.currency ?? "").font(.caption2)
             }
         case .accessoryRectangular:
             VStack(alignment: .leading) {
                 Text("Safe to spend today").font(.caption2)
-                Text("\(amountText) \(entry.snapshot?.currency ?? "")").font(.headline)
+                Text(amountText).font(.headline)
             }
         case .systemMedium:
             medium
@@ -63,8 +72,9 @@ struct FinanceWidgetEntryView: View {
         if let s = entry.snapshot {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Safe to spend today").font(.caption).foregroundStyle(.secondary)
-                Text(amountText).font(.system(size: 34, weight: .bold, design: .rounded)).minimumScaleFactor(0.6)
-                Text(s.currency).font(.caption).foregroundStyle(.secondary)
+                Text(amountText).font(.system(size: 34, weight: .bold, design: .rounded))
+                    .minimumScaleFactor(0.5).lineLimit(1)
+                Text("After bills and goals").font(.caption2).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 Text("\(s.daysLeft) days left").font(.caption2).foregroundStyle(.secondary)
             }
@@ -80,7 +90,7 @@ struct FinanceWidgetEntryView: View {
             HStack(alignment: .top, spacing: 16) {
                 small
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("\(s.remainingPool.formatted(.number.precision(.fractionLength(0)))) \(s.currency) left this month")
+                    Text("Left this month: \(Self.money(s.remainingPool, s.currency))")
                         .font(.footnote)
                     if let goal = s.goalName, let progress = s.goalProgress {
                         Text(goal).font(.caption).foregroundStyle(.secondary)

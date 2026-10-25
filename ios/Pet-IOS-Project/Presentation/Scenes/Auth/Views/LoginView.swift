@@ -9,6 +9,10 @@ struct LoginView: View {
     @StateObject private var viewModel = LoginViewModel()
     @EnvironmentObject var coordinator: AppCoordinator
     @EnvironmentObject var router: NavigationRouter
+    /// Return moves to the next field and submits from the last one: with the keyboard up the
+    /// Login button sits under it.
+    private enum Field { case email, password }
+    @FocusState private var focused: Field?
 
     var body: some View {
         ZStack {
@@ -31,6 +35,17 @@ struct LoginView: View {
                     }
                     .padding(.top, 60)
 
+                    if let notice = coordinator.sessionNotice {
+                        Label(notice, systemImage: "clock.badge.exclamationmark")
+                            .font(.footnote)
+                            .foregroundColor(.appTextPrimary)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.appSurface)
+                            .cornerRadius(10)
+                            .padding(.horizontal, 32)
+                    }
+
                     // Form
                     VStack(spacing: 20) {
                         VStack(alignment: .leading, spacing: 8) {
@@ -40,6 +55,10 @@ struct LoginView: View {
                             TextField("", text: $viewModel.email)
                                 .textFieldStyle(DarkTextFieldStyle())
                                 .keyboardType(.emailAddress)
+                                .textContentType(.username)
+                                .submitLabel(.next)
+                                .focused($focused, equals: .email)
+                                .onSubmit { focused = .password }
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                         }
@@ -50,6 +69,13 @@ struct LoginView: View {
                                 .foregroundColor(.appTextSecondary)
                             SecureField("", text: $viewModel.password)
                                 .textFieldStyle(DarkTextFieldStyle())
+                                .textContentType(.password)
+                                .submitLabel(.go)
+                                .focused($focused, equals: .password)
+                                .onSubmit {
+                                    guard viewModel.isFormValid, !viewModel.isLoading else { return }
+                                    Task { await viewModel.login() }
+                                }
                         }
 
                         if let error = viewModel.errorMessage {
@@ -94,6 +120,9 @@ struct LoginView: View {
 
                     Spacer(minLength: 40)
                 }
+                // On iPad the form stretched across the whole screen; keep a readable width.
+                .frame(maxWidth: 480)
+                .frame(maxWidth: .infinity)
             }
         }
         .navigationBarHidden(true)

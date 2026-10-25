@@ -56,7 +56,9 @@ final class LoginViewModelTests: XCTestCase {
         LoginViewModel(authService: authService, storage: storage)
     }
 
-    func test_isFormValid_requiresAtSignAndSixCharacterPassword() {
+    // async on purpose: releasing a @MainActor view model at the end of a *synchronous* test
+    // (no current task) aborts in swift_task_deinitOnExecutor (TaskLocal scope free).
+    func test_isFormValid_requiresAtSignAndSixCharacterPassword() async {
         let vm = makeViewModel()
 
         vm.email = "not-an-email"
@@ -139,7 +141,8 @@ final class LoginViewModelTests: XCTestCase {
         await vm.login()
 
         XCTAssertFalse(vm.isLoggedIn)
-        XCTAssertEqual(vm.errorMessage, NetworkError.unauthorized.localizedDescription)
+        // On the login screen a 401 means wrong credentials, not an expired session.
+        XCTAssertEqual(vm.errorMessage, "Invalid email or password".localized)
     }
 
     func test_login_unknownError_setsGenericErrorMessage() async {
@@ -152,10 +155,12 @@ final class LoginViewModelTests: XCTestCase {
 
         await vm.login()
 
-        XCTAssertEqual(vm.errorMessage, "Login failed. Please try again.")
+        XCTAssertEqual(vm.errorMessage, "Login failed. Please try again.".localized)
     }
 
-    func test_clearError_resetsErrorMessage() {
+    // async on purpose: releasing a @MainActor view model at the end of a *synchronous* test
+    // (no current task) aborts in swift_task_deinitOnExecutor (TaskLocal scope free).
+    func test_clearError_resetsErrorMessage() async {
         let vm = makeViewModel()
         vm.errorMessage = "Something went wrong"
 
@@ -163,4 +168,73 @@ final class LoginViewModelTests: XCTestCase {
 
         XCTAssertNil(vm.errorMessage)
     }
+}
+
+// MARK: - Session expiry (refresh failed)
+
+@MainActor
+final class AppCoordinatorSessionTests: XCTestCase {
+
+    func test_sessionExpired_whileSignedIn_logsOutWithNotice() async {
+        var cleared = 0
+        let coordinator = AppCoordinator(clearSession: { cleared += 1 })
+        coordinator.state = .authenticated
+
+        // Called directly: posting the global notification would also sign out the real app
+        // that hosts the unit tests on the simulator.
+        coordinator.handleSessionExpired()
+
+        XCTAssertEqual(coordinator.state, .notAuthenticated)
+        XCTAssertEqual(coordinator.sessionNotice, "Your session has expired. Please log in again.".localized)
+        XCTAssertEqual(cleared, 1, "tokens and per-account state wiped exactly once")
+    }
+
+    func test_sessionExpired_onLoginScreen_isIgnored() async {
+        let coordinator = AppCoordinator(clearSession: {})
+        coordinator.state = .notAuthenticated
+
+        coordinator.handleSessionExpired()
+
+        XCTAssertNil(coordinator.sessionNotice)
+    }
+
+    func test_login_clearsNotice() async {
+        let coordinator = AppCoordinator(clearSession: {})
+        coordinator.sessionNotice = "x"
+        coordinator.didLogin()
+        XCTAssertNil(coordinator.sessionNotice)
+    }
+
+    // MARK: - Re-lock after background (run 4)
+
+    func test_backAfterLongBackground_withLockOn_locks() {
+        let coordinator = AppCoordinator(clearSession: {})
+        coordinator.state = .authenticated
+        let t0 = Date()
+        coordinator.appDidEnterBackground(now: t0)
+        coordinator.appDidBecomeActive(now: t0.addingTimeInterval(AppCoordinator.relockAfter + 1), lockEnabled: true)
+        XCTAssertEqual(coordinator.state, .locked)
+    }
+
+    func test_quickSwitch_orLockOff_staysUnlocked() {
+        let coordinator = AppCoordinator(clearSession: {})
+        coordinator.state = .authenticated
+        let t0 = Date()
+        coordinator.appDidEnterBackground(now: t0)
+        coordinator.appDidBecomeActive(now: t0.addingTimeInterval(5), lockEnabled: true)
+        XCTAssertEqual(coordinator.state, .authenticated)
+
+        coordinator.appDidEnterBackground(now: t0)
+        coordinator.appDidBecomeActive(now: t0.addingTimeInterval(600), lockEnabled: false)
+        XCTAssertEqual(coordinator.state, .authenticated)
+    }
+
+    func test_activeWithoutBackground_doesNotLock() {
+        // Face ID's own prompt makes the scene inactive → active without a background trip.
+        let coordinator = AppCoordinator(clearSession: {})
+        coordinator.state = .authenticated
+        coordinator.appDidBecomeActive(now: Date().addingTimeInterval(600), lockEnabled: true)
+        XCTAssertEqual(coordinator.state, .authenticated)
+    }
+
 }

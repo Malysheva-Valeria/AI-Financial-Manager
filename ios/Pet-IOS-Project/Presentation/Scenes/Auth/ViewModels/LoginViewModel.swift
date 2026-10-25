@@ -8,6 +8,9 @@ import Combine
 
 @MainActor
 class LoginViewModel: ObservableObject {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     @Published var email: String = ""
     @Published var password: String = ""
     @Published var isLoading: Bool = false
@@ -33,7 +36,7 @@ class LoginViewModel: ObservableObject {
 
     func login() async {
         guard isFormValid else {
-            errorMessage = "Please enter a valid email and password"
+            errorMessage = "Please enter a valid email and password".localized
             return
         }
 
@@ -48,10 +51,13 @@ class LoginViewModel: ObservableObject {
             }
             APIClient.shared.setAccessToken(response.accessToken)
             isLoggedIn = true
+        } catch NetworkError.unauthorized {
+            // On the login screen a 401 means wrong credentials, not an expired session.
+            errorMessage = "Invalid email or password".localized
         } catch let error as NetworkError {
             errorMessage = error.localizedDescription
         } catch {
-            errorMessage = "Login failed. Please try again."
+            errorMessage = "Login failed. Please try again.".localized
         }
 
         isLoading = false

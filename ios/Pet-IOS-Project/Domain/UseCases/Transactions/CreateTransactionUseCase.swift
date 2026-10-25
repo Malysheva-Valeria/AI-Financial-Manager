@@ -8,6 +8,9 @@
 import Foundation
 
 class CreateTransactionUseCase {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     private let transactionRepository: TransactionRepositoryProtocol
 
     init() {
@@ -25,7 +28,8 @@ class CreateTransactionUseCase {
         source: TransactionSource,
         category: BudgetCategory,
         description: String?,
-        transactionDate: Date = Date()
+        transactionDate: Date = Date(),
+        idempotencyKey: String? = nil
     ) async throws -> Transaction {
         // Validate amount
         guard amount.isPositive else {
@@ -43,6 +47,6 @@ class CreateTransactionUseCase {
             transactionDate: transactionDate
         )
 
-        return try await transactionRepository.create(transaction)
+        return try await transactionRepository.create(transaction, idempotencyKey: idempotencyKey)
     }
 }

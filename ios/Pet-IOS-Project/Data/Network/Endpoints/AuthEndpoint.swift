@@ -8,6 +8,9 @@
 import Foundation
 
 class AuthEndpoint {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     private let client = APIClient.shared
 
     /// POST /api/v1/auth/login

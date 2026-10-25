@@ -33,7 +33,11 @@ final class MockAIAdvisorService: AIAdvisorProtocol {
         currency: "UAH", income: 30000, obligations: [], obligationsTotal: 0, goals: [],
         goalsMonthlyTotal: 0, dailyAllowance: 1000, remainingPool: 20000, daysLeft: 20, status: .onTrack
     )
-    func getPlan() async throws -> PersonalPlan { planToReturn }
+    var planError: Error?
+    func getPlan() async throws -> PersonalPlan {
+        if let planError { throw planError }
+        return planToReturn
+    }
     func addObligation(name: String, amount: Decimal) async throws -> PersonalPlan { planToReturn }
     func deleteObligation(id: Int) async throws {}
     func addGoal(name: String, targetAmount: Decimal, deadline: Date?) async throws -> PersonalPlan { planToReturn }

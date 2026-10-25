@@ -20,7 +20,42 @@ enum AppState {
 
 @MainActor
 final class AppCoordinator: ObservableObject {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     @Published var state: AppState = .loading
+    /// Shown once on the login screen after an automatic sign-out.
+    @Published var sessionNotice: String?
+    private var cancellables = Set<AnyCancellable>()
+    /// Wipes tokens and per-account device state. Injectable so unit tests (which run inside the
+    /// app on the same simulator) don't sign the developer out of the real app.
+    private let clearSession: () -> Void
+
+    static let clearRealSession: () -> Void = {
+        KeychainManager.shared.deleteToken()
+        KeychainManager.shared.deleteRefreshToken()
+        APIClient.shared.clearAccessToken()
+        WidgetSnapshotStore.clear()
+        // Per-account device state: the next account must not inherit these.
+        CashReminderService.shared.cancel()
+        PushRegistrationService.shared.forgetLocalToken()
+        BiometricLockSettings.isEnabled = false
+    }
+
+    init(clearSession: @escaping () -> Void = AppCoordinator.clearRealSession) {
+        self.clearSession = clearSession
+        NotificationCenter.default.publisher(for: .sessionExpired)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.handleSessionExpired() }
+            .store(in: &cancellables)
+    }
+
+    /// Refresh failed: sign out cleanly (no crash, no screens stuck on "Unauthorized").
+    func handleSessionExpired() {
+        guard state == .authenticated || state == .locked || state == .onboarding else { return }
+        didLogout()
+        sessionNotice = "Your session has expired. Please log in again.".localized
+    }
 
     // Called once on app launch to resolve initial state
     func checkAuthStatus() {
@@ -34,15 +69,37 @@ final class AppCoordinator: ObservableObject {
             : .authenticated
     }
 
+    // MARK: Re-lock after background
+
+    /// Back from the background after this long → Face ID again. Before, the lock only ran on a
+    /// cold launch, so anyone holding an unlocked phone could reopen the app from the switcher.
+    static let relockAfter: TimeInterval = 30
+    private var backgroundedAt: Date?
+
+    func appDidEnterBackground(now: Date = Date()) {
+        if state == .authenticated { backgroundedAt = now }
+    }
+
+    func appDidBecomeActive(
+        now: Date = Date(),
+        lockEnabled: Bool = BiometricLockSettings.isEnabled && BiometricAuthManager.shared.canUseBiometrics
+    ) {
+        defer { backgroundedAt = nil }
+        guard state == .authenticated, lockEnabled, let since = backgroundedAt,
+              now.timeIntervalSince(since) >= Self.relockAfter else { return }
+        state = .locked
+    }
+
     /// Prompts Face ID / Touch ID; advances to `.authenticated` on success.
     func unlockWithBiometrics() async {
-        let reason = "Unlock \(AppConfig.appName) to access your finances"
+        let reason = String(format: "Unlock %@ to access your finances".localized, AppConfig.appName)
         if await BiometricAuthManager.shared.authenticate(reason: reason) {
             state = .authenticated
         }
     }
 
     func didLogin() {
+        sessionNotice = nil
         state = .authenticated
     }
 
@@ -55,10 +112,7 @@ final class AppCoordinator: ObservableObject {
     }
 
     func didLogout() {
-        KeychainManager.shared.deleteToken()
-        KeychainManager.shared.deleteRefreshToken()
-        APIClient.shared.clearAccessToken()
-        WidgetSnapshotStore.clear()
+        clearSession()
         state = .notAuthenticated
     }
 }

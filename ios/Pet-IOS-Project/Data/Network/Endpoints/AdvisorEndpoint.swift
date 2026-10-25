@@ -20,6 +20,9 @@ protocol AdvisorEndpointProtocol {
 }
 
 class AdvisorEndpoint: AdvisorEndpointProtocol {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     private let client = APIClient.shared
 
     // MARK: Personal plan (maps to /api/v1/plan/*)

@@ -20,10 +20,11 @@ struct TransactionRowView: View {
                 )
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(transaction.description ?? transaction.category.displayName)
+                Text(transaction.displayTitle)
                     .font(.subheadline)
                     .fontWeight(.semibold)
                     .foregroundColor(.white)
+                    .lineLimit(2)
                     .lineLimit(1)
 
                 Text(transaction.transactionDate, style: .date)

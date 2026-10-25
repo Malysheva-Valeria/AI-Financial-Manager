@@ -24,10 +24,24 @@ final class MockTransactionRepository: TransactionRepositoryProtocol {
         lastFetchPage = page
         lastFetchPageSize = pageSize
         if let errorToThrow { throw errorToThrow }
+        if let pages {
+            fetchedPages.append(page)
+            return page <= pages.count ? pages[page - 1] : []
+        }
         return transactionsToReturn
     }
 
-    func create(_ transaction: Transaction) async throws -> Transaction {
+    /// When set, `fetch` serves these as consecutive API pages (page 1 = pages[0]).
+    var pages: [[Transaction]]?
+    private(set) var fetchedPages: [Int] = []
+
+    private(set) var createCalls = 0
+    /// Idempotency key and note of every create attempt, in order.
+    private(set) var createdKeysAndNotes: [(key: String?, note: String?)] = []
+
+    func create(_ transaction: Transaction, idempotencyKey: String?) async throws -> Transaction {
+        createCalls += 1
+        createdKeysAndNotes.append((idempotencyKey, transaction.description))
         if let errorToThrow { throw errorToThrow }
         let created = createdTransaction ?? transaction
         return created
@@ -41,8 +55,12 @@ final class MockTransactionRepository: TransactionRepositoryProtocol {
         return transaction
     }
 
+    /// Fails only deletes (fetch keeps working).
+    var deleteError: Error?
+
     func delete(id: String) async throws {
         if let errorToThrow { throw errorToThrow }
+        if let deleteError { throw deleteError }
         deletedIds.append(id)
     }
 

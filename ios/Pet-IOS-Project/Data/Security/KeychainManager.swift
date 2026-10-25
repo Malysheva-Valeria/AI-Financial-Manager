@@ -3,6 +3,9 @@ import Security
 
 /// Helper class to manage secure storage of data such as JWT tokens in the iOS Keychain.
 final class KeychainManager {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
 
     static let shared = KeychainManager()
 
@@ -12,9 +15,9 @@ final class KeychainManager {
     // Key used to identify the JWT refresh token in the Keychain
     private let refreshTokenKey = "com.financeapp.refreshToken"
 
-    // Identifier for the App Group to share Keychain items with Widgets
-    // Make sure this matches the App Group defined in your Target Capabilities!
-    private let accessGroup = "group.com.financeapp.shared"
+    // No explicit kSecAttrAccessGroup: the app has no keychain-access-groups entitlement,
+    // so a custom group made every SecItemAdd fail (-34018) and the session was lost on
+    // relaunch. The widget reads its data from the App Group snapshot, not from the Keychain.
 
     private init() {}
 
@@ -57,7 +60,9 @@ final class KeychainManager {
 
     private func save(_ value: String, forAccount account: String) {
         guard let valueData = value.data(using: .utf8) else {
+            #if DEBUG
             print("KeychainManager: Failed to convert value to Data for account \(account).")
+            #endif
             return
         }
 
@@ -65,9 +70,6 @@ final class KeychainManager {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrAccount as String: account,
-
-            // Allow access from Widget and Main App using App Group
-            kSecAttrAccessGroup as String: accessGroup,
 
             // Require the device to be unlocked to reading this value
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
@@ -86,8 +88,7 @@ final class KeychainManager {
             let updateQuery: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrAccount as String: account,
-                kSecAttrAccessGroup as String: accessGroup,
-                kSecAttrSynchronizable as String: kCFBooleanFalse!
+                    kSecAttrSynchronizable as String: kCFBooleanFalse!
             ]
 
             let attributesToUpdate: [String: Any] = [
@@ -97,10 +98,14 @@ final class KeychainManager {
 
             let updateStatus = SecItemUpdate(updateQuery as CFDictionary, attributesToUpdate as CFDictionary)
             if updateStatus != errSecSuccess {
+                #if DEBUG
                 print("KeychainManager: Failed to update \(account). Status code: \(updateStatus)")
+                #endif
             }
         } else if status != errSecSuccess {
+            #if DEBUG
             print("KeychainManager: Failed to save \(account). Status code: \(status)")
+            #endif
         }
     }
 
@@ -108,7 +113,6 @@ final class KeychainManager {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrAccount as String: account,
-            kSecAttrAccessGroup as String: accessGroup,
             kSecAttrSynchronizable as String: kCFBooleanFalse!,
 
             // Request the actual data
@@ -124,7 +128,9 @@ final class KeychainManager {
         if status == errSecSuccess, let data = dataTypeRef as? Data, let value = String(data: data, encoding: .utf8) {
             return value
         } else if status != errSecItemNotFound {
+            #if DEBUG
             print("KeychainManager: Failed to load \(account). Status code: \(status)")
+            #endif
         }
 
         return nil
@@ -134,14 +140,15 @@ final class KeychainManager {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrAccount as String: account,
-            kSecAttrAccessGroup as String: accessGroup,
             kSecAttrSynchronizable as String: kCFBooleanFalse!
         ]
 
         let status = SecItemDelete(query as CFDictionary)
 
         if status != errSecSuccess && status != errSecItemNotFound {
+            #if DEBUG
             print("KeychainManager: Failed to delete \(account). Status code: \(status)")
+            #endif
         }
     }
 }

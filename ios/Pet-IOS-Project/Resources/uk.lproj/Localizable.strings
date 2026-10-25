@@ -35,7 +35,7 @@
 "Start tracking your expenses" = "Почніть відстежувати свої витрати";
 "Dashboard" = "Огляд";
 "Close" = "Закрити";
-"Safe to Spend Today" = "Безпечно витратити сьогодні";
+"Safe to Spend Today" = "Можна витратити сьогодні";
 "Month Progress" = "Прогрес місяця";
 "No Budget Yet" = "Бюджету ще немає";
 "Go to the Budget tab to set up your 50/30/20 plan." = "Перейдіть у вкладку «Бюджет», щоб налаштувати план 50/30/20.";
@@ -120,7 +120,7 @@
 
 /* MARK: - Purchase check */
 "Can I afford it?" = "Чи можу я це дозволити?";
-"Enter the price of something you want to buy and see how it affects your monthly 'wants' budget." = "Введіть ціну того, що хочете купити, і побачите, як це вплине на ваш місячний бюджет «бажань».";
+"Enter the price of something you want to buy and see how it changes your daily limit and what's left for the month." = "Введіть ціну того, що хочете купити, і побачите, як це змінить ваш денний ліміт і залишок на місяць.";
 "Amount" = "Сума";
 "Check" = "Перевірити";
 "Go ahead" = "Можна купувати";
@@ -131,14 +131,13 @@
 "This is more than your remaining 'wants' budget for the month." = "Це більше за залишок бюджету «бажань» на місяць.";
 "Daily limit now" = "Денний ліміт зараз";
 "Daily limit after" = "Денний ліміт після";
-"Wants left after" = "Залишок «бажань» після";
 "Days left" = "Днів залишилось";
 "Create a budget first to check purchases." = "Спочатку створіть бюджет, щоб перевіряти покупки.";
 
 /* MARK: - Personal plan */
-"Daily allowance_format" = "Можна витрачати на день: %@ %@";
-"Days left_format" = "Залишилось днів: %d · на місяць лишилось %@ %@";
-"Set aside_format" = "Відкладати %@ %@ на місяць";
+"Daily allowance_format" = "Можна витрачати на день: %@";
+"Days left_format" = "Залишилось днів: %d · на місяць лишилось %@";
+"Set aside_format" = "Відкладати %@ на місяць";
 "Reached by_format" = "З таким темпом ціль буде досягнута до %@";
 "My plan" = "Мій план";
 "Create a budget first to build your plan." = "Спочатку створіть бюджет, щоб скласти план.";
@@ -170,7 +169,6 @@
 "Card" = "Картка";
 "Cash on hand_format" = "Приблизно %@ %@ у вашому гаманці з готівкою";
 "Cash unlogged_format" = "Приблизно %@ %@ знятої готівки не записано — вважаю витраченими. Розкажіть радникові, на що вони пішли.";
-"Based on your plan" = "За вашим планом";
 
 /* MARK: - Statistics */
 "Statistics" = "Статистика";
@@ -185,7 +183,125 @@
 "Budget history" = "Історія бюджетів";
 
 /* MARK: - Edit transaction */
-"Edit transaction" = "Редагувати транзакцію";
+"Edit transaction" = "Редагування";
 "Imported from your bank: amount and date can't be changed." = "Імпортовано з банку: суму й дату змінити не можна.";
 "Could not save changes" = "Не вдалося зберегти зміни";
 "Description" = "Опис";
+
+/* Registration validation */
+"Passwords don't match" = "Паролі не збігаються";
+"At least 8 characters required" = "Потрібно щонайменше 8 символів";
+"Must include an uppercase letter" = "Додайте хоча б одну велику літеру";
+"Must include a digit" = "Додайте хоча б одну цифру";
+"Please fill all required fields correctly" = "Заповніть усі обов'язкові поля правильно";
+"Registration failed. Please try again." = "Не вдалося зареєструватися. Спробуйте ще раз.";
+
+/* Login errors */
+"Invalid email or password" = "Невірний емейл або пароль";
+"Login failed. Please try again." = "Не вдалося увійти. Спробуйте ще раз.";
+"Please enter a valid email and password" = "Введіть коректний емейл і пароль";
+
+/* Bank sync */
+"Imported 1 new transaction" = "Імпортовано 1 нову транзакцію";
+"Imported %d new transactions" = "Імпортовано нових транзакцій: %d";
+"Already up to date" = "Усе вже актуально";
+"Sync failed" = "Не вдалося синхронізувати";
+
+/* Categories, tracking modes, filters, advisor greeting */
+"Housing" = "Житло";
+"Food" = "Їжа";
+"Utilities" = "Комунальні";
+"Entertainment" = "Розваги";
+"Dining Out" = "Ресторани";
+"Groceries" = "Продукти";
+"Transport" = "Транспорт";
+"Automatic (Monobank)" = "Автоматично (Monobank)";
+"Transactions sync automatically from your Monobank account" = "Транзакції автоматично підтягуються з вашого рахунку Monobank";
+"Add transactions manually. Full privacy, no bank connection" = "Додавайте транзакції вручну. Повна приватність, без підключення банку";
+"Bank connection required" = "Потрібне підключення банку";
+"Maximum privacy" = "Максимальна приватність";
+"All" = "Усі";
+"Hi! I'm your AI financial advisor. Ask me about purchases or spending decisions!" = "Привіт! Я ваш AI-радник з фінансів. Питайте про покупки чи витрати!";
+
+/* Goal forecast without history */
+"Planned forecast_format" = "За планом ціль буде досягнута до %@";
+"Realistic forecast needs history" = "Реалістичний прогноз за вашим темпом зʼявиться, коли накопичиться історія доходів і витрат (від місяця).";
+
+/* Amount validation */
+"Amount is too large" = "Сума завелика: максимум 99 999 999,99";
+"Please enter valid amount" = "Введіть коректну суму";
+
+"Enter a valid income amount" = "Введіть коректну суму доходу";
+
+/* Network errors */
+"Something went wrong. Please try again." = "Щось пішло не так. Спробуйте ще раз.";
+"Unexpected response from the server. Please try again." = "Неочікувана відповідь сервера. Спробуйте ще раз.";
+"Server error. Please try again later" = "Помилка сервера. Спробуйте пізніше.";
+"Your session has expired. Please log in again." = "Сесія завершилась. Увійдіть знову.";
+"Network error. Check your connection and try again." = "Помилка мережі. Перевірте з'єднання і спробуйте ще раз.";
+"No internet connection. Check your network and try again." = "Немає інтернету. Перевірте з'єднання і спробуйте ще раз.";
+"The server is taking too long to respond. Please try again." = "Сервер довго не відповідає. Спробуйте ще раз.";
+"Too many requests. Try again in %d s." = "Забагато запитів. Спробуйте через %d с.";
+"Too many requests. Please wait a moment and try again." = "Забагато запитів. Зачекайте хвилинку і спробуйте ще раз.";
+
+/* Cash reminder */
+"Cash spending" = "Готівкові витрати";
+"Don't forget to log today's cash expenses." = "Не забудьте записати сьогоднішні витрати готівкою.";
+"Allow notifications for this app in iOS Settings to get the reminder." = "Дозвольте сповіщення для застосунку в Параметрах iOS, щоб отримувати нагадування.";
+"Couldn't save the reminder: %@" = "Не вдалося зберегти нагадування: %@";
+"Every day at 21:00 while you track manually." = "Щодня о 21:00, поки ви ведете облік вручну.";
+"Failed to save. Please try again." = "Не вдалося зберегти. Спробуйте ще раз.";
+
+/* Errors, empty states (l10n sweep) */
+"Invalid email format" = "Некоректний формат емейлу";
+"Password must be at least 6 characters" = "Пароль має містити щонайменше 6 символів";
+"All fields are required" = "Заповніть усі поля";
+"Biometric Authentication" = "Біометрична автентифікація";
+"Unlock %@ to access your finances" = "Розблокуйте %@, щоб переглянути фінанси";
+"Could not load transactions" = "Не вдалося завантажити транзакції";
+"Could not delete transaction" = "Не вдалося видалити транзакцію";
+"Couldn't load safe-to-spend. Please try again." = "Не вдалося завантажити денний ліміт. Спробуйте ще раз.";
+"Couldn't load your budget. Please try again." = "Не вдалося завантажити бюджет. Спробуйте ще раз.";
+"Couldn't load transactions. Please try again." = "Не вдалося завантажити транзакції. Спробуйте ще раз.";
+"Could not load budget" = "Не вдалося завантажити бюджет";
+"Please enter your Monobank token" = "Введіть токен Monobank";
+"Failed to save settings. Please try again." = "Не вдалося зберегти налаштування. Спробуйте ще раз.";
+"Sorry, I couldn't process your request. Please try again." = "Вибачте, не вдалося обробити запит. Спробуйте ще раз.";
+"Filter" = "Фільтр";
+
+/* Transaction list */
+"Delete this transaction?" = "Видалити цю транзакцію?";
+"delete_transaction_message_format" = "«%@» на %@ буде видалено назавжди.";
+"Retry" = "Повторити";
+
+/* Settings / Monobank */
+"Couldn't load your profile." = "Не вдалося завантажити профіль.";
+"monobank_invalid_token" = "Токен Monobank недійсний. Скопіюйте його ще раз на api.monobank.ua.";
+"Monobank connected" = "Monobank підключено";
+"Saving in manual mode disconnects Monobank." = "Збереження в режимі «Вручну» відключить Monobank.";
+"New Monobank token (optional)" = "Новий токен Monobank (необов'язково)";
+"Saved" = "Збережено";
+
+/* Plan */
+"delete_plan_item_format" = "Видалити «%@»?";
+"add_named_format" = "Додати «%@»";
+"delete_named_format" = "Видалити «%@»";
+"Add goal" = "Додати ціль";
+"Loading" = "Завантаження";
+
+/* Accessibility */
+"Send" = "Надіслати";
+"Previous month" = "Попередній місяць";
+"Next month" = "Наступний місяць";
+"Add transaction" = "Додати транзакцію";
+
+/* Run 4 */
+"The date cannot be in the future." = "Дата не може бути в майбутньому.";
+"Could not load statistics." = "Не вдалося завантажити статистику.";
+"The server didn't answer in time. The transaction may already be saved — save again, it won't be duplicated." = "Сервер не відповів вчасно. Транзакція могла вже зберегтися — збережіть ще раз, дубля не буде.";
+"Log in with password" = "Увійти з паролем";
+"After bills and goals" = "Після обов'язкових платежів і внесків у цілі";
+"Left for the month after" = "Залишок на місяць після";
+"Confirm with %@ to turn on the lock" = "Підтвердьте через %@, щоб увімкнути блокування";
+"%@ check failed. The lock stays off." = "Перевірка %@ не вдалася. Блокування не ввімкнено.";
+"Send message" = "Надіслати повідомлення";

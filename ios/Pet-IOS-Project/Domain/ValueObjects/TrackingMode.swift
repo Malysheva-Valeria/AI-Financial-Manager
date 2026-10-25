@@ -30,8 +30,8 @@ enum TrackingMode: String, Codable, CaseIterable {
     /// Human-readable display name
     var displayName: String {
         switch self {
-        case .autoMono: return "Automatic (Monobank)"
-        case .manual: return "Manual"
+        case .autoMono: return "Automatic (Monobank)".localized
+        case .manual: return "Manual".localized
         }
     }
     
@@ -39,9 +39,9 @@ enum TrackingMode: String, Codable, CaseIterable {
     var description: String {
         switch self {
         case .autoMono:
-            return "Transactions sync automatically from your Monobank account"
+            return "Transactions sync automatically from your Monobank account".localized
         case .manual:
-            return "Add transactions manually. Full privacy, no bank connection"
+            return "Add transactions manually. Full privacy, no bank connection".localized
         }
     }
     
@@ -56,8 +56,8 @@ enum TrackingMode: String, Codable, CaseIterable {
     /// Privacy level (for user information)
     var privacyLevel: String {
         switch self {
-        case .autoMono: return "Bank connection required"
-        case .manual: return "Maximum privacy"
+        case .autoMono: return "Bank connection required".localized
+        case .manual: return "Maximum privacy".localized
         }
     }
 }

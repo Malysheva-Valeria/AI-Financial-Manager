@@ -8,8 +8,23 @@
 import Foundation
 
 class BudgetEndpoint {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     private let client = APIClient.shared
     
+    /// The API's budget period fields are calendar dates ("2026-10-01"), not instants.
+    /// A UTC datetime for local midnight (e.g. 21:00Z in Kyiv) is rejected with 422,
+    /// so the date is formatted in the user's own calendar.
+    private static func calendarDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar.current
+        formatter.timeZone = Calendar.current.timeZone
+        return formatter.string(from: date)
+    }
+
     /// GET /api/v1/budgets/current
     /// Get current month's budget
     func getCurrentBudget() async throws -> BudgetDTO {
@@ -26,8 +41,8 @@ class BudgetEndpoint {
         let request = CreateBudgetRequest(
             monthlyIncome: monthlyIncome.amount,
             currency: monthlyIncome.currency,
-            periodStartDate: ISO8601DateFormatter().string(from: periodStartDate),
-            periodEndDate: ISO8601DateFormatter().string(from: periodEndDate)
+            periodStartDate: Self.calendarDate(periodStartDate),
+            periodEndDate: Self.calendarDate(periodEndDate)
         )
         
         return try await client.request(

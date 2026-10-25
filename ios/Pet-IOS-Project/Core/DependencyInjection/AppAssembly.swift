@@ -17,6 +17,9 @@
 import Foundation
 
 class AppAssembly {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     // MARK: - Singleton
     static let shared = AppAssembly()
 

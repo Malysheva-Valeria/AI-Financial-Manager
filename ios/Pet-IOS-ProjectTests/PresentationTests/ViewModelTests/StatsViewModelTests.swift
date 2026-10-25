@@ -6,6 +6,19 @@
 import XCTest
 @testable import Pet_IOS_Project
 
+/// Answers each summary request only when the test releases it, to reorder responses.
+final class GatedStatsProvider: StatsProviding {
+    var pending: [(start: Date, resume: (SpendingSummary) -> Void)] = []
+
+    func summary(start: Date, end: Date) async throws -> SpendingSummary {
+        await withCheckedContinuation { cont in
+            pending.append((start, { cont.resume(returning: $0) }))
+        }
+    }
+
+    func budgetHistory() async throws -> [BudgetHistoryItem] { [] }
+}
+
 final class MockStatsProvider: StatsProviding {
     var summaryToReturn = SpendingSummary(
         totalIncome: 1000, totalExpense: 400, net: 600, needs: 300, wants: 100, savings: 0, daily: []
@@ -92,4 +105,48 @@ final class StatsViewModelTests: XCTestCase {
 
         XCTAssertFalse(vm.hasData)
     }
+
+    // MARK: - Month switch indicator (run 4)
+
+    private func summary(expense: Double) -> SpendingSummary {
+        SpendingSummary(totalIncome: 0, totalExpense: expense, net: -expense, needs: expense, wants: 0, savings: 0, daily: [])
+    }
+
+    private func waitForPending(_ provider: GatedStatsProvider, count: Int) async {
+        for _ in 0..<200 where provider.pending.count < count { await Task.yield() }
+    }
+
+    func test_monthSwitch_showsIndicator_untilAnswerArrives() async {
+        let provider = GatedStatsProvider()
+        let vm = StatsViewModel(provider: provider, now: date(2026, 9, 15), calendar: calendar)
+
+        let task = Task { await vm.previousMonth() }
+        await waitForPending(provider, count: 1)
+        XCTAssertTrue(vm.isLoadingMonth)
+
+        provider.pending[0].resume(summary(expense: 10))
+        await task.value
+        XCTAssertFalse(vm.isLoadingMonth)
+        XCTAssertEqual(vm.summary?.totalExpense, 10)
+    }
+
+    func test_fastSwitching_dropsTheAnswerForAMonthAlreadyLeft() async {
+        let provider = GatedStatsProvider()
+        let vm = StatsViewModel(provider: provider, now: date(2026, 9, 15), calendar: calendar)
+
+        let toAugust = Task { await vm.previousMonth() }
+        await waitForPending(provider, count: 1)
+        let toJuly = Task { await vm.previousMonth() }
+        await waitForPending(provider, count: 2)
+
+        provider.pending[1].resume(summary(expense: 700))   // July answers first
+        await toJuly.value
+        provider.pending[0].resume(summary(expense: 800))   // late August answer
+        await toAugust.value
+
+        XCTAssertEqual(vm.month, date(2026, 7, 1))
+        XCTAssertEqual(vm.summary?.totalExpense, 700)
+        XCTAssertFalse(vm.isLoadingMonth)
+    }
+
 }

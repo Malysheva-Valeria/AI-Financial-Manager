@@ -29,19 +29,9 @@ struct Category: Identifiable, Codable, Equatable {
         iconName
     }
     
-    /// Ukrainian name
-    var ukrainianName: String {
-        switch name {
-        case "Housing": return "Житло"
-        case "Food": return "Їжа"
-        case "Utilities": return "Комунальні"
-        case "Entertainment": return "Розваги"
-        case "Dining Out": return "Ресторани"
-        case "Savings": return "Заощадження"
-        case "Groceries": return "Продукти"
-        case "Transport": return "Транспорт"
-        default: return name
-        }
+    /// Name in the app language (was hard-coded Ukrainian, so English UI showed "Продукти").
+    var localizedName: String {
+        name.localized
     }
     
     init(

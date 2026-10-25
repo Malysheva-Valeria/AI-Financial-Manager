@@ -28,7 +28,8 @@ extension Color {
     static let appTextSecondary = Color(hex: "#A8A8A8")
     
     /// Mid gray tertiary text
-    static let appTextTertiary = Color(hex: "#707070")
+    // #707070 was ~3.6:1 on the #181818 cards; #8E8E8E is ~5.4:1 (small text needs 4.5:1).
+    static let appTextTertiary = Color(hex: "#8E8E8E")
     
     // MARK: - UI Elements
     
@@ -42,7 +43,8 @@ extension Color {
     static let appSuccess = Color(hex: "#B0B0B0")
     
     /// Error state (darker gray)
-    static let appError = Color(hex: "#606060")
+    // #606060 on black was ~3.5:1, below the 4.5:1 needed for small error text.
+    static let appError = Color(hex: "#A0A0A0")
     
     // MARK: - Budget Category Colors (Grayscale)
     

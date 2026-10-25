@@ -12,7 +12,7 @@ struct AppConfig {
     static let appName = "Finance Manager"
     
     /// App version
-    static let version = "1.0.0"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
     
     /// Environment — derived from the build configuration, not hardcoded.
     static let environment: Environment = {

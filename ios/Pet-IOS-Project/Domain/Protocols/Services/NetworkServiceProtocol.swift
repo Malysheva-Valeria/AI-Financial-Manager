@@ -13,7 +13,8 @@ protocol NetworkServiceProtocol {
         _ endpoint: String,
         method: HTTPMethod,
         body: Encodable?,
-        requiresAuth: Bool
+        requiresAuth: Bool,
+        headers: [String: String]
     ) async throws -> T
 }
 

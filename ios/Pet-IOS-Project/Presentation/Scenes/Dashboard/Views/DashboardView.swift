@@ -10,6 +10,7 @@ import SwiftUI
 struct DashboardView: View {
     @StateObject private var viewModel = DashboardViewModel()
     @State private var showAllTransactions = false
+    @Environment(\.customTabBarInset) private var tabBarInset
 
     var body: some View {
         NavigationStack {
@@ -20,28 +21,31 @@ struct DashboardView: View {
                 ScrollView {
                     VStack(spacing: 24) {
                         if let errorMessage = viewModel.errorMessage {
-                            Text(errorMessage)
-                                .font(.caption)
-                                .foregroundColor(.appError)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            InlineErrorBanner(message: errorMessage) { await viewModel.loadDashboard() }
                                 .padding(.horizontal)
                         }
 
-                        // Safe-to-Spend Card
-                        SafeToSpendCard(
-                            amount: viewModel.safeToSpend,
-                            daysLeft: viewModel.daysLeft,
-                            fromPlan: viewModel.usesPlan
-                        )
-                        .padding(.horizontal)
-                        
-                        // Budget Overview
-                        if let budget = viewModel.currentBudget {
-                            BudgetOverviewCard(budget: budget)
+                        if !viewModel.hasLoaded {
+                            // Skeleton while the first load runs (was "0,00 ₴ · 0 days left").
+                            DashboardSkeleton()
+                        } else {
+                            // Safe-to-Spend Card: meaningless without a budget, so hidden then.
+                            if viewModel.currentBudget != nil || viewModel.usesPlan {
+                                SafeToSpendCard(
+                                    amount: viewModel.safeToSpend,
+                                    daysLeft: viewModel.daysLeft
+                                )
                                 .padding(.horizontal)
-                        } else if !viewModel.isLoading {
-                            NoBudgetPrompt()
-                                .padding(.horizontal)
+                            }
+
+                            // Budget Overview
+                            if let budget = viewModel.currentBudget {
+                                BudgetOverviewCard(budget: budget, transactions: viewModel.transactions)
+                                    .padding(.horizontal)
+                            } else if !viewModel.hasBudget && !viewModel.budgetLoadFailed {
+                                NoBudgetPrompt()
+                                    .padding(.horizontal)
+                            }
                         }
                         
                         // Recent Transactions
@@ -58,7 +62,9 @@ struct DashboardView: View {
                             }
                             .padding(.horizontal)
                             
-                            if viewModel.transactions.isEmpty {
+                            if !viewModel.hasLoaded {
+                                EmptyView()   // skeleton above covers the first load
+                            } else if viewModel.transactions.isEmpty && !viewModel.transactionsLoadFailed {
                                 EmptyStateView(
                                     icon: "tray",
                                     title: "No Transactions",
@@ -76,6 +82,7 @@ struct DashboardView: View {
                     }
                     .padding(.vertical)
                 }
+                .refreshableLoad { await viewModel.loadDashboard() }
             }
             .navigationTitle("Dashboard")
             .navigationBarTitleDisplayMode(.large)
@@ -83,6 +90,7 @@ struct DashboardView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
+                    if viewModel.canSync {
                     Button {
                         Task { await viewModel.sync() }
                     } label: {
@@ -96,6 +104,7 @@ struct DashboardView: View {
                         }
                     }
                     .disabled(viewModel.isSyncing)
+                    }
                 }
             }
             .overlay(alignment: .bottom) {
@@ -107,7 +116,7 @@ struct DashboardView: View {
                         .padding(.vertical, 12)
                         .background(Color(hex: "#282828"))
                         .cornerRadius(20)
-                        .padding(.bottom, 24)
+                        .padding(.bottom, 24 + tabBarInset)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .onAppear {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
@@ -119,6 +128,10 @@ struct DashboardView: View {
             .animation(.easeInOut, value: viewModel.syncMessage)
         }
         .task { await viewModel.loadDashboard() }
+        .onAppear { Task { await viewModel.refreshSyncAvailability() } }
+        .onReceive(NotificationCenter.default.publisher(for: .transactionsDidChange)) { _ in
+            Task { await viewModel.loadDashboard() }
+        }
         .sheet(isPresented: $showAllTransactions) {
             NavigationStack {
                 TransactionListView()
@@ -138,7 +151,14 @@ struct DashboardView: View {
 struct SafeToSpendCard: View {
     let amount: Money
     let daysLeft: Int
-    var fromPlan: Bool = false
+    var now: Date = Date()
+
+    /// Share of the month already behind (the API's days_left includes today). Was 30 - daysLeft
+    /// over 30, off by a few percent in 31-day months and wrong in February.
+    private var monthProgress: Double {
+        let total = Calendar.current.range(of: .day, in: .month, for: now)?.count ?? 30
+        return min(max(Double(total - daysLeft) / Double(total), 0), 1)
+    }
     
     var body: some View {
         VStack(spacing: 16) {
@@ -151,13 +171,11 @@ struct SafeToSpendCard: View {
                     
                     Text(String(format: "days_left_format".localized, daysLeft))
                         .font(.caption)
-                        .foregroundColor(Color(hex: "#707070"))
+                        .foregroundColor(Color(hex: "#8E8E8E"))
 
-                    if fromPlan {
-                        Text("Based on your plan".localized)
-                            .font(.caption)
-                            .foregroundColor(Color(hex: "#A8A8A8"))
-                    }
+                    Text("After bills and goals".localized)
+                        .font(.caption)
+                        .foregroundColor(Color(hex: "#A8A8A8"))
                 }
                 
                 Spacer()
@@ -170,7 +188,8 @@ struct SafeToSpendCard: View {
             // Amount
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(amount.formatted)
-                    .font(.system(size: 48, weight: .bold, design: .rounded))
+                    .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .minimumScaleFactor(0.4).lineLimit(1)
                     .foregroundColor(.white)
             }
             
@@ -187,7 +206,7 @@ struct SafeToSpendCard: View {
                         // Progress
                         Rectangle()
                             .fill(Color(hex: "#D0D0D0"))
-                            .frame(width: geometry.size.width * (Double(30 - daysLeft) / 30.0), height: 6)
+                            .frame(width: geometry.size.width * monthProgress, height: 6)
                             .cornerRadius(3)
                     }
                 }
@@ -197,7 +216,7 @@ struct SafeToSpendCard: View {
                     Text("Month Progress")
                         .font(.caption)
                     Spacer()
-                    Text(String(format: "percent_format".localized, Int((Double(30 - daysLeft) / 30.0) * 100)))
+                    Text(String(format: "percent_format".localized, Int((monthProgress * 100).rounded())))
                         .font(.caption)
                 }
                 .foregroundColor(Color(hex: "#A8A8A8"))
@@ -247,6 +266,22 @@ struct NoBudgetPrompt: View {
 
 struct BudgetOverviewCard: View {
     let budget: Budget
+    let transactions: [Transaction]
+
+    /// Real expenses per category inside the budget period (inclusive, by calendar day).
+    private func spent(_ category: BudgetCategory) -> Money {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: budget.periodStartDate)
+        let end = calendar.startOfDay(for: budget.periodEndDate)
+        let total = transactions
+            .filter { $0.type == .expense && $0.category == category }
+            .filter {
+                let day = calendar.startOfDay(for: $0.transactionDate)
+                return day >= start && day <= end
+            }
+            .reduce(Decimal.zero) { $0 + $1.amount.amount }
+        return Money(amount: total, currency: budget.monthlyIncome.currency)
+    }
     
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -259,21 +294,21 @@ struct BudgetOverviewCard: View {
                 BudgetCategoryRow(
                     category: .needs,
                     allocated: budget.allocatedNeeds,
-                    spent: Money(amount: 3500, currency: "UAH"),
+                    spent: spent(.needs),
                     color: Color(hex: "#909090")
                 )
                 
                 BudgetCategoryRow(
                     category: .wants,
                     allocated: budget.allocatedWants,
-                    spent: Money(amount: 2100, currency: "UAH"),
+                    spent: spent(.wants),
                     color: Color(hex: "#B0B0B0")
                 )
                 
                 BudgetCategoryRow(
                     category: .savings,
                     allocated: budget.allocatedSavings,
-                    spent: Money(amount: 1000, currency: "UAH"),
+                    spent: spent(.savings),
                     color: Color(hex: "#D0D0D0")
                 )
             }
@@ -336,7 +371,7 @@ struct BudgetCategoryRow: View {
                 Text(String(format: "budget_format".localized, allocated.formatted))
                     .font(.caption2)
             }
-            .foregroundColor(Color(hex: "#707070"))
+            .foregroundColor(Color(hex: "#8E8E8E"))
         }
     }
 }
@@ -360,10 +395,11 @@ struct TransactionCard: View {
             
             // Details
             VStack(alignment: .leading, spacing: 4) {
-                Text(transaction.description ?? transaction.category.displayName)
+                Text(transaction.displayTitle)
                     .font(.subheadline)
                     .fontWeight(.semibold)
                     .foregroundColor(.white)
+                    .lineLimit(2)
                 
                 Text(transaction.transactionDate, style: .date)
                     .font(.caption)
@@ -391,4 +427,29 @@ struct TransactionCard: View {
 
 #Preview {
     DashboardView()
+}
+
+// MARK: - Loading skeleton
+
+/// Placeholder layout shown until the first load completes (redacted real cards, no fake zeros).
+private struct DashboardSkeleton: View {
+    private static let sampleBudget = Budget(
+        monthlyIncome: Money(amount: 25000, currency: "UAH"),
+        allocatedNeeds: Money(amount: 12500, currency: "UAH"),
+        allocatedWants: Money(amount: 7500, currency: "UAH"),
+        allocatedSavings: Money(amount: 5000, currency: "UAH"),
+        periodStartDate: Date(), periodEndDate: Date()
+    )
+
+    var body: some View {
+        VStack(spacing: 24) {
+            SafeToSpendCard(amount: Money(amount: 1000, currency: "UAH"), daysLeft: 10)
+            BudgetOverviewCard(budget: Self.sampleBudget, transactions: [])
+        }
+        .padding(.horizontal)
+        .redacted(reason: .placeholder)
+        .opacity(0.6)
+        .accessibilityLabel("Loading".localized)
+        .accessibilityElement(children: .ignore)
+    }
 }

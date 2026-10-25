@@ -27,29 +27,50 @@ enum ResponseHandler {
         case 401:
             throw NetworkError.unauthorized
 
+        case 429:
+            let retryAfter = (response.value(forHTTPHeaderField: "Retry-After")).flatMap { Int($0) }
+            throw NetworkError.rateLimited(retryAfter: retryAfter)
+
         case 500...599:
-            throw NetworkError.httpError(response.statusCode, errorDetail(from: data) ?? "Server error. Please try again later")
+            throw NetworkError.httpError(response.statusCode, errorDetail(from: data))
 
         default:
             throw NetworkError.httpError(response.statusCode, errorDetail(from: data))
         }
     }
 
-    /// Extracts a human-readable message from a FastAPI/Pydantic error body.
-    /// `detail` is either a plain string (explicit `HTTPException(detail=...)`)
-    /// or an array of `{loc, msg, type}` objects (automatic request validation).
-    private static func errorDetail(from data: Data) -> String? {
+    /// Extracts a human-readable message from an API error body. Two shapes exist:
+    /// - FastAPI: `detail` is a string (`HTTPException`) or `[{loc, msg, type}]` (request validation);
+    /// - the app's own envelope: `{"error": "...", "details": {...}, "path": "..."}`
+    ///   (domain rule violations, rate limiting, unexpected errors).
+    static func errorDetail(from data: Data) -> String? {
         struct SimpleDetail: Decodable { let detail: String? }
         if let simple = try? JSONDecoder().decode(SimpleDetail.self, from: data), let detail = simple.detail {
-            return detail
+            return userFacing(detail)
+        }
+
+        struct Envelope: Decodable { let error: String? }
+        if let envelope = try? JSONDecoder().decode(Envelope.self, from: data), let error = envelope.error {
+            return userFacing(error)
         }
 
         struct ValidationItem: Decodable { let msg: String }
         struct ValidationDetail: Decodable { let detail: [ValidationItem] }
         if let validation = try? JSONDecoder().decode(ValidationDetail.self, from: data), !validation.detail.isEmpty {
-            return validation.detail.map(\.msg).joined(separator: "; ")
+            return validation.detail.map { userFacing($0.msg) }.joined(separator: "; ")
         }
 
         return nil
+    }
+
+    /// Pydantic prefixes custom validator messages with "Value error, "; known rule texts are
+    /// translated, anything else is shown as the API wrote it.
+    static func userFacing(_ message: String) -> String {
+        var text = message
+        if text.hasPrefix("Value error, ") { text.removeFirst("Value error, ".count) }
+        if text.localizedCaseInsensitiveContains("cannot be in the future") {
+            return "The date cannot be in the future.".localized
+        }
+        return text
     }
 }

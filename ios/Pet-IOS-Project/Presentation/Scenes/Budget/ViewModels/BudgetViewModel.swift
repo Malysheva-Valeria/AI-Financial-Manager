@@ -8,11 +8,18 @@ import Combine
 
 @MainActor
 class BudgetViewModel: ObservableObject {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     @Published var budget: Budget?
     @Published var transactions: [Transaction] = []
     @Published var hasBudget = false
     @Published var isLoading = false
+    /// Non-blocking problem shown as a banner above the overview (e.g. spending failed to load).
     @Published var errorMessage: String?
+    /// The budget itself could not be loaded (not a 404): full-screen error + Retry instead of
+    /// the "create budget" form, which used to appear and invite a duplicate budget.
+    @Published var loadError: String?
 
     // Setup form
     @Published var incomeText = ""
@@ -49,24 +56,34 @@ class BudgetViewModel: ObservableObject {
         do {
             budget = try await budgetRepository.getCurrentBudget()
             hasBudget = true
-        } catch let e as NetworkError {
-            if case .httpError(404, _) = e { hasBudget = false }
-            else { errorMessage = "Could not load budget" }
+            loadError = nil
+        } catch NetworkError.httpError(404, _) {
+            budget = nil
+            hasBudget = false
+            loadError = nil
         } catch {
-            errorMessage = "Could not load budget"
+            // Keep whatever we had; only block the screen when there is nothing to show.
+            loadError = error.userMessage(fallback: "Could not load budget".localized)
         }
     }
 
     private func loadTransactions() async {
         do {
             transactions = try await fetchTransactionsUseCase.executeForCurrentMonth()
-        } catch {}
+        } catch {
+            // Was `catch {}`: the bars then claimed 0 spent. Say so instead.
+            errorMessage = error.userMessage(fallback: "Couldn't load transactions. Please try again.".localized)
+        }
     }
 
     func createBudget() async {
-        let normalized = incomeText.replacingOccurrences(of: ",", with: ".")
-        guard let income = Decimal(string: normalized), income > 0 else {
-            createError = "Enter a valid income amount"
+        guard let income = Money.parseUserAmount(incomeText) else {
+            createError = "Enter a valid income amount".localized
+            return
+        }
+        // budgets.monthly_income is NUMERIC(10, 2) too; the API has no upper bound and overflows (500).
+        guard income <= Money.maxTransactionAmount else {
+            createError = "Amount is too large".localized
             return
         }
         isCreating = true

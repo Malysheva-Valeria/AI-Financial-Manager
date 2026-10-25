@@ -8,6 +8,9 @@ import LocalAuthentication
 
 /// Wraps LAContext to expose Face ID / Touch ID availability and prompts.
 final class BiometricAuthManager {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
 
     static let shared = BiometricAuthManager()
 
@@ -20,7 +23,7 @@ final class BiometricAuthManager {
 
         var displayName: String {
             switch self {
-            case .none: return "Biometric Authentication"
+            case .none: return "Biometric Authentication".localized
             case .touchID: return "Touch ID"
             case .faceID: return "Face ID"
             }

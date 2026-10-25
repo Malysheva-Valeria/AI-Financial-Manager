@@ -9,6 +9,9 @@
 import Foundation
 
 class DIContainer {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     static let shared = DIContainer()
 
     private var services: [String: Any] = [:]

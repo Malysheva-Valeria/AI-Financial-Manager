@@ -20,7 +20,10 @@ final class MockTransactionEndpoint: TransactionEndpointProtocol {
         return listResponseToReturn
     }
 
-    func createTransaction(_ transaction: Transaction) async throws -> TransactionDTO {
+    var lastIdempotencyKey: String?
+
+    func createTransaction(_ transaction: Transaction, idempotencyKey: String?) async throws -> TransactionDTO {
+        lastIdempotencyKey = idempotencyKey
         if let errorToThrow { throw errorToThrow }
         return createResponseToReturn ?? MockData.transactionDTO()
     }
@@ -87,7 +90,7 @@ final class TransactionRepositoryTests: XCTestCase {
         mock.createResponseToReturn = MockData.transactionDTO(id: "99", amount: 250)
         let repo = TransactionRepository(endpoint: mock)
 
-        let created = try await repo.create(MockData.transaction())
+        let created = try await repo.create(MockData.transaction(), idempotencyKey: nil)
 
         XCTAssertEqual(created.id, "99")
         XCTAssertEqual(created.amount.amount, 250)
@@ -99,7 +102,7 @@ final class TransactionRepositoryTests: XCTestCase {
         let repo = TransactionRepository(endpoint: mock)
 
         do {
-            _ = try await repo.create(MockData.transaction())
+            _ = try await repo.create(MockData.transaction(), idempotencyKey: nil)
             XCTFail("Expected decodingError to be thrown")
         } catch let error as NetworkError {
             if case .decodingError = error { return }

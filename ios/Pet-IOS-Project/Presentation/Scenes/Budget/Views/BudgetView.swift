@@ -14,10 +14,12 @@ struct BudgetView: View {
             ZStack {
                 Color(hex: "#000000").ignoresSafeArea()
 
-                if viewModel.isLoading {
+                if viewModel.isLoading && viewModel.budget == nil {
                     ProgressView()
                         .tint(Color(hex: "#D0D0D0"))
                         .scaleEffect(1.5)
+                } else if let loadError = viewModel.loadError, viewModel.budget == nil {
+                    ErrorStateView(message: loadError) { await viewModel.load() }
                 } else if !viewModel.hasBudget {
                     BudgetSetupSection(viewModel: viewModel)
                 } else {
@@ -39,6 +41,9 @@ struct BudgetView: View {
             .sheet(isPresented: $showingStats) { StatsView() }
         }
         .task { await viewModel.load() }
+        .onReceive(NotificationCenter.default.publisher(for: .transactionsDidChange)) { _ in
+            Task { await viewModel.load() }
+        }
     }
 }
 
@@ -50,6 +55,10 @@ private struct BudgetOverviewSection: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
+                if let message = viewModel.errorMessage {
+                    InlineErrorBanner(message: message) { await viewModel.load() }
+                        .padding(.horizontal)
+                }
                 if let budget = viewModel.budget {
                     // Income card
                     IncomeCard(income: budget.monthlyIncome)
@@ -81,6 +90,7 @@ private struct BudgetOverviewSection: View {
             }
             .padding(.vertical)
         }
+        .refreshableLoad { await viewModel.load() }
     }
 }
 
@@ -176,7 +186,7 @@ private struct SpendingRow: View {
                 Text(String(format: "budget_format".localized, allocated.formatted))
                     .font(.caption2)
             }
-            .foregroundColor(Color(hex: "#707070"))
+            .foregroundColor(Color(hex: "#8E8E8E"))
         }
         .padding(16)
         .background(Color(hex: "#181818"))
@@ -261,10 +271,10 @@ private struct BudgetSetupSection: View {
                 .cornerRadius(12)
                 .padding(.horizontal)
                 .disabled(viewModel.incomeText.isEmpty || viewModel.isCreating)
+                .opacity(viewModel.incomeText.isEmpty ? 0.4 : 1)
 
                 // 50/30/20 breakdown preview
-                if let income = Decimal(string: viewModel.incomeText.replacingOccurrences(of: ",", with: ".")),
-                   income > 0 {
+                if let income = Money.parseUserAmount(viewModel.incomeText) {
                     RulePreviewCard(income: income)
                         .padding(.horizontal)
                 }
@@ -316,7 +326,7 @@ private struct RuleItem: View {
         VStack(alignment: .center, spacing: 4) {
             Text(label)
                 .font(.caption2)
-                .foregroundColor(Color(hex: "#707070"))
+                .foregroundColor(Color(hex: "#8E8E8E"))
             Text(String(format: "currency_amount_format".localized, amount.formatted()))
                 .font(.caption)
                 .fontWeight(.semibold)

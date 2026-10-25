@@ -27,14 +27,26 @@ struct DarkTextFieldStyle: TextFieldStyle {
 
 struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .frame(maxWidth: .infinity)
-            .padding()
-            .background(configuration.isPressed ? Color.appAccent.opacity(0.8) : Color.appAccent)
-            .foregroundColor(.appBackground)
-            .cornerRadius(8)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
-            .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
+        PrimaryButton(configuration: configuration)
+    }
+
+    // A disabled button used to look exactly like an enabled one, so tapping "Save" with an
+    // invalid form silently did nothing. Dim it when `.disabled(true)` is in effect.
+    private struct PrimaryButton: View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            configuration.label
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(configuration.isPressed ? Color.appAccent.opacity(0.8) : Color.appAccent)
+                .foregroundColor(.appBackground)
+                .cornerRadius(8)
+                .opacity(isEnabled ? 1 : 0.4)
+                .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+                .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
+        }
     }
 }
 
@@ -53,5 +65,16 @@ struct SecondaryButtonStyle: ButtonStyle {
             )
             .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
             .animation(.easeInOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
+// MARK: - Pull to refresh
+
+extension View {
+    /// Pull-to-refresh whose loading survives the view update it causes. With plain `.refreshable`,
+    /// setting `isLoading = true` re-rendered the screen, SwiftUI cancelled the refresh task and
+    /// the cancelled request was shown as "Network error" without ever reaching the server.
+    func refreshableLoad(_ action: @escaping @MainActor () async -> Void) -> some View {
+        refreshable { await Task { await action() }.value }
     }
 }

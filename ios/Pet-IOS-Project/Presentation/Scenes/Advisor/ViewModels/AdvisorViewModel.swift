@@ -17,6 +17,9 @@ struct ChatMessage: Identifiable {
 
 @MainActor
 class AdvisorViewModel: ObservableObject {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     // MARK: - Published Properties
     
     @Published var messages: [ChatMessage] = []
@@ -37,7 +40,7 @@ class AdvisorViewModel: ObservableObject {
         self.getAIAdviceUseCase = useCase
         // Welcome message
         messages.append(ChatMessage(
-            content: "Hi! I'm your AI financial advisor. Ask me about purchases or spending decisions!",
+            content: "Hi! I'm your AI financial advisor. Ask me about purchases or spending decisions!".localized,
             isUser: false,
             timestamp: Date()
         ))
@@ -77,9 +80,10 @@ class AdvisorViewModel: ObservableObject {
                 timestamp: Date()
             ))
         } catch {
-            // Add error message
+            // Say *why* when we know (offline, timeout, rate limit, validation); generic otherwise.
+            let reason = (error as? NetworkError)?.errorDescription
             messages.append(ChatMessage(
-                content: "Sorry, I couldn't process your request. Please try again.",
+                content: reason ?? "Sorry, I couldn't process your request. Please try again.".localized,
                 isUser: false,
                 timestamp: Date()
             ))
@@ -93,6 +97,9 @@ class AdvisorViewModel: ObservableObject {
 
 @MainActor
 class PurchaseCheckViewModel: ObservableObject {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     @Published var amountText: String = ""
     @Published var result: PurchaseCheck?
     @Published var isLoading = false
@@ -110,11 +117,7 @@ class PurchaseCheckViewModel: ObservableObject {
 
     /// Accepts both "1500.50" and "1500,50" (Ukrainian keyboards use a comma).
     var parsedAmount: Decimal? {
-        let normalized = amountText
-            .trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: ",", with: ".")
-        guard let value = Decimal(string: normalized), value > 0 else { return nil }
-        return value
+        Money.parseUserAmount(amountText)
     }
 
     func check() async {
@@ -137,6 +140,9 @@ class PurchaseCheckViewModel: ObservableObject {
 
 @MainActor
 class PlanViewModel: ObservableObject {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     @Published var plan: PersonalPlan?
     @Published var isLoading = false
     @Published var errorMessage: String?
@@ -153,9 +159,7 @@ class PlanViewModel: ObservableObject {
     }
 
     static func parseAmount(_ text: String) -> Decimal? {
-        let normalized = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        guard let value = Decimal(string: normalized), value > 0 else { return nil }
-        return value
+        Money.parseUserAmount(text)
     }
 
     func load() async {
@@ -193,7 +197,10 @@ class PlanViewModel: ObservableObject {
         }
     }
 
+    /// Runs one plan request at a time: a second tap while one is in flight is ignored
+    /// (double taps used to add the same obligation/goal/contribution twice).
     private func perform(_ work: () async throws -> Void) async {
+        guard !isLoading else { return }
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
@@ -203,7 +210,7 @@ class PlanViewModel: ObservableObject {
         } catch NetworkError.httpError(404, _) {
             hasBudget = false
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage(fallback: "Something went wrong. Please try again.".localized)
         }
     }
 }

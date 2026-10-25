@@ -8,6 +8,9 @@ import Combine
 
 @MainActor
 class OnboardingViewModel: ObservableObject {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     @Published var selectedMode: TrackingMode = .manual
     @Published var monobankToken: String = ""
     @Published var isLoading: Bool = false
@@ -37,7 +40,7 @@ class OnboardingViewModel: ObservableObject {
     // Called from MonobankSetupView "Connect" button
     func saveMonobankToken() async {
         guard !monobankToken.trimmingCharacters(in: .whitespaces).isEmpty else {
-            error = "Please enter your Monobank token"
+            error = "Please enter your Monobank token".localized
             return
         }
         await saveSettings()
@@ -60,10 +63,8 @@ class OnboardingViewModel: ObservableObject {
                 monobankToken: selectedMode == .autoMono ? monobankToken : nil
             )
             isComplete = true
-        } catch let e as NetworkError {
-            error = e.localizedDescription
         } catch {
-            self.error = "Failed to save settings. Please try again."
+            self.error = error.monobankUserMessage
         }
 
         isLoading = false

@@ -8,13 +8,20 @@ import Combine
 
 @MainActor
 class StatsViewModel: ObservableObject {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     @Published private(set) var month: Date
     @Published var summary: SpendingSummary?
     @Published var history: [BudgetHistoryItem] = []
     @Published var isLoading = false
+    /// A month switch is in flight: the previous month stays visible (dimmed) until it lands.
+    @Published private(set) var isLoadingMonth = false
     @Published var errorMessage: String?
 
     private let provider: StatsProviding
+    /// Bumped on every summary request, so an answer for a month the user already left is dropped.
+    private var summaryGeneration = 0
     private let calendar: Calendar
 
     convenience init() {
@@ -53,6 +60,12 @@ class StatsViewModel: ObservableObject {
 
     private func shift(by months: Int) async {
         month = calendar.date(byAdding: .month, value: months, to: month) ?? month
+        isLoadingMonth = true
+        await loadSummary()
+    }
+
+    func retrySummary() async {
+        isLoadingMonth = true
         await loadSummary()
     }
 
@@ -66,13 +79,19 @@ class StatsViewModel: ObservableObject {
     }
 
     private func loadSummary() async {
+        summaryGeneration += 1
+        let generation = summaryGeneration
         errorMessage = nil
         do {
-            summary = try await provider.summary(start: month, end: monthEnd)
+            let result = try await provider.summary(start: month, end: monthEnd)
+            guard generation == summaryGeneration else { return }
+            summary = result
         } catch {
+            guard generation == summaryGeneration else { return }
             summary = nil
-            errorMessage = error.localizedDescription
+            errorMessage = error.userMessage(fallback: "Could not load statistics.".localized)
         }
+        isLoadingMonth = false
     }
 
     private func loadHistory() async {

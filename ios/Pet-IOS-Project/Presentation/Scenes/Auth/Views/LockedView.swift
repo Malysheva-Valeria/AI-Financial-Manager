@@ -30,7 +30,7 @@ struct LockedView: View {
                     .foregroundColor(.appTextPrimary)
 
                 if didFail {
-                    Text("Authentication failed. Try again.")
+                    Text("Authentication failed. Try again.".localized)
                         .font(.caption)
                         .foregroundColor(.appError)
                 }
@@ -49,10 +49,16 @@ struct LockedView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .padding(.horizontal, 40)
+
+                // Without this a user whose Face ID keeps failing had no way past this screen.
+                Button("Log in with password".localized) { coordinator.didLogout() }
+                    .font(.subheadline)
+                    .foregroundColor(.appTextSecondary)
             }
         }
         .task {
             await coordinator.unlockWithBiometrics()
+            if coordinator.state == .locked { didFail = true }
         }
     }
 }

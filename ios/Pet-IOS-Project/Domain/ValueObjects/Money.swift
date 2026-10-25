@@ -64,7 +64,9 @@ struct Money: Codable, Equatable, Hashable {
     /// Add money (same currency only)
     static func + (lhs: Money, rhs: Money) -> Money {
         guard lhs.currency == rhs.currency else {
-            fatalError("Cannot add different currencies: \(lhs.currency) and \(rhs.currency)")
+            // Server data decides the currency: never crash the app over it (was fatalError).
+            assertionFailure("Cannot add different currencies: \(lhs.currency) and \(rhs.currency)")
+            return lhs
         }
         return Money(amount: lhs.amount + rhs.amount, currency: lhs.currency)
     }
@@ -72,7 +74,8 @@ struct Money: Codable, Equatable, Hashable {
     /// Subtract money (same currency only)
     static func - (lhs: Money, rhs: Money) -> Money {
         guard lhs.currency == rhs.currency else {
-            fatalError("Cannot subtract different currencies")
+            assertionFailure("Cannot subtract different currencies")
+            return lhs
         }
         return Money(amount: lhs.amount - rhs.amount, currency: lhs.currency)
     }
@@ -91,7 +94,8 @@ struct Money: Codable, Equatable, Hashable {
     
     static func < (lhs: Money, rhs: Money) -> Bool {
         guard lhs.currency == rhs.currency else {
-            fatalError("Cannot compare different currencies")
+            assertionFailure("Cannot compare different currencies")
+            return false
         }
         return lhs.amount < rhs.amount
     }
@@ -100,6 +104,24 @@ struct Money: Codable, Equatable, Hashable {
 // MARK: - Convenience Initializers
 
 extension Money {
+    /// Largest amount the API stores (transactions.amount is NUMERIC(10, 2)); larger values get 422.
+    static let maxTransactionAmount = Decimal(string: "99999999.99")!
+
+    /// Strict parser for amounts typed by the user: "1500", "1 500,50", "85.4".
+    /// Decimal(string:) alone parses only the numeric *prefix*, so "85б40" (a comma typed on a
+    /// Cyrillic layout) became 85 and "1 500" became 1 — silently saving the wrong amount.
+    static func parseUserAmount(_ text: String) -> Decimal? {
+        let cleaned = text
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\u{00A0}", with: "")   // NBSP thousands separator
+            .replacingOccurrences(of: "\u{202F}", with: "")   // narrow NBSP (uk locale)
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: ",", with: ".")
+        guard cleaned.range(of: #"^\d+(\.\d{1,2})?$"#, options: .regularExpression) != nil,
+              let value = Decimal(string: cleaned), value > 0 else { return nil }
+        return value
+    }
+
     /// Create zero money
     static func zero(currency: String = "UAH") -> Money {
         return Money(amount: 0, currency: currency)

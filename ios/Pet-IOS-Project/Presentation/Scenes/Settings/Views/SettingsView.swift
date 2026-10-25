@@ -32,6 +32,11 @@ struct SettingsView: View {
                         }
                         .padding(.top, 24)
                         
+                        if let profileError = viewModel.profileError {
+                            InlineErrorBanner(message: profileError) { await viewModel.loadProfile() }
+                                .padding(.horizontal)
+                        }
+
                         // Tracking Mode
                         SettingsSection(title: "Tracking") {
                             VStack(spacing: 16) {
@@ -42,16 +47,33 @@ struct SettingsView: View {
                                 .pickerStyle(.segmented)
                                 .colorScheme(.dark)
                                 
+                                if viewModel.isMonobankConnected {
+                                    Label("Monobank connected".localized, systemImage: "checkmark.seal.fill")
+                                        .font(.footnote)
+                                        .foregroundColor(.appTextSecondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    if viewModel.trackingMode == .manual {
+                                        Text("Saving in manual mode disconnects Monobank.".localized)
+                                            .font(.caption)
+                                            .foregroundColor(.appTextSecondary)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                }
+
                                 if viewModel.trackingMode == .autoMono {
                                     VStack(alignment: .leading, spacing: 8) {
-                                        Text("Monobank Token")
+                                        Text(viewModel.isMonobankConnected
+                                             ? "New Monobank token (optional)".localized
+                                             : "Monobank Token".localized)
                                             .font(.subheadline)
                                             .foregroundColor(.appTextSecondary)
-                                        
-                                        TextField("Enter token", text: $viewModel.monobankToken)
+
+                                        // SecureField: the token gives read access to the bank account.
+                                        SecureField("Enter token", text: $viewModel.monobankToken)
                                             .textFieldStyle(DarkTextFieldStyle())
                                             .textInputAutocapitalization(.never)
                                             .autocorrectionDisabled()
+                                            .textContentType(.password)
                                     }
                                 }
                             }
@@ -59,17 +81,38 @@ struct SettingsView: View {
                         
                         // Notifications
                         SettingsSection(title: "Notifications") {
-                            Toggle("Cash Reminder", isOn: $viewModel.cashReminder)
+                            Toggle("Cash Reminder", isOn: Binding(
+                                get: { viewModel.cashReminder },
+                                set: { newValue in Task { await viewModel.setCashReminder(newValue) } }
+                            ))
                                 .tint(.appAccent)
                                 .foregroundColor(.appTextPrimary)
+                                .disabled(viewModel.isSavingReminder)
+                            Text("Every day at 21:00 while you track manually.".localized)
+                                .font(.caption)
+                                .foregroundColor(.appTextSecondary)
+                            if let reminderError = viewModel.reminderError {
+                                Text(reminderError)
+                                    .font(.caption)
+                                    .foregroundColor(.appError)
+                            }
                         }
 
                         // Security
                         if viewModel.canUseBiometrics {
                             SettingsSection(title: "Security") {
-                                Toggle(String(format: "unlock_with_format".localized, viewModel.biometryName), isOn: $viewModel.biometricLockEnabled)
+                                Toggle(String(format: "unlock_with_format".localized, viewModel.biometryName), isOn: Binding(
+                                    get: { viewModel.biometricLockEnabled },
+                                    set: { on in Task { await viewModel.setBiometricLock(on) } }
+                                ))
                                     .tint(.appAccent)
                                     .foregroundColor(.appTextPrimary)
+                                    .disabled(viewModel.isCheckingBiometrics)
+                                if let error = viewModel.biometricError {
+                                    Text(error)
+                                        .font(.caption)
+                                        .foregroundColor(.appError)
+                                }
                             }
                         }
                         
@@ -79,6 +122,12 @@ struct SettingsView: View {
                                 .font(.caption)
                                 .foregroundColor(.appError)
                                 .padding(.horizontal)
+                        }
+
+                        if viewModel.saveSucceeded {
+                            Label("Saved".localized, systemImage: "checkmark.circle.fill")
+                                .font(.footnote)
+                                .foregroundColor(.appTextSecondary)
                         }
 
                         // Save Button
@@ -93,7 +142,7 @@ struct SettingsView: View {
                         }
                         .buttonStyle(PrimaryButtonStyle())
                         .padding(.horizontal)
-                        .disabled(viewModel.isLoading)
+                        .disabled(viewModel.isLoading || !viewModel.profileLoaded || !viewModel.hasChanges)
                         
                         // Logout Button
                         Button(action: {
@@ -101,7 +150,7 @@ struct SettingsView: View {
                                 await viewModel.logout()
                             }
                         }) {
-                            if viewModel.isLoading {
+                            if viewModel.isLoggingOut {
                                 ProgressView()
                                     .tint(.appError)
                             } else {
@@ -122,7 +171,7 @@ struct SettingsView: View {
                                 .stroke(Color.appError.opacity(0.3), lineWidth: 1)
                         )
                         .padding(.horizontal)
-                        .disabled(viewModel.isLoading)
+                        .disabled(viewModel.isLoggingOut)
 
                         // Delete account error
                         if let deleteError = viewModel.deleteError {
@@ -188,7 +237,7 @@ struct SettingsSection<Content: View>: View {
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
+            Text(title.localized)
                 .font(.headline)
                 .foregroundColor(.appTextPrimary)
                 .padding(.horizontal)

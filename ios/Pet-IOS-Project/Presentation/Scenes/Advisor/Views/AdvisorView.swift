@@ -13,6 +13,7 @@ struct AdvisorView: View {
     @FocusState private var inputFocused: Bool
     @State private var showingPurchaseCheck = false
     @State private var showingPlan = false
+    @Environment(\.customTabBarInset) private var tabBarInset
 
     init() {
         _viewModel = StateObject(wrappedValue: AdvisorViewModel())
@@ -34,7 +35,7 @@ struct AdvisorView: View {
                             HStack {
                                 Image(systemName: "calendar.badge.clock")
                                 Text(String(format: "Daily allowance_format".localized,
-                                            plan.dailyAllowance.formatted(), plan.currency))
+                                            Money(amount: plan.dailyAllowance, currency: plan.currency).formatted))
                                 Spacer()
                                 Image(systemName: "chevron.right")
                             }
@@ -69,12 +70,21 @@ struct AdvisorView: View {
                             }
                             .padding()
                         }
+                        // The tab bar is hidden while the keyboard is up, so there must be a way
+                        // to put it away: drag the messages or tap them.
+                        .scrollDismissesKeyboard(.interactively)
+                        .onTapGesture { inputFocused = false }
                         .onChange(of: viewModel.messages.count) {
                             if let lastMessage = viewModel.messages.last {
                                 withAnimation {
                                     proxy.scrollTo(lastMessage.id, anchor: .bottom)
                                 }
                             }
+                        }
+                        .onChange(of: inputFocused) { _, focused in
+                            // Keep the latest answer visible above the keyboard.
+                            guard focused, let lastMessage = viewModel.messages.last else { return }
+                            withAnimation { proxy.scrollTo(lastMessage.id, anchor: .bottom) }
                         }
                     }
                     
@@ -102,8 +112,10 @@ struct AdvisorView: View {
                                 .foregroundColor(viewModel.inputText.isEmpty ? Color(hex: "#606060") : Color(hex: "#D0D0D0"))
                         }
                         .disabled(viewModel.inputText.isEmpty || viewModel.isLoading)
+                        .accessibilityLabel("Send message".localized)
                     }
                     .padding()
+                    .padding(.bottom, tabBarInset)   // stays above the app's tab bar
                     .background(Color(hex: "#181818"))
                 }
             }
@@ -154,6 +166,23 @@ private struct PlanView: View {
     @State private var contributingGoal: PlanGoal?
     @State private var contributionAmount = ""
 
+    private enum PendingDeletion: Identifiable {
+        case obligation(PlanObligation), goal(PlanGoal)
+        var id: String {
+            switch self {
+            case .obligation(let o): return "o\(o.id)"
+            case .goal(let g): return "g\(g.id)"
+            }
+        }
+        var name: String {
+            switch self {
+            case .obligation(let o): return o.name
+            case .goal(let g): return g.name
+            }
+        }
+    }
+    @State private var pendingDeletion: PendingDeletion?
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -179,9 +208,30 @@ private struct PlanView: View {
                         }
                         .padding()
                     }
+                } else if let error = viewModel.errorMessage {
+                    // First load failed: was an endless spinner.
+                    ErrorStateView(message: error) { await viewModel.load() }
                 } else {
                     ProgressView().tint(.appAccent)
                 }
+            }
+            .confirmationDialog(
+                String(format: "delete_plan_item_format".localized, pendingDeletion?.name ?? ""),
+                isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
+                titleVisibility: .visible,
+                presenting: pendingDeletion
+            ) { item in
+                // The presented item, not `pendingDeletion`: dismissal may clear that first.
+                Button("Delete".localized, role: .destructive) {
+                    pendingDeletion = nil
+                    Task {
+                        switch item {
+                        case .obligation(let o): await viewModel.deleteObligation(o)
+                        case .goal(let g): await viewModel.deleteGoal(g)
+                        }
+                    }
+                }
+                Button("Cancel".localized, role: .cancel) { pendingDeletion = nil }
             }
             .navigationTitle("My plan".localized)
             .navigationBarTitleDisplayMode(.inline)
@@ -236,9 +286,12 @@ private struct PlanView: View {
         card {
             Text("You can spend per day".localized)
                 .font(.subheadline).foregroundColor(.appTextSecondary)
-            Text("\(plan.dailyAllowance.formatted()) \(plan.currency)")
-                .font(.system(size: 34, weight: .bold)).foregroundColor(.white)
-            Text(String(format: "Days left_format".localized, plan.daysLeft, plan.remainingPool.formatted(), plan.currency))
+            Text("After bills and goals".localized)
+                .font(.caption).foregroundColor(.appTextSecondary)
+            Text(Money(amount: plan.dailyAllowance, currency: plan.currency).formatted)
+                .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .minimumScaleFactor(0.4).lineLimit(1).foregroundColor(.white)
+            Text(String(format: "Days left_format".localized, plan.daysLeft, Money(amount: plan.remainingPool, currency: plan.currency).formatted))
                 .font(.footnote).foregroundColor(.appTextSecondary)
             if let warning = statusMessage(plan.status) {
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
@@ -276,6 +329,8 @@ private struct PlanView: View {
                 Button { obligationName = ""; obligationAmount = ""; showingObligationAlert = true } label: {
                     Image(systemName: "plus.circle.fill")
                 }.tint(.appAccent)
+                .disabled(viewModel.isLoading)
+                .accessibilityLabel("Add obligation".localized)
             }
             if plan.obligations.isEmpty {
                 Text("Rent, utilities, loans — add what you must pay every month.".localized)
@@ -289,10 +344,12 @@ private struct PlanView: View {
                             .font(.caption).foregroundColor(.appTextSecondary)
                     }
                     Spacer()
-                    Text("\(s.amount.formatted()) \(plan.currency)").foregroundColor(.appTextSecondary)
+                    Text(Money(amount: s.amount, currency: plan.currency).formatted).foregroundColor(.appTextSecondary)
                     Button {
                         Task { await viewModel.addObligation(name: s.name.capitalized, amountText: "\(s.amount)") }
                     } label: { Image(systemName: "plus.circle") }.tint(.appAccent)
+                    .disabled(viewModel.isLoading)
+                    .accessibilityLabel(String(format: "add_named_format".localized, s.name.capitalized))
                 }
                 .font(.subheadline)
             }
@@ -300,10 +357,12 @@ private struct PlanView: View {
                 HStack {
                     Text(o.name).foregroundColor(.white)
                     Spacer()
-                    Text("\(o.amount.formatted()) \(plan.currency)").foregroundColor(.appTextSecondary)
-                    Button(role: .destructive) { Task { await viewModel.deleteObligation(o) } } label: {
+                    Text(Money(amount: o.amount, currency: plan.currency).formatted).foregroundColor(.appTextSecondary)
+                    Button(role: .destructive) { pendingDeletion = .obligation(o) } label: {
                         Image(systemName: "trash")
                     }.tint(.appTextSecondary)
+                    .disabled(viewModel.isLoading)
+                    .accessibilityLabel(String(format: "delete_named_format".localized, o.name))
                 }
                 .font(.subheadline)
             }
@@ -316,6 +375,8 @@ private struct PlanView: View {
                 Text("Goals".localized).font(.headline).foregroundColor(.white)
                 Spacer()
                 Button { showingGoalSheet = true } label: { Image(systemName: "plus.circle.fill") }.tint(.appAccent)
+                    .disabled(viewModel.isLoading)
+                    .accessibilityLabel("Add goal".localized)
             }
             if plan.goals.isEmpty {
                 Text("Saving for a vacation or a gadget? Add a goal or tell the advisor in chat.".localized)
@@ -326,38 +387,61 @@ private struct PlanView: View {
                     HStack {
                         Text(g.name).foregroundColor(.white)
                         Spacer()
-                        Text("\(g.savedAmount.formatted()) / \(g.targetAmount.formatted()) \(plan.currency)")
+                        Text("\(Money(amount: g.savedAmount, currency: plan.currency).formatted) / \(Money(amount: g.targetAmount, currency: plan.currency).formatted)")
                             .foregroundColor(.appTextSecondary)
                     }
                     ProgressView(value: g.progress).tint(.appAccent)
-                    Text(String(format: "Set aside_format".localized, g.monthlyContribution.formatted(), plan.currency))
+                    Text(String(format: "Set aside_format".localized, Money(amount: g.monthlyContribution, currency: plan.currency).formatted))
                         .font(.footnote).foregroundColor(.appTextSecondary)
                     if let date = g.realisticDate {
-                        Label(String(format: "Forecast_format".localized, date),
+                        Label(String(format: "Forecast_format".localized, Self.displayDate(date)),
                               systemImage: g.onPace == false ? "exclamationmark.triangle" : "chart.line.uptrend.xyaxis")
                             .font(.footnote)
                             .foregroundColor(g.onPace == false ? .appAccent : .appTextSecondary)
                     } else if plan.avgMonthlySurplus != nil, g.progress < 1 {
                         Label("No savings pace yet".localized, systemImage: "exclamationmark.triangle")
                             .font(.footnote).foregroundColor(.appAccent)
+                    } else if g.progress < 1 {
+                        // No transaction history yet: the realistic forecast is unknown, so show the
+                        // planned date instead of nothing and say when the real one will appear.
+                        if g.feasible, let planned = g.achievableBy {
+                            Label(String(format: "Planned forecast_format".localized, Self.displayDate(planned)),
+                                  systemImage: "calendar")
+                                .font(.footnote).foregroundColor(.appTextSecondary)
+                        }
+                        Text("Realistic forecast needs history".localized)
+                            .font(.caption2).foregroundColor(.appTextSecondary)
                     }
                     if !g.feasible, let by = g.achievableBy {
-                        Text(String(format: "Reached by_format".localized, by))
+                        Text(String(format: "Reached by_format".localized, Self.displayDate(by)))
                             .font(.footnote).foregroundColor(.appAccent)
                     }
                     HStack {
                         Button("Add to goal".localized) { contributionAmount = ""; contributingGoal = g }
                             .font(.footnote).tint(.appAccent)
                         Spacer()
-                        Button(role: .destructive) { Task { await viewModel.deleteGoal(g) } } label: {
+                        Button(role: .destructive) { pendingDeletion = .goal(g) } label: {
                             Image(systemName: "trash")
                         }.tint(.appTextSecondary)
+                        .disabled(viewModel.isLoading)
+                        .accessibilityLabel(String(format: "delete_named_format".localized, g.name))
                     }
                 }
                 .font(.subheadline)
                 .padding(.vertical, 4)
             }
         }
+    }
+}
+
+private extension PlanView {
+    /// The API sends plain "yyyy-MM-dd" dates; show them in the app language (e.g. "24 січ. 2027 р.").
+    static func displayDate(_ iso: String) -> String {
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let date = parser.date(from: iso) else { return iso }
+        return date.formatted(date: .abbreviated, time: .omitted)
     }
 }
 
@@ -379,6 +463,8 @@ private struct AddGoalSheet: View {
                     DatePicker("Deadline".localized, selection: $deadline, in: Date().addingTimeInterval(86400)..., displayedComponents: .date)
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.appBackground)
             .navigationTitle("New goal".localized)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -409,7 +495,7 @@ private struct PurchaseCheckView: View {
 
                 ScrollView {
                     VStack(spacing: 20) {
-                        Text("Enter the price of something you want to buy and see how it affects your monthly 'wants' budget.".localized)
+                        Text("Enter the price of something you want to buy and see how it changes your daily limit and what's left for the month.".localized)
                             .font(.subheadline)
                             .foregroundColor(.appTextSecondary)
                             .multilineTextAlignment(.center)
@@ -512,9 +598,9 @@ private struct PurchaseResultCard: View {
 
             Divider().background(Color.appBorder)
 
-            row("Daily limit now".localized, "\(result.dailyBefore.amount.formatted()) \(result.dailyBefore.currency)")
-            row("Daily limit after".localized, "\(result.dailyAfter.amount.formatted()) \(result.dailyAfter.currency)")
-            row("Wants left after".localized, "\(result.remainingWantsAfter.amount.formatted()) \(result.remainingWantsAfter.currency)")
+            row("Daily limit now".localized, result.dailyBefore.formatted)
+            row("Daily limit after".localized, result.dailyAfter.formatted)
+            row("Left for the month after".localized, result.remainingWantsAfter.formatted)
             row("Days left".localized, "\(result.daysLeft)")
         }
         .padding()
@@ -542,6 +628,9 @@ private struct PurchaseResultCard: View {
 /// Simulates a network round-trip with a canned answer — used only by
 /// SwiftUI Previews so they don't require a live backend.
 final class MockGetAIAdviceUseCase: GetAIAdviceUseCaseProtocol {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     func execute(query: String) async throws -> AIAdviceResponse {
         try await Task.sleep(nanoseconds: 500_000_000)
         return AIAdviceResponse(

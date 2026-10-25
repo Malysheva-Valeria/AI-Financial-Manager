@@ -37,9 +37,9 @@ enum BudgetCategory: String, Codable, CaseIterable {
     /// Human-readable display name
     var displayName: String {
         switch self {
-        case .needs: return "Needs"
-        case .wants: return "Wants"
-        case .savings: return "Savings"
+        case .needs: return "Needs".localized
+        case .wants: return "Wants".localized
+        case .savings: return "Savings".localized
         }
     }
     

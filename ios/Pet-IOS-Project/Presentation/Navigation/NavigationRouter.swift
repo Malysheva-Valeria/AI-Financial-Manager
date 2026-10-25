@@ -16,6 +16,9 @@ enum AuthRoute: Hashable {
 
 @MainActor
 final class NavigationRouter: ObservableObject {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     @Published var authPath = NavigationPath()
 
     func goToRegister() {

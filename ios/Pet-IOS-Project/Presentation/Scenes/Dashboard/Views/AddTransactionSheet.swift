@@ -40,7 +40,8 @@ struct AddTransactionView: View {
                         // Amount Input
                         VStack(spacing: 8) {
                             TextField("0", text: $viewModel.amount)
-                                .font(.system(size: 48, weight: .bold))
+                                .font(.system(.largeTitle, design: .rounded).weight(.bold))
+                    .minimumScaleFactor(0.4).lineLimit(1)
                                 .foregroundColor(.appTextPrimary)
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.center)
@@ -85,6 +86,12 @@ struct AddTransactionView: View {
                             TextField("Add note", text: $viewModel.description)
                                 .textFieldStyle(DarkTextFieldStyle())
                                 .padding(.horizontal)
+                                // Cap at the API limit instead of failing on Save with a raw 422.
+                                .onChange(of: viewModel.description) { _, text in
+                                    if text.count > Transaction.maxDescriptionLength {
+                                        viewModel.description = String(text.prefix(Transaction.maxDescriptionLength))
+                                    }
+                                }
                         }
                         
                         // Payment method
@@ -109,7 +116,7 @@ struct AddTransactionView: View {
                                 .foregroundColor(.appTextSecondary)
                                 .padding(.horizontal)
                             
-                            DatePicker("", selection: $viewModel.transactionDate, displayedComponents: .date)
+                            DatePicker("", selection: $viewModel.transactionDate, in: ...viewModel.latestAllowedDate, displayedComponents: .date)
                                 .datePickerStyle(.compact)
                                 .colorScheme(.dark)
                                 .padding()
@@ -125,7 +132,7 @@ struct AddTransactionView: View {
                         // Error Message
                         if let error = viewModel.errorMessage {
                             Text(error)
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundColor(.appError)
                                 .padding(.horizontal)
                         }
@@ -163,11 +170,13 @@ struct AddTransactionView: View {
                         Image(systemName: "xmark")
                             .foregroundColor(.appTextSecondary)
                     }
+                    .accessibilityLabel("Close".localized)
                 }
             }
             .toolbarBackground(Color.appSurface, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
         }
+        .scrollDismissesKeyboard(.interactively)
         .onAppear {
             amountFieldFocused = true
         }
@@ -216,7 +225,7 @@ struct CategoryButton: View {
                 Image(systemName: category.icon)
                     .font(.title2)
                 
-                Text(category.ukrainianName)
+                Text(category.localizedName)
                     .font(.caption)
                     .fontWeight(.medium)
                     .lineLimit(1)

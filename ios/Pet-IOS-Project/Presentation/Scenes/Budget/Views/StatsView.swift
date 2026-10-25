@@ -22,15 +22,20 @@ struct StatsView: View {
                         monthSwitcher
 
                         if let error = viewModel.errorMessage {
-                            Text(error).font(.footnote).foregroundColor(.red)
+                            InlineErrorBanner(message: error) { await viewModel.retrySummary() }
                         }
 
                         if viewModel.isLoading && viewModel.summary == nil {
                             ProgressView().tint(.appAccent).padding(.top, 40)
                         } else if let summary = viewModel.summary, viewModel.hasData {
-                            totals(summary)
-                            categories(summary)
-                            dailyChart(summary)
+                            VStack(spacing: 16) {
+                                totals(summary)
+                                categories(summary)
+                                dailyChart(summary)
+                            }
+                            .opacity(viewModel.isLoadingMonth ? 0.4 : 1)
+                        } else if viewModel.isLoadingMonth {
+                            ProgressView().tint(.appAccent).padding(.top, 40)
                         } else if viewModel.errorMessage == nil {
                             Text("No transactions this month.".localized)
                                 .foregroundColor(.appTextSecondary)
@@ -57,6 +62,28 @@ struct StatsView: View {
         .task { await viewModel.load() }
     }
 
+    // MARK: Formatting
+
+    /// Same currency format as the rest of the app ("245,00 ₴"), instead of a bare "245".
+    static func money(_ value: Double, currency: String = "UAH") -> String {
+        Money(amount: Decimal(string: String(format: "%.2f", value)) ?? 0, currency: currency).formatted
+    }
+
+    /// "Жовтень 2026 р." — the standalone month name is lowercase in Ukrainian formatting.
+    static func monthTitle(_ date: Date) -> String {
+        let text = date.formatted(.dateTime.month(.wide).year())
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    /// "2026-10-01" → "Жовтень 2026 р."
+    static func periodTitle(_ isoDay: String) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        f.locale = Locale(identifier: "en_US_POSIX")
+        guard let date = f.date(from: String(isoDay.prefix(10))) else { return String(isoDay.prefix(7)) }
+        return monthTitle(date)
+    }
+
     // MARK: Pieces
 
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -71,11 +98,19 @@ struct StatsView: View {
     private var monthSwitcher: some View {
         HStack {
             Button { Task { await viewModel.previousMonth() } } label: { Image(systemName: "chevron.left") }
+                .accessibilityLabel("Previous month".localized)
             Spacer()
-            Text(viewModel.month.formatted(.dateTime.month(.wide).year()))
-                .font(.headline).foregroundColor(.white)
+            HStack(spacing: 8) {
+                Text(Self.monthTitle(viewModel.month))
+                    .font(.headline).foregroundColor(.white)
+                if viewModel.isLoadingMonth {
+                    ProgressView().controlSize(.small).tint(.appAccent)
+                        .accessibilityLabel("Loading".localized)
+                }
+            }
             Spacer()
             Button { Task { await viewModel.nextMonth() } } label: { Image(systemName: "chevron.right") }
+                .accessibilityLabel("Next month".localized)
                 .disabled(!viewModel.canGoForward)
         }
         .tint(.appAccent)
@@ -94,7 +129,7 @@ struct StatsView: View {
         HStack {
             Text(label).foregroundColor(.appTextSecondary)
             Spacer()
-            Text(value.formatted(.number.precision(.fractionLength(0))))
+            Text(Self.money(value))
                 .foregroundColor(.white)
                 .fontWeight(emphasized ? .bold : .regular)
         }
@@ -130,6 +165,11 @@ struct StatsView: View {
                 )
                 .foregroundStyle(Color.appAccent)
             }
+            // With a bar for every day the labels collapsed into "…": label the 1st and every 5th.
+            .chartXAxis {
+                AxisMarks(values: s.daily.map { String($0.date.suffix(2)) }
+                    .filter { Int($0).map { $0 == 1 || $0 % 5 == 0 } ?? false })
+            }
             .frame(height: 160)
         }
     }
@@ -139,9 +179,9 @@ struct StatsView: View {
             Text("Budget history".localized).font(.headline).foregroundColor(.white)
             ForEach(viewModel.history) { item in
                 HStack {
-                    Text(String(item.periodStart.prefix(7))).foregroundColor(.appTextSecondary)
+                    Text(Self.periodTitle(item.periodStart)).foregroundColor(.appTextSecondary)
                     Spacer()
-                    Text("\(item.monthlyIncome.formatted(.number.precision(.fractionLength(0)))) \(item.currency)")
+                    Text(Self.money(item.monthlyIncome, currency: item.currency))
                         .foregroundColor(.white)
                 }
                 .font(.subheadline)

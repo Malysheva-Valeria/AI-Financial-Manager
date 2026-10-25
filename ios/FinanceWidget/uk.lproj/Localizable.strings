@@ -2,3 +2,6 @@
 "Open the app to set up your budget" = "Відкрийте застосунок, щоб налаштувати бюджет";
 "Daily allowance" = "Денний ліміт";
 "How much you can safely spend today." = "Скільки можна безпечно витратити сьогодні.";
+"%lld days left" = "Залишилось днів: %lld";
+"Left this month: %@" = "Залишок на місяць: %@";
+"After bills and goals" = "Після платежів і цілей";

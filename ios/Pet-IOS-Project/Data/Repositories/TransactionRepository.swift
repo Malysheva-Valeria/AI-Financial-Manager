@@ -8,6 +8,9 @@
 import Foundation
 
 class TransactionRepository: TransactionRepositoryProtocol {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     private let endpoint: TransactionEndpointProtocol
 
     init() {
@@ -29,8 +32,8 @@ class TransactionRepository: TransactionRepositoryProtocol {
         return response.items.compactMap { $0.toDomain() }
     }
 
-    func create(_ transaction: Transaction) async throws -> Transaction {
-        let dto = try await endpoint.createTransaction(transaction)
+    func create(_ transaction: Transaction, idempotencyKey: String?) async throws -> Transaction {
+        let dto = try await endpoint.createTransaction(transaction, idempotencyKey: idempotencyKey)
         guard let created = dto.toDomain() else {
             throw NetworkError.decodingError(NSError(domain: "TransactionRepository", code: 0))
         }

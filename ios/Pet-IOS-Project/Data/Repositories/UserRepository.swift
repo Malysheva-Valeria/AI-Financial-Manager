@@ -9,6 +9,9 @@
 import Foundation
 
 class UserRepository: UserRepositoryProtocol {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     private let endpoint: UserEndpoint
 
     init() {
@@ -28,8 +31,14 @@ class UserRepository: UserRepositoryProtocol {
             id: dto.id,
             email: dto.email,
             trackingMode: mode,
-            createdAt: parseDate(dto.createdAt)
+            createdAt: parseDate(dto.createdAt),
+            cashReminderEnabled: dto.cashReminderEnabled ?? false
         )
+    }
+
+    func updateCashReminder(enabled: Bool) async throws -> Bool {
+        let dto = try await endpoint.updateCashReminder(enabled: enabled)
+        return dto.cashReminderEnabled ?? enabled
     }
 
     func updateSettings(trackingMode: TrackingMode, monobankToken: String?) async throws {

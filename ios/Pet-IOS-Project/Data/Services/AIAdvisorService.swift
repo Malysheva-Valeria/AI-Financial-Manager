@@ -9,6 +9,9 @@
 import Foundation
 
 class AIAdvisorService: AIAdvisorProtocol {
+    // Not hopped to the main actor: with default MainActor isolation, nested isolated
+    // deinits aborted at teardown outside a task (see TeardownOutsideTaskTests).
+    nonisolated deinit {}
     private let endpoint: AdvisorEndpointProtocol
 
     init() {

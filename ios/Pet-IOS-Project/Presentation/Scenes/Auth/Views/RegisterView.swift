@@ -9,6 +9,9 @@ struct RegisterView: View {
     @StateObject private var viewModel = RegisterViewModel()
     @EnvironmentObject var coordinator: AppCoordinator
     @Environment(\.dismiss) private var dismiss
+    /// Return walks through the fields and submits from the last one (the button is under the keyboard).
+    private enum Field { case email, password, confirm }
+    @FocusState private var focused: Field?
 
     var body: some View {
         ZStack {
@@ -37,6 +40,10 @@ struct RegisterView: View {
                             TextField("", text: $viewModel.email)
                                 .textFieldStyle(DarkTextFieldStyle())
                                 .keyboardType(.emailAddress)
+                                .textContentType(.username)
+                                .submitLabel(.next)
+                                .focused($focused, equals: .email)
+                                .onSubmit { focused = .password }
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                         }
@@ -47,6 +54,10 @@ struct RegisterView: View {
                                 .foregroundColor(.appTextSecondary)
                             SecureField("", text: $viewModel.password)
                                 .textFieldStyle(DarkTextFieldStyle())
+                                .textContentType(.newPassword)
+                                .submitLabel(.next)
+                                .focused($focused, equals: .password)
+                                .onSubmit { focused = .confirm }
                         }
 
                         VStack(alignment: .leading, spacing: 8) {
@@ -55,6 +66,13 @@ struct RegisterView: View {
                                 .foregroundColor(.appTextSecondary)
                             SecureField("", text: $viewModel.confirmPassword)
                                 .textFieldStyle(DarkTextFieldStyle())
+                                .textContentType(.newPassword)
+                                .submitLabel(.join)
+                                .focused($focused, equals: .confirm)
+                                .onSubmit {
+                                    guard viewModel.isFormValid, !viewModel.isLoading else { return }
+                                    Task { await viewModel.register() }
+                                }
                             if let error = viewModel.passwordError {
                                 Text(error)
                                     .font(.caption)
@@ -104,6 +122,9 @@ struct RegisterView: View {
 
                     Spacer(minLength: 40)
                 }
+                // On iPad the form stretched across the whole screen; keep a readable width.
+                .frame(maxWidth: 480)
+                .frame(maxWidth: .infinity)
             }
         }
         .navigationBarTitleDisplayMode(.inline)

@@ -124,7 +124,7 @@
 
 /* MARK: - Purchase check */
 "Can I afford it?" = "Can I afford it?";
-"Enter the price of something you want to buy and see how it affects your monthly 'wants' budget." = "Enter the price of something you want to buy and see how it affects your monthly 'wants' budget.";
+"Enter the price of something you want to buy and see how it changes your daily limit and what's left for the month." = "Enter the price of something you want to buy and see how it changes your daily limit and what's left for the month.";
 "Amount" = "Amount";
 "Check" = "Check";
 "Go ahead" = "Go ahead";
@@ -135,14 +135,13 @@
 "This is more than your remaining 'wants' budget for the month." = "This is more than your remaining 'wants' budget for the month.";
 "Daily limit now" = "Daily limit now";
 "Daily limit after" = "Daily limit after";
-"Wants left after" = "Wants left after";
 "Days left" = "Days left";
 "Create a budget first to check purchases." = "Create a budget first to check purchases.";
 
 /* MARK: - Personal plan */
-"Daily allowance_format" = "Daily allowance: %@ %@";
-"Days left_format" = "%d days left · %@ %@ left this month";
-"Set aside_format" = "Set aside %@ %@ per month";
+"Daily allowance_format" = "Daily allowance: %@";
+"Days left_format" = "%d days left · %@ left this month";
+"Set aside_format" = "Set aside %@ per month";
 "Reached by_format" = "At this pace the goal is reached by %@";
 "My plan" = "My plan";
 "Create a budget first to build your plan." = "Create a budget first to build your plan.";
@@ -174,7 +173,6 @@
 "Card" = "Card";
 "Cash on hand_format" = "About %@ %@ in your cash wallet";
 "Cash unlogged_format" = "About %@ %@ of withdrawn cash is not logged and is assumed spent. Tell the advisor what it went on.";
-"Based on your plan" = "Based on your plan";
 
 /* MARK: - Statistics */
 "Statistics" = "Statistics";
@@ -193,3 +191,121 @@
 "Imported from your bank: amount and date can't be changed." = "Imported from your bank: amount and date can't be changed.";
 "Could not save changes" = "Could not save changes";
 "Description" = "Description";
+
+/* Registration validation */
+"Passwords don't match" = "Passwords don't match";
+"At least 8 characters required" = "At least 8 characters required";
+"Must include an uppercase letter" = "Must include an uppercase letter";
+"Must include a digit" = "Must include a digit";
+"Please fill all required fields correctly" = "Please fill all required fields correctly";
+"Registration failed. Please try again." = "Registration failed. Please try again.";
+
+/* Login errors */
+"Invalid email or password" = "Invalid email or password";
+"Login failed. Please try again." = "Login failed. Please try again.";
+"Please enter a valid email and password" = "Please enter a valid email and password";
+
+/* Bank sync */
+"Imported 1 new transaction" = "Imported 1 new transaction";
+"Imported %d new transactions" = "Imported %d new transactions";
+"Already up to date" = "Already up to date";
+"Sync failed" = "Sync failed";
+
+/* Categories, tracking modes, filters, advisor greeting */
+"Housing" = "Housing";
+"Food" = "Food";
+"Utilities" = "Utilities";
+"Entertainment" = "Entertainment";
+"Dining Out" = "Dining Out";
+"Groceries" = "Groceries";
+"Transport" = "Transport";
+"Automatic (Monobank)" = "Automatic (Monobank)";
+"Transactions sync automatically from your Monobank account" = "Transactions sync automatically from your Monobank account";
+"Add transactions manually. Full privacy, no bank connection" = "Add transactions manually. Full privacy, no bank connection";
+"Bank connection required" = "Bank connection required";
+"Maximum privacy" = "Maximum privacy";
+"All" = "All";
+"Hi! I'm your AI financial advisor. Ask me about purchases or spending decisions!" = "Hi! I'm your AI financial advisor. Ask me about purchases or spending decisions!";
+
+/* Goal forecast without history */
+"Planned forecast_format" = "On plan you reach it by %@";
+"Realistic forecast needs history" = "A realistic forecast at your own pace appears once there is income and spending history (about a month).";
+
+/* Amount validation */
+"Amount is too large" = "Amount is too large: the maximum is 99,999,999.99";
+"Please enter valid amount" = "Please enter a valid amount";
+
+"Enter a valid income amount" = "Enter a valid income amount";
+
+/* Network errors */
+"Something went wrong. Please try again." = "Something went wrong. Please try again.";
+"Unexpected response from the server. Please try again." = "Unexpected response from the server. Please try again.";
+"Server error. Please try again later" = "Server error. Please try again later";
+"Your session has expired. Please log in again." = "Your session has expired. Please log in again.";
+"Network error. Check your connection and try again." = "Network error. Check your connection and try again.";
+"No internet connection. Check your network and try again." = "No internet connection. Check your network and try again.";
+"The server is taking too long to respond. Please try again." = "The server is taking too long to respond. Please try again.";
+"Too many requests. Try again in %d s." = "Too many requests. Try again in %d s.";
+"Too many requests. Please wait a moment and try again." = "Too many requests. Please wait a moment and try again.";
+
+/* Cash reminder */
+"Cash spending" = "Cash spending";
+"Don't forget to log today's cash expenses." = "Don't forget to log today's cash expenses.";
+"Allow notifications for this app in iOS Settings to get the reminder." = "Allow notifications for this app in iOS Settings to get the reminder.";
+"Couldn't save the reminder: %@" = "Couldn't save the reminder: %@";
+"Every day at 21:00 while you track manually." = "Every day at 21:00 while you track manually.";
+"Failed to save. Please try again." = "Failed to save. Please try again.";
+
+/* Errors, empty states (l10n sweep) */
+"Invalid email format" = "Invalid email format";
+"Password must be at least 6 characters" = "Password must be at least 6 characters";
+"All fields are required" = "All fields are required";
+"Biometric Authentication" = "Biometric Authentication";
+"Unlock %@ to access your finances" = "Unlock %@ to access your finances";
+"Could not load transactions" = "Could not load transactions";
+"Could not delete transaction" = "Could not delete transaction";
+"Couldn't load safe-to-spend. Please try again." = "Couldn't load safe-to-spend. Please try again.";
+"Couldn't load your budget. Please try again." = "Couldn't load your budget. Please try again.";
+"Couldn't load transactions. Please try again." = "Couldn't load transactions. Please try again.";
+"Could not load budget" = "Could not load budget";
+"Please enter your Monobank token" = "Please enter your Monobank token";
+"Failed to save settings. Please try again." = "Failed to save settings. Please try again.";
+"Sorry, I couldn't process your request. Please try again." = "Sorry, I couldn't process your request. Please try again.";
+"Filter" = "Filter";
+
+/* Transaction list */
+"Delete this transaction?" = "Delete this transaction?";
+"delete_transaction_message_format" = "“%@” for %@ will be deleted permanently.";
+"Retry" = "Retry";
+
+/* Settings / Monobank */
+"Couldn't load your profile." = "Couldn't load your profile.";
+"monobank_invalid_token" = "This Monobank token is not valid. Copy it again from api.monobank.ua.";
+"Monobank connected" = "Monobank connected";
+"Saving in manual mode disconnects Monobank." = "Saving in manual mode disconnects Monobank.";
+"New Monobank token (optional)" = "New Monobank token (optional)";
+"Saved" = "Saved";
+
+/* Plan */
+"delete_plan_item_format" = "Delete “%@”?";
+"add_named_format" = "Add “%@”";
+"delete_named_format" = "Delete “%@”";
+"Add goal" = "Add goal";
+"Loading" = "Loading";
+
+/* Accessibility */
+"Send" = "Send";
+"Previous month" = "Previous month";
+"Next month" = "Next month";
+"Add transaction" = "Add transaction";
+
+/* Run 4 */
+"The date cannot be in the future." = "The date cannot be in the future.";
+"Could not load statistics." = "Could not load statistics.";
+"The server didn't answer in time. The transaction may already be saved — save again, it won't be duplicated." = "The server didn't answer in time. The transaction may already be saved — save again, it won't be duplicated.";
+"Log in with password" = "Log in with password";
+"After bills and goals" = "After bills and goal contributions";
+"Left for the month after" = "Left for the month after";
+"Confirm with %@ to turn on the lock" = "Confirm with %@ to turn on the lock";
+"%@ check failed. The lock stays off." = "%@ check failed. The lock stays off.";
+"Send message" = "Send message";
