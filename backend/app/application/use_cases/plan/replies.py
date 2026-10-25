@@ -11,7 +11,7 @@ def money(value: float, currency: str) -> str:
     """12345.6 -> '12 345,60 ₴'; whole sums drop the kopecks ('24 568 ₴'), like the app and /plan/ show them."""
     sign = "₴" if currency == "UAH" else currency
     text = f"{value:,.0f}" if round(value, 2) == round(value) else f"{value:,.2f}"
-    return text.replace(",", "\u202f").replace(".", ",") + f"\u00a0{sign}"
+    return text.replace(",", "\u00a0").replace(".", ",") + f"\u00a0{sign}"
 
 
 def purchase_amount(message: str) -> float | None:

@@ -5,11 +5,11 @@ PLAN = {"currency": "UAH", "status": "OK", "remaining_pool": 24568.0, "daily_all
 
 
 def test_money_groups_thousands_without_decimals():
-    assert money(24568.0, "UAH") == "24 568 ₴"
+    assert money(24568.0, "UAH") == "24 568 ₴"
 
 
 def test_money_keeps_kopecks_when_present():
-    assert money(3509.71, "UAH") == "3\u202f509,71\u00a0₴"
+    assert money(3509.71, "UAH") == "3\u00a0509,71\u00a0₴"
 
 
 def test_purchase_amount_detected_only_for_buy_questions():
@@ -33,7 +33,7 @@ def test_placeholder_expense_name_is_not_quoted():
 
 def test_buddy_tone_roasts_but_keeps_the_verdict():
     reply = fallback_reply("Чи можу купити ноутбук за 30000 грн?", {**PLAN, "tone": "BUDDY"}, [], [])
-    assert "Ти серйозно" in reply and "24 568" in reply
+    assert "Ти серйозно" in reply and "24 568" in reply
 
 
 def test_verdict_text_has_every_verdict_tone_and_language():
