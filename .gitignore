@@ -90,3 +90,8 @@ xcuserdata/
 *.pem
 *.key
 secrets/
+# Local-only
+.idea/
+.claude/
+.DS_Store
+docs/internal/
