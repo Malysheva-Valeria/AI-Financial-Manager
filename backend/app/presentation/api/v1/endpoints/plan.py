@@ -104,6 +104,6 @@ def plan_chat(
     and answers (what to buy, where to save, how much to set aside, daily allowance).
     """
     try:
-        return service.chat(current_user.id, body.message)
+        return service.chat(current_user.id, body.message, current_user.advisor_tone)
     except NoActiveBudget:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=_NO_BUDGET)

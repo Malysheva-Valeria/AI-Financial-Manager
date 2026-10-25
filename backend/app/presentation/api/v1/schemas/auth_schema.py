@@ -49,6 +49,7 @@ class UserResponse(BaseModel):
     email: EmailStr
     tracking_mode: str 
     cash_reminder_enabled: bool = False
+    advisor_tone: str = "ACCOUNTANT"
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

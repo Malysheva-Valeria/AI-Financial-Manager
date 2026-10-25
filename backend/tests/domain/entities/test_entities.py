@@ -58,7 +58,7 @@ class TestTransaction:
         tx = _tx(description="  Coffee  ", currency="uah", amount=-12.5)
         assert (tx.description, tx.currency, tx.amount) == ("Coffee", "UAH", Decimal("-12.5"))
 
-    @pytest.mark.parametrize("kwargs", [{"amount": 0}, {"description": "   "}, {"currency": "UA"}])
+    @pytest.mark.parametrize("kwargs", [{"amount": 0}, {"currency": "UA"}])
     def test_invalid_values_are_rejected(self, kwargs):
         with pytest.raises(ValueError):
             _tx(**kwargs)
@@ -175,3 +175,12 @@ class TestDatabaseLimits:
         with pytest.raises(DomainValidationError):
             goal.contribute(Decimal("5"))
         assert goal.saved_amount == Decimal("9999999999")
+
+
+def test_transaction_allows_empty_description():
+    """Rows written before descriptions were validated must still load."""
+    from app.domain.entities import Transaction
+    from app.domain.value_objects import BudgetCategory, TransactionType
+    tx = Transaction(user_id=1, amount=10, description="  ", category=BudgetCategory.NEEDS,
+                     transaction_type=TransactionType.EXPENSE)
+    assert tx.description == ""

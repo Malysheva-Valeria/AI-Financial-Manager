@@ -1,4 +1,3 @@
-from datetime import date
 from typing import Optional
 
 from sqlmodel import select
@@ -8,6 +7,7 @@ from app.domain.interfaces.repositories import IBudgetRepository
 from app.infrastructure.persistence.budget_model import BudgetModel
 from app.infrastructure.persistence.mappers import to_entity
 from app.infrastructure.repositories._base import SQLAlchemyRepository
+from app.shared.helpers import today as local_today
 
 
 class SQLAlchemyBudgetRepository(SQLAlchemyRepository, IBudgetRepository):
@@ -15,7 +15,7 @@ class SQLAlchemyBudgetRepository(SQLAlchemyRepository, IBudgetRepository):
         return self._insert(budget, BudgetModel)
 
     def get_current(self, user_id: int) -> Optional[Budget]:
-        today = date.today()
+        today = local_today()
         statement = (
             select(BudgetModel)
             .where(BudgetModel.user_id == user_id)

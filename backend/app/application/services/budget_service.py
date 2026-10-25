@@ -1,5 +1,5 @@
 import structlog
-from typing import Optional
+from typing import Callable, Optional
 
 from app.domain.interfaces.repositories import IBudgetRepository, ITransactionRepository
 from app.domain.interfaces.unit_of_work import IUnitOfWork
@@ -21,12 +21,13 @@ class BudgetService:
         transaction_repo: ITransactionRepository,
         *,
         uow: IUnitOfWork,
+        get_plan: Callable[[int], Optional[dict]],
     ):
         self.uow = uow
         self.budget_repo = budget_repo
         self.transaction_repo = transaction_repo
         self._create_uc = CreateBudgetUseCase(budget_repo)
-        self._safe_spend_uc = CalculateSafeSpendUseCase(budget_repo, transaction_repo)
+        self._safe_spend_uc = CalculateSafeSpendUseCase(get_plan)
 
     def create_budget(self, user_id: int, dto: CreateBudgetDTO) -> Budget:
         with self.uow.transaction():

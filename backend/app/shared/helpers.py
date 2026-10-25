@@ -1,6 +1,22 @@
 """Small pure helpers used by several layers (no I/O, no framework)."""
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+_timezone = ZoneInfo("Europe/Kyiv")
+
+
+def set_timezone(name: str) -> None:
+    """The calendar the app's dates ("today", days left) follow; set once at startup."""
+    global _timezone
+    _timezone = ZoneInfo(name)
+
+
+def today() -> date:
+    """Today in the app's timezone. The server runs in UTC, so date.today() is
+    yesterday for users between midnight and 02:00-03:00 local time."""
+    return datetime.now(_timezone).date()
+
 
 _CYRILLIC = re.compile(r"[а-яіїєґА-ЯІЇЄҐ]")
 

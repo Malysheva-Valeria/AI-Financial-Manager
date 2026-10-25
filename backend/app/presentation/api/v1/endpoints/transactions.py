@@ -1,6 +1,6 @@
-from typing import Any
+from typing import Any, Optional
 from datetime import date, datetime, timezone
-from fastapi import APIRouter, Depends, Query, HTTPException, status, Response
+from fastapi import APIRouter, Depends, Header, Query, HTTPException, status, Response
 
 from app.application.dto.transaction_dto import CreateTransactionDTO, UpdateTransactionDTO
 from app.domain.entities import User
@@ -24,10 +24,16 @@ router = APIRouter()
 @router.post("/", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
 async def create_transaction(
     transaction_in: TransactionCreate,
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key", min_length=8, max_length=64,
+                                            pattern=r"^[A-Za-z0-9_-]+$"),
     current_user: User = Depends(get_current_user),
     service: TransactionService = Depends(get_transaction_service),
 ) -> Any:
-    """Create a new transaction. Category is auto-predicted by AI if not provided."""
+    """Create a new transaction. Category is auto-predicted by AI if not provided.
+
+    Send an `Idempotency-Key` header (any unique string) to make retries safe: a repeated
+    key returns the transaction created by the first request instead of a duplicate.
+    """
     dto = CreateTransactionDTO(
         amount=transaction_in.amount,
         description=transaction_in.description,
@@ -37,6 +43,8 @@ async def create_transaction(
         source=transaction_in.source,
         payment_method=transaction_in.payment_method,
         transaction_date=transaction_in.transaction_date,
+        idempotency_key=idempotency_key,
+        subcategory=transaction_in.subcategory,
     )
     return TransactionResponse.from_entity(await service.create_transaction(user_id=current_user.id, dto=dto))
 
@@ -45,12 +53,18 @@ async def create_transaction(
 async def list_transactions(
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
+    start_date: Optional[date] = Query(None, description="First transaction date (inclusive)"),
+    end_date: Optional[date] = Query(None, description="Last transaction date (inclusive)"),
     current_user: User = Depends(get_current_user),
     service: TransactionService = Depends(get_transaction_service),
 ) -> Any:
-    """Retrieve paginated transactions for the current user."""
+    """Retrieve paginated transactions for the current user, newest first."""
+    if start_date and end_date and end_date < start_date:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="end_date must not be before start_date")
     return PaginatedTransactionResponse.from_page(
-        await service.get_user_transactions(user_id=current_user.id, page=page, per_page=per_page)
+        await service.get_user_transactions(
+            user_id=current_user.id, page=page, per_page=per_page, start=start_date, end=end_date
+        )
     )
 
 
@@ -135,6 +149,7 @@ async def update_transaction(
         category=transaction_in.category,
         payment_method=transaction_in.payment_method,
         transaction_date=transaction_in.transaction_date,
+        subcategory=transaction_in.subcategory,
     )
     updated = await service.update_transaction(transaction_id, current_user.id, dto)
     if not updated:

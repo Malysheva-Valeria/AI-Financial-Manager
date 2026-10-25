@@ -12,10 +12,13 @@ from typing import Dict
 
 from app.core import engine, settings
 from app.infrastructure.rate_limit.factory import create_rate_limiter
+from app.infrastructure.security.jwt_handler import JwtTokenService
 from app.presentation.middleware.error_handler import register_exception_handlers
 from app.presentation.middleware.logging_middleware import RequestLoggingMiddleware
 from app.presentation.middleware.rate_limiter import RateLimitMiddleware
 from app.presentation.api.v1.router import api_router
+from app.presentation.api.dependencies import get_ai_service
+from app.shared.helpers import set_timezone
 from app.shared.logger import configure_logging
 
 configure_logging(settings.debug)
@@ -42,6 +45,7 @@ async def lifespan(app: FastAPI):
     Replaces deprecated @app.on_event decorators.
     """
     # Startup
+    set_timezone(settings.app_timezone)
     logger.info(
         "application_startup",
         app_name=settings.app_name,
@@ -52,6 +56,12 @@ async def lifespan(app: FastAPI):
     # Initialize database connection (will be done in Alembic migrations)
     # For now, just log that we're ready
     logger.info("database_connection_ready", db_host=settings.db_host)
+
+    # Pay the cold-start cost (AI client, imports) now instead of on the first user request.
+    try:
+        get_ai_service()
+    except Exception as exc:  # the app still works without AI
+        logger.warning("ai_warmup_failed", error=str(exc))
 
     yield
 
@@ -82,6 +92,7 @@ if settings.rate_limit_enabled:
         # Never throttle the bank's webhook deliveries (a dropped one is a lost transaction) or health checks
         exempt_prefixes=(f"{API_PREFIX}/webhooks", "/health"),
         limiter=create_rate_limiter(),
+        identify_user=JwtTokenService().decode_access_token,
     )
 
 app.add_middleware(RequestLoggingMiddleware)

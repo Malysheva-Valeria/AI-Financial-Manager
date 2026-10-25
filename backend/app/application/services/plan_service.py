@@ -21,7 +21,7 @@ from app.domain.interfaces.repositories import (
     IPlanRepository,
     ITransactionRepository,
 )
-from app.shared.helpers import clip
+from app.shared.helpers import clip, today as local_today
 from app.domain.entities import Goal, Obligation, Transaction
 from app.domain.value_objects.money import MAX_AMOUNT, MAX_GOAL_AMOUNT, Money
 from app.domain.value_objects.budget_category import BudgetCategory
@@ -71,7 +71,7 @@ class PlanService:
     # ------------------------------------------------------------------ plan
 
     def get_plan(self, user_id: int, today: Optional[date] = None, exclude_tx_id: Optional[int] = None) -> dict:
-        today = today or date.today()
+        today = today or local_today()
         budget = self.budget_repo.get_current(user_id)
         if not budget:
             raise NoActiveBudget()
@@ -138,7 +138,7 @@ class PlanService:
         saved = Decimal(str(saved_amount or 0))
         if saved < 0:
             raise ValueError("saved_amount cannot be negative")
-        if deadline and deadline <= date.today():
+        if deadline and deadline <= local_today():
             raise ValueError("deadline must be in the future")
         goal = Goal(
             user_id=user_id, name=clip(name, 100), target_amount=_money(target_amount, MAX_GOAL_AMOUNT),
@@ -157,7 +157,7 @@ class PlanService:
             transaction_type=TransactionType.EXPENSE,
             source=TransactionSource.MANUAL,
             payment_method="CASH",
-            transaction_date=date.today(),
+            transaction_date=local_today(),
         )
         with self.uow.transaction():
             return self.transaction_repo.add(expense)

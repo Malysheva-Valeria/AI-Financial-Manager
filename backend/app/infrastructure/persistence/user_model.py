@@ -76,6 +76,13 @@ class UserModel(SQLModel, table=True):
         description="Enable daily cash reminder at 21:00"
     )
 
+    advisor_tone: str = Field(
+        default="ACCOUNTANT",
+        sa_column=Column(String(20), nullable=False, server_default="ACCOUNTANT"),
+        max_length=20,
+        description="How the advisor talks: ACCOUNTANT or BUDDY"
+    )
+
     # Subscription
     is_premium: bool = Field(
         default=False,

@@ -8,6 +8,7 @@ intents ("rent 8000 and save 15000 for a trip") is split into clauses that are r
 import re
 from datetime import date, timedelta
 from typing import Optional
+from app.shared.helpers import today as local_today
 
 _AMOUNT = re.compile(r"(\d[\d\s]*(?:[.,]\d{1,2})?)\s*(?:грн|uah|₴|гривень|гривні)?", re.IGNORECASE)
 
@@ -65,7 +66,7 @@ def _deadline(text: str, today: date) -> Optional[str]:
 
 
 def parse_message(message: str, goal_names: list[str], today: Optional[date] = None) -> list[dict]:
-    today = today or date.today()
+    today = today or local_today()
     clauses = [c for c in _CLAUSE_SPLIT.split(message) if c and re.search(r"\d", c)]
     actions: list[dict] = []
     for clause in clauses:

@@ -10,12 +10,25 @@ import redis
 from app.core.config import settings
 from app.domain.interfaces.ai_service import IAIAdvisor
 from app.infrastructure.external.circuit_breaker import CircuitBreaker
+from app.shared.helpers import today
 
 logger = structlog.get_logger()
 
 # A chat turn makes two model calls and the user is waiting: fail fast and use the rule-based fallbacks.
-REQUEST_TIMEOUT_MS = 8000
+REQUEST_TIMEOUT_MS = 12000  # the SDK rejects deadlines under 10 s
 BREAKER_COOLDOWN_SECONDS = 60.0
+
+
+TONE_STYLES = {
+    "ACCOUNTANT": "Style: a calm, precise accountant. Address the user formally (Ви / you), dry and factual, no jokes.",
+    "BUDDY": ("Style: a close friend who is good with money. Address the user informally (ти / you), casual and "
+              "teasing; you may playfully roast a wasteful purchase (\"Ти серйозно? За 180 грн каву?\"), "
+              "but no slurs, no real insults, and the verdict itself must stay honest and based on the numbers."),
+}
+
+
+def tone_style(tone: Optional[str]) -> str:
+    return TONE_STYLES.get((tone or "ACCOUNTANT").upper(), TONE_STYLES["ACCOUNTANT"])
 
 
 class AIUnavailableError(Exception):
@@ -47,7 +60,8 @@ class GeminiAIService(IAIAdvisor):
         # Initialize Redis for caching and rate limiting
         try:
             self.redis_client = redis.Redis(
-                host=settings.redis_host, port=settings.redis_port, db=0, decode_responses=True
+                host=settings.redis_host, port=settings.redis_port, db=0, decode_responses=True,
+                socket_connect_timeout=0.2, socket_timeout=0.5,
             )
             self.redis_client.ping()
             self._redis_available = True
@@ -190,7 +204,7 @@ SAVINGS: заощадження, інвестиції
             )
 
         prompt = (
-            f"You are a friendly personal financial advisor using the 50/30/20 rule. "
+            f"You are a personal financial advisor using the 50/30/20 rule. {tone_style(context.get('tone') if context else None)} "
             f"Answer the user's question concisely (2-3 sentences) and in the same language they used."
             f"{context_block}\n\nUser: {question}"
         )
@@ -252,13 +266,12 @@ Should they make this purchase? Reply ONLY 'True' for yes, or 'False' for no."""
             return {"actions": []}
 
         import json
-        from datetime import date
 
         known = {
             "obligations": [o["name"] for o in plan.get("obligations", [])],
             "goals": [g["name"] for g in plan.get("goals", [])],
         }
-        prompt = f"""Today is {date.today().isoformat()}. Currency: {plan.get('currency', 'UAH')}.
+        prompt = f"""Today is {today().isoformat()}. Currency: {plan.get('currency', 'UAH')}.
 The user chats with a personal budget assistant. Extract ONLY changes the user explicitly
 asks to make or states as fact. Do not invent amounts. Existing items: {json.dumps(known, ensure_ascii=False)}
 
@@ -306,10 +319,11 @@ User message: {message}"""
             "changes_just_applied": applied,
             "changes_rejected": rejected,
         }
-        prompt = f"""You are a warm, practical personal budget coach. Fixed obligations (rent, utilities) are
+        prompt = f"""You are a practical personal budget coach. {tone_style(plan.get("tone"))} Fixed obligations (rent, utilities) are
 already reserved; the rest of the money is discussed with the user: goals (e.g. a vacation),
 what to buy, where to save. Use ONLY the numbers in FACTS — never compute or invent new figures.
-Answer in the user's language, in 3-5 short sentences. Be concrete: how much per day they can spend
+Answer in the user's language, in 3-5 short sentences. Write money as in FACTS with a space as thousands
+separator, a comma before kopecks and the ₴ sign (e.g. 3 509,71 ₴, 24 568 ₴), never as 24568.0 UAH. Be concrete: how much per day they can spend
 while saving, how much to set aside and when, which purchases to skip or delay, where to cut
 (use biggest_everyday_expenses). If a goal is not feasible, say so and offer the achievable date
 or a smaller target. Each goal has forecast.realistic_date (when the user will

@@ -31,7 +31,7 @@ from app.infrastructure.external.push_notification_service import ApnsConfig, Ap
 from app.infrastructure.repositories.sqlalchemy_device_token_repo import SQLAlchemyDeviceTokenRepository
 from app.application.services.advisor_service import AdvisorService
 from app.application.services.plan_chat_service import PlanChatService
-from app.application.services.plan_service import PlanService
+from app.application.services.plan_service import NoActiveBudget, PlanService
 from app.application.services.user_service import UserService
 from app.domain.interfaces.repositories import IPlanRepository
 from app.infrastructure.repositories.sqlalchemy_plan_repo import SQLAlchemyPlanRepository
@@ -100,14 +100,6 @@ def get_budget_repository(session: Session = Depends(get_session)) -> IBudgetRep
     return SQLAlchemyBudgetRepository(session)
 
 
-def get_budget_service(
-    budget_repo: IBudgetRepository = Depends(get_budget_repository),
-    transaction_repo: ITransactionRepository = Depends(get_transaction_repository),
-    uow: IUnitOfWork = Depends(get_unit_of_work),
-) -> BudgetService:
-    return BudgetService(budget_repo=budget_repo, transaction_repo=transaction_repo, uow=uow)
-
-
 def get_encryption_service() -> IEncryptionService:
     return EncryptionHandler()
 
@@ -116,7 +108,9 @@ def get_payment_gateway() -> IPaymentGateway:
     return MonobankGateway()
 
 
+@lru_cache(maxsize=1)
 def get_ai_service() -> GeminiAIService:
+    # one instance: shared circuit breaker, Redis probe and SDK client
     return GeminiAIService()
 
 
@@ -155,13 +149,6 @@ def get_notification_service(
     return ApnsNotificationService(config, tokens.list_tokens, _delete_token_in_new_session)
 
 
-def get_advisor_service(
-    ai: GeminiAIService = Depends(get_ai_service),
-    budget: BudgetService = Depends(get_budget_service),
-) -> AdvisorService:
-    return AdvisorService(ai_service=ai, budget_service=budget)
-
-
 
 def get_plan_repository(session: Session = Depends(get_session)) -> IPlanRepository:
     return SQLAlchemyPlanRepository(session)
@@ -178,6 +165,33 @@ def get_plan_service(
 ) -> PlanService:
     return PlanService(plan_repo, budget_repo, transaction_repo, ai, notifications,
                        settings.notification_language, tokens.language_for, uow=uow)
+
+
+def _plan_or_none(plans: PlanService):
+    def get_plan(user_id: int):
+        try:
+            return plans.get_plan(user_id)
+        except NoActiveBudget:
+            return None
+    return get_plan
+
+
+def get_budget_service(
+    budget_repo: IBudgetRepository = Depends(get_budget_repository),
+    transaction_repo: ITransactionRepository = Depends(get_transaction_repository),
+    plans: PlanService = Depends(get_plan_service),
+    uow: IUnitOfWork = Depends(get_unit_of_work),
+) -> BudgetService:
+    return BudgetService(
+        budget_repo=budget_repo, transaction_repo=transaction_repo, uow=uow, get_plan=_plan_or_none(plans)
+    )
+
+
+def get_advisor_service(
+    ai: GeminiAIService = Depends(get_ai_service),
+    budget: BudgetService = Depends(get_budget_service),
+) -> AdvisorService:
+    return AdvisorService(ai_service=ai, budget_service=budget)
 
 
 def get_plan_chat_service(

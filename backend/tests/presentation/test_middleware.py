@@ -133,3 +133,37 @@ class TestErrorHandler:
         assert response.status_code == 500
         assert response.json()["error"] == "Internal server error"
         assert "secret internals" not in response.text
+
+
+class TestPerUserLimit:
+    @staticmethod
+    def _identify(token: str) -> str:
+        from app.domain.errors import InvalidTokenError
+        if not token.startswith("valid-"):
+            raise InvalidTokenError("bad token")
+        return token
+
+    @pytest.fixture
+    def shared_ip_client(self):
+        app = FastAPI()
+        app.add_middleware(RateLimitMiddleware, limit_per_minute=3, auth_limit_per_minute=2,
+                           auth_prefix="/api/auth", limiter=SlidingWindowLimiter(FakeClock()),
+                           identify_user=self._identify)
+
+        @app.get("/api/data")
+        def data():
+            return {"ok": True}
+
+        return TestClient(app)
+
+    def test_users_behind_one_address_do_not_share_a_limit(self, shared_ip_client):
+        alice = {"Authorization": "Bearer valid-alice"}
+        bob = {"Authorization": "Bearer valid-bob"}
+        assert [shared_ip_client.get("/api/data", headers=alice).status_code for _ in range(4)] == [200, 200, 200, 429]
+        assert shared_ip_client.get("/api/data", headers=bob).status_code == 200
+
+    def test_unverifiable_tokens_fall_back_to_the_address(self, shared_ip_client):
+        """Random tokens must not buy a fresh limit each time."""
+        codes = [shared_ip_client.get("/api/data", headers={"Authorization": f"Bearer junk-{i}"}).status_code
+                 for i in range(4)]
+        assert codes == [200, 200, 200, 429]

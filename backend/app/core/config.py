@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     # max_connections (100 by default): 4 workers x 15 = 60.
     db_pool_size: int = 5
     db_max_overflow: int = 10
+    app_timezone: str = "Europe/Kyiv"  # calendar for "today" and days left (the server clock is UTC)
     sql_echo: bool = False   # logs every statement WITH its parameters (emails, amounts): never in production
 
     # Security
@@ -68,7 +69,7 @@ class Settings(BaseSettings):
     # Browsers only: the iOS app is not subject to CORS. Empty means no browser origin is allowed.
     cors_origins: List[str] = []
 
-    # Rate limiting (per client IP, in-memory; see presentation/middleware/rate_limiter.py)
+    # Rate limiting (per signed-in user, per IP for /auth; in-memory; see presentation/middleware/rate_limiter.py)
     rate_limit_enabled: bool = True
     rate_limit_per_minute: int = 120        # all API calls
     auth_rate_limit_per_minute: int = 10    # login / register / refresh: brute-force protection

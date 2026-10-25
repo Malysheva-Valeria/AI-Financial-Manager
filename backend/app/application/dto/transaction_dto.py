@@ -16,7 +16,9 @@ class CreateTransactionDTO:
     payment_method: Optional[str] = None  # CARD / CASH / CASH_WITHDRAWAL
     transaction_date: Optional[date] = None
     mono_transaction_id: Optional[str] = None
+    idempotency_key: Optional[str] = None  # a retry with the same key returns the first result
     is_ai_categorized: bool = False
+    subcategory: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -27,3 +29,4 @@ class UpdateTransactionDTO:
     category: Optional[str] = None
     payment_method: Optional[str] = None
     transaction_date: Optional[date] = None
+    subcategory: Optional[str] = None

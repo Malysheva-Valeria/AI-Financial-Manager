@@ -13,8 +13,8 @@ class PlanAndChat:
     def __init__(self, plans: PlanService, chat: PlanChatService):
         self._plans, self._chat = plans, chat
 
-    def chat(self, user_id, message):
-        return self._chat.chat(user_id, message)
+    def chat(self, user_id, message, tone="ACCOUNTANT"):
+        return self._chat.chat(user_id, message, tone)
 
     def __getattr__(self, name):
         return getattr(self._plans, name)

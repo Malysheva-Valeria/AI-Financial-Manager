@@ -51,7 +51,7 @@ class MockService:
             is_ai_categorized=not bool(dto.category),
         )
 
-    async def get_user_transactions(self, user_id, page=1, per_page=20):
+    async def get_user_transactions(self, user_id, page=1, per_page=20, start=None, end=None):
         all_items = [
             _make_transaction(id=1, user_id=user_id),
             _make_transaction(id=2, user_id=999, description="Secret"),
@@ -193,3 +193,38 @@ def test_update_transaction():
 def test_delete_transaction():
     response = client.delete("/transactions/1")
     assert response.status_code == 204
+
+
+def test_list_transactions_rejects_reversed_date_range():
+    response = client.get("/transactions/?start_date=2026-10-31&end_date=2026-10-01")
+    assert response.status_code == 422
+
+
+def test_create_transaction_passes_idempotency_key():
+    captured = {}
+
+    class Spy(MockService):
+        async def create_transaction(self, user_id, dto):
+            captured["key"] = dto.idempotency_key
+            return await super().create_transaction(user_id, dto)
+
+    app.dependency_overrides[get_transaction_service] = lambda: Spy()
+    try:
+        response = client.post(
+            "/transactions/",
+            json={"amount": 10, "description": "x", "type": "EXPENSE", "category": "NEEDS"},
+            headers={"Idempotency-Key": "abcd-1234-efgh"},
+        )
+    finally:
+        app.dependency_overrides[get_transaction_service] = mock_get_transaction_service
+    assert response.status_code == 201
+    assert captured["key"] == "abcd-1234-efgh"
+
+
+def test_idempotency_key_must_be_well_formed():
+    response = client.post(
+        "/transactions/",
+        json={"amount": 10, "description": "x", "type": "EXPENSE", "category": "NEEDS"},
+        headers={"Idempotency-Key": "bad key!"},
+    )
+    assert response.status_code == 422

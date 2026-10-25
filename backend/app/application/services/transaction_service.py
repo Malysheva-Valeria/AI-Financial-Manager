@@ -17,6 +17,7 @@ from app.application.use_cases.transactions.update_transaction import UpdateTran
 from app.application.use_cases.transactions.list_transactions import ListTransactionsUseCase
 from app.application.use_cases.transactions.spending_summary import SpendingSummaryUseCase
 from app.domain.entities import Transaction
+from app.domain.errors import DuplicateError
 
 logger = structlog.get_logger()
 
@@ -49,6 +50,21 @@ class TransactionService:
         self.list_use_case = ListTransactionsUseCase(transaction_repo)
 
     async def create_transaction(self, user_id: int, dto: CreateTransactionDTO) -> Transaction:
+        """Create a transaction. A repeated Idempotency-Key returns the stored one (a retry after a timeout)."""
+        if dto.idempotency_key:
+            existing = self.transaction_repo.get_by_idempotency_key(user_id, dto.idempotency_key)
+            if existing:
+                return existing
+            try:
+                return await self._create(user_id, dto)
+            except DuplicateError:  # a concurrent request with the same key won the race
+                existing = self.transaction_repo.get_by_idempotency_key(user_id, dto.idempotency_key)
+                if existing:
+                    return existing
+                raise
+        return await self._create(user_id, dto)
+
+    async def _create(self, user_id: int, dto: CreateTransactionDTO) -> Transaction:
         if not dto.category:
             category, by_ai = self.categorize_use_case.execute(dto.description or "", dto.amount)
             dto = replace(dto, category=category.value, is_ai_categorized=by_ai)
@@ -94,8 +110,13 @@ class TransactionService:
                 synced += 1
         return {"synced": synced, "skipped": skipped}
 
-    async def get_user_transactions(self, user_id: int, page: int = 1, per_page: int = 20) -> Page[Transaction]:
-        transactions, total = await self.list_use_case.execute(user_id=user_id, page=page, per_page=per_page)
+    async def get_user_transactions(
+        self, user_id: int, page: int = 1, per_page: int = 20,
+        start: Optional[date] = None, end: Optional[date] = None,
+    ) -> Page[Transaction]:
+        transactions, total = await self.list_use_case.execute(
+            user_id=user_id, page=page, per_page=per_page, start=start, end=end
+        )
         return Page(items=transactions, total=total, page=page, per_page=per_page)
 
     async def get_transaction_by_id(self, transaction_id: int, user_id: int) -> Optional[Transaction]:

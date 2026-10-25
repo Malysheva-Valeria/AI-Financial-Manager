@@ -21,5 +21,6 @@ class UpdateTransactionUseCase:
             category=BudgetCategory.parse(dto.category, default=transaction.category) if dto.category else None,
             payment_method=str(dto.payment_method).upper() if dto.payment_method else None,
             transaction_date=dto.transaction_date,
+            subcategory=dto.subcategory,
         )
         return self.transaction_repo.update(transaction)

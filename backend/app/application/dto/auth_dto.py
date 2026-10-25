@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_validator
 from typing import Optional
 
 class RegisterUserDTO(BaseModel):
@@ -25,3 +25,11 @@ class TrackingModeUpdateDTO(BaseModel):
     tracking_mode: Optional[str] = None  # "AUTO_MONO" or "MANUAL"; omit to leave unchanged
     mono_token: Optional[str] = None
     cash_reminder_enabled: Optional[bool] = None
+    advisor_tone: Optional[str] = None   # "ACCOUNTANT" or "BUDDY"
+
+    @field_validator("advisor_tone")
+    @classmethod
+    def valid_tone(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v.strip().upper() not in ("ACCOUNTANT", "BUDDY"):
+            raise ValueError("advisor_tone must be ACCOUNTANT or BUDDY")  # 422 like every other bad field
+        return v

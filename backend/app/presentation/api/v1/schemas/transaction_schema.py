@@ -23,6 +23,7 @@ class TransactionCreate(BaseModel):
     description: Optional[str] = Field(None, max_length=255)
     transaction_date: Optional[date] = Field(None, description="Date of transaction (defaults to today)")
     payment_method: Optional[str] = Field(None, description="CARD or CASH (default CARD; CASH_MANUAL source implies CASH)")
+    subcategory: Optional[str] = Field(None, max_length=40, description="Free label under the category, e.g. groceries")
 
     @field_validator("amount")
     @classmethod
@@ -80,6 +81,7 @@ class TransactionResponse(BaseModel):
     updated_at: str
     is_ai_categorized: bool = False
     payment_method: str = "CARD"
+    subcategory: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -101,6 +103,7 @@ class TransactionResponse(BaseModel):
             updated_at=t.created_at.isoformat(),   # transactions have no separate update time
             is_ai_categorized=t.is_ai_categorized,
             payment_method=t.payment_method,
+            subcategory=t.subcategory,
         )
 
 

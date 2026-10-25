@@ -25,7 +25,7 @@ class PlanChatService:
         self.ai = ai_service
         self.uow = uow
 
-    def chat(self, user_id: int, message: str) -> dict:
+    def chat(self, user_id: int, message: str, tone: str = "ACCOUNTANT") -> dict:
         """
         1) the AI extracts structured edits from the message  2) we validate + apply them
         3) the plan is recomputed  4) the reply is written from the *new* numbers.
@@ -35,7 +35,7 @@ class PlanChatService:
         applied, rejected = self._apply_actions(user_id, actions)
         plan = self.plans.get_plan(user_id) if applied else before
 
-        reply = self._write_reply(message, plan, applied, rejected)
+        reply = self._write_reply(message, {**plan, "tone": tone}, applied, rejected)
         return {"reply": reply, "applied": applied, "plan": plan}
 
     def _extract_actions(self, message: str, plan: dict) -> list[dict]:

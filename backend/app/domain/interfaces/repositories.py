@@ -54,13 +54,19 @@ class ITransactionRepository(abc.ABC):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def get_by_user_page(self, user_id: int, offset: int, limit: int) -> list[Transaction]:
-        """Return one page of non-deleted transactions for a user, newest first."""
+    def get_by_user_page(
+        self, user_id: int, offset: int, limit: int,
+        start: Optional[date] = None, end: Optional[date] = None,
+    ) -> list[Transaction]:
+        """Return one page of non-deleted transactions for a user, newest first,
+        optionally limited to transaction dates in [start, end]."""
         raise NotImplementedError
 
     @abc.abstractmethod
-    def count_by_user(self, user_id: int) -> int:
-        """Return the total count of non-deleted transactions for a user."""
+    def count_by_user(
+        self, user_id: int, start: Optional[date] = None, end: Optional[date] = None
+    ) -> int:
+        """Return the total count of non-deleted transactions for a user (same date filter)."""
         raise NotImplementedError
 
     @abc.abstractmethod
@@ -81,6 +87,11 @@ class ITransactionRepository(abc.ABC):
     @abc.abstractmethod
     def delete(self, transaction_id: int, user_id: int) -> bool:
         """Soft-delete a transaction. Returns True on success, False if not found."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def get_by_idempotency_key(self, user_id: int, key: str) -> Optional[Transaction]:
+        """Find the user's non-deleted transaction created with this Idempotency-Key."""
         raise NotImplementedError
 
     @abc.abstractmethod

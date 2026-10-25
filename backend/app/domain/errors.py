@@ -6,5 +6,9 @@ class DomainValidationError(ValueError):
     the API turns it into HTTP 422."""
 
 
+class DuplicateError(Exception):
+    """A unique value (e.g. an Idempotency-Key) is already stored."""
+
+
 class InvalidTokenError(Exception):
     """A token is malformed, expired, signed with another key, or of the wrong kind."""

@@ -1,53 +1,26 @@
-from datetime import date
-from decimal import Decimal
-from typing import Optional
-
-from app.domain.interfaces.repositories import IBudgetRepository, ITransactionRepository
-from app.domain.value_objects.transaction_type import TransactionType
-from app.domain.value_objects.budget_category import BudgetCategory
+from typing import Callable, Optional
 
 
 class CalculateSafeSpendUseCase:
-    def __init__(
-        self,
-        budget_repo: IBudgetRepository,
-        transaction_repo: ITransactionRepository,
-    ):
-        self.budget_repo = budget_repo
-        self.transaction_repo = transaction_repo
+    """
+    "How much can I spend today" is the plan's daily allowance, so the dashboard,
+    the plan screen and the advisor all show the same number: income minus
+    obligations and goal contributions, minus what was already spent, per day left.
+    """
+
+    def __init__(self, get_plan: Callable[[int], Optional[dict]]):
+        self.get_plan = get_plan
 
     def execute(self, user_id: int) -> Optional[dict]:
-        """
-        Returns safe-to-spend stats for today.
-        None if no active budget exists.
-        """
-        budget = self.budget_repo.get_current(user_id)
-        if not budget:
+        """None if the user has no active budget."""
+        plan = self.get_plan(user_id)
+        if plan is None:
             return None
-
-        today = date.today()
-        days_left = max((budget.period_end_date - today).days + 1, 1)
-
-        # Sum EXPENSE transactions in the WANTS category for this budget period
-        all_transactions = self.transaction_repo.get_by_user(user_id)
-        spent_wants = Decimal("0")
-        for t in all_transactions:
-            if (
-                t.transaction_type == TransactionType.EXPENSE
-                and t.category == BudgetCategory.WANTS
-                and t.transaction_date is not None
-                and budget.period_start_date <= t.transaction_date <= today
-            ):
-                spent_wants += abs(t.amount)
-
-        remaining_wants = max(budget.wants_allocated - spent_wants, Decimal("0"))
-        safe_to_spend_daily = (remaining_wants / days_left).quantize(
-            Decimal("0.01")
-        )
-
         return {
-            "safe_to_spend_daily": float(safe_to_spend_daily),
-            "currency": budget.currency,
-            "days_left": days_left,
-            "remaining_wants": float(remaining_wants),
+            "safe_to_spend_daily": plan["daily_allowance"],
+            "currency": plan["currency"],
+            "days_left": plan["days_left"],
+            "remaining_month": plan["remaining_pool"],
+            # old name, same value: kept so released app versions keep working
+            "remaining_wants": plan["remaining_pool"],
         }

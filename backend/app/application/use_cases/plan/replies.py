@@ -1,5 +1,79 @@
 """Plain-text replies built from the computed plan (no model involved)."""
+import re
+
 from app.shared.helpers import is_cyrillic
+
+_AMOUNT = re.compile(r"(\d[\d\s.,]*\d|\d)\s*(?:грн|гривень|₴|uah|hrn)?", re.IGNORECASE)
+_BUY_WORDS = ("купи", "придб", "витрат", "buy", "purchase", "afford", "spend")
+
+
+def money(value: float, currency: str) -> str:
+    """12345.6 -> '12 345,60 ₴'; whole sums drop the kopecks ('24 568 ₴'), like the app and /plan/ show them."""
+    sign = "₴" if currency == "UAH" else currency
+    text = f"{value:,.0f}" if round(value, 2) == round(value) else f"{value:,.2f}"
+    return text.replace(",", "\u202f").replace(".", ",") + f"\u00a0{sign}"
+
+
+def purchase_amount(message: str) -> float | None:
+    """The sum of a 'can I buy X for N' question, or None when the message is not one."""
+    text = message.lower()
+    if "?" not in text and not any(w in text for w in _BUY_WORDS):
+        return None
+    if not any(w in text for w in _BUY_WORDS) and not re.search(r"(грн|₴|uah)", text):
+        return None
+    amounts = []
+    for m in _AMOUNT.finditer(text):
+        raw = re.sub(r"\s", "", m.group(1)).replace(",", ".")
+        try:
+            amounts.append(float(raw))
+        except ValueError:
+            continue
+    return max(amounts) if amounts else None
+
+
+_PHRASES = {
+    # (verdict, uk, buddy) -> template; {a} amount, {r} month remainder, {d} daily limit, {w} what is bought
+    ("OK", True, False): "Так, {a} вкладається в денний ліміт ({d}).",
+    ("OK", True, True): "Та бери, {a} — це навіть не боляче, денний ліміт {d}.",
+    ("OK", False, False): "Yes, {a} fits today's limit ({d}).",
+    ("OK", False, True): "Go on, {a} won't hurt — today's limit is {d}.",
+    ("CAUTION", True, False): "Можна, але {a} більше за денний ліміт ({d}) — наступні дні доведеться заощаджувати.",
+    ("CAUTION", True, True): "Ну можна, але {a} — це більше за твій денний ліміт ({d}). Потім будеш їсти макарони.",
+    ("CAUTION", False, False): "You can, but {a} is above today's limit ({d}) — the next days will be tighter.",
+    ("CAUTION", False, True): "Fine, but {a} is over your daily limit ({d}). Pasta week incoming.",
+    ("NOT_RECOMMENDED", True, False):
+        "Ні, {a} більше, ніж лишилось на місяць після обов'язкових платежів і цілей ({r}).",
+    ("NOT_RECOMMENDED", True, True):
+        "Ти серйозно? {a}, коли на місяць лишилось {r}? Ні, сьогодні ми цього не купуємо.",
+    ("NOT_RECOMMENDED", False, False):
+        "No: {a} is more than what is left this month after obligations and goals ({r}).",
+    ("NOT_RECOMMENDED", False, True): "Are you serious? {a} when only {r} is left this month? Not buying that today.",
+    ("BROKE", True, False): "Зараз краще утриматися від покупок: бюджет на місяць вичерпано.",
+    ("BROKE", True, True): "Бюджет на місяць уже в нулі. Жодних покупок, друже.",
+    ("BROKE", False, False): "Better hold off on purchases now: this month's budget is used up.",
+    ("BROKE", False, True): "This month's budget is already at zero. No shopping, buddy.",
+}
+
+
+def verdict_text(verdict: str, amount: float, remaining: float, daily: float, cur: str,
+                 uk: bool = True, tone: str = "ACCOUNTANT") -> str:
+    """One sentence for a purchase verdict, in the user's chosen tone (no model involved)."""
+    template = _PHRASES[(verdict, uk, tone == "BUDDY")]
+    return template.format(a=money(amount, cur), r=money(remaining, cur), d=money(daily, cur))
+
+
+def _purchase_verdict(amount: float, plan: dict, uk: bool, tone: str = "ACCOUNTANT") -> str:
+    cur = plan["currency"]
+    remaining, daily = plan["remaining_pool"], plan["daily_allowance"]
+    if plan["status"] in ("OBLIGATIONS_EXCEED_INCOME", "OVERSPENT"):
+        verdict = "BROKE"
+    elif amount > remaining:
+        verdict = "NOT_RECOMMENDED"
+    elif amount <= daily:
+        verdict = "OK"
+    else:
+        verdict = "CAUTION"
+    return verdict_text(verdict, amount, remaining, daily, cur, uk, tone)
 
 
 def fallback_reply(message: str, plan: dict, applied: list[dict], rejected: list[dict]) -> str:
@@ -7,6 +81,10 @@ def fallback_reply(message: str, plan: dict, applied: list[dict], rejected: list
     uk = is_cyrillic(message)
     cur = plan["currency"]
     parts: list[str] = []
+    amount = purchase_amount(message)
+    verdict = _purchase_verdict(amount, plan, uk, plan.get("tone", "ACCOUNTANT")) if amount else None
+    if verdict:
+        parts.append(verdict)
     if applied:
         parts.append(("Записав зміни: " if uk else "Saved: ") +
                      ", ".join(a["name"] for a in applied) + ".")
@@ -17,12 +95,14 @@ def fallback_reply(message: str, plan: dict, applied: list[dict], rejected: list
     if plan["status"] == "OBLIGATIONS_EXCEED_INCOME":
         parts.append("Обов'язкові платежі перевищують дохід — їх треба переглянути." if uk
                      else "Your fixed obligations exceed your income — they need a review.")
+    elif verdict:
+        pass
     elif plan["status"] == "OVERSPENT":
-        parts.append(f"Ви вже перевитратили місячний ліміт на {abs(plan['remaining_pool']):.0f} {cur}." if uk
-                     else f"You have overspent this month's pool by {abs(plan['remaining_pool']):.0f} {cur}.")
+        parts.append(f"Ви вже перевитратили місячний ліміт на {money(abs(plan['remaining_pool']), cur)}." if uk
+                     else f"You have overspent this month's pool by {money(abs(plan['remaining_pool']), cur)}.")
     else:
-        parts.append(f"Можна витрачати близько {plan['daily_allowance']:.0f} {cur} на день." if uk
-                     else f"You can spend about {plan['daily_allowance']:.0f} {cur} per day.")
+        parts.append(f"Можна витрачати близько {money(plan['daily_allowance'], cur)} на день." if uk
+                     else f"You can spend about {money(plan['daily_allowance'], cur)} per day.")
 
     for g in plan["goals"]:
         if g["remaining"] <= 0:
@@ -51,9 +131,10 @@ def fallback_reply(message: str, plan: dict, applied: list[dict], rejected: list
                       "вважаю витраченими. Розкажіть, на що пішла готівка." if uk else
                       f"You withdrew cash but logged only part of it: ~{cash['unlogged_this_period']:.0f} {cur} "
                       "is assumed spent. Tell me what the cash went on."))
-    if plan["top_expenses"]:
-        t = plan["top_expenses"][0]
-        parts.append((f"Найбільше йде на «{t['description']}» ({t['total']:.0f} {cur}) — тут найлегше заощадити."
+    top = [t for t in plan["top_expenses"] if (t.get("description") or "").strip("—- ")]
+    if top and not verdict:
+        t = top[0]
+        parts.append((f"Найбільше йде на «{t['description']}» ({money(t['total'], cur)}) — тут найлегше заощадити."
                       if uk else
-                      f"Most of your spending goes to '{t['description']}' ({t['total']:.0f} {cur}) — easiest place to cut."))
+                      f"Most of your spending goes to '{t['description']}' ({money(t['total'], cur)}) — easiest place to cut."))
     return " ".join(parts)

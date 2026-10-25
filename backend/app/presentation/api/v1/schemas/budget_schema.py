@@ -70,4 +70,5 @@ class SafeToSpendResponse(BaseModel):
     safe_to_spend_daily: float
     currency: str
     days_left: int
-    remaining_wants: float
+    remaining_month: float   # what is left of the everyday pool this month
+    remaining_wants: float   # deprecated alias of remaining_month

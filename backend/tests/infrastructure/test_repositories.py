@@ -107,6 +107,16 @@ class TestTransactionRepository:
         page = repo.get_by_user_page(user.id, offset=0, limit=2)
         assert [t.mono_transaction_id for t in page] == ["m2", "m1"] and repo.count_by_user(user.id) == 3
 
+    def test_page_filters_by_transaction_date(self, session, user):
+        repo = SQLAlchemyTransactionRepository(session)
+        for day in (30, 5, 12):
+            repo.add(_tx(user.id, transaction_date=date(2026, 10, day) if day != 30 else date(2026, 9, 30)))
+        october = dict(start=date(2026, 10, 1), end=date(2026, 10, 31))
+        page = repo.get_by_user_page(user.id, offset=0, limit=10, **october)
+        assert [t.transaction_date.day for t in page] == [12, 5]
+        assert repo.count_by_user(user.id, **october) == 2
+        assert repo.count_by_user(user.id) == 3
+
 
 class TestBudgetRepository:
     def test_current_budget(self, session, user):
@@ -149,3 +159,15 @@ class TestDeviceTokenRepository:
         assert saved.user_id == other.id and repo.list_tokens(user.id) == []
         assert repo.language_for(other.id) == "en" and repo.language_for(user.id) is None
         assert repo.delete("tok", user.id) is False and repo.delete("tok", other.id) is True
+
+
+class TestIdempotency:
+    def test_lookup_by_key_is_per_user_and_duplicate_is_rejected(self, session, user):
+        import pytest
+        from app.domain.errors import DuplicateError
+        repo = SQLAlchemyTransactionRepository(session)
+        repo.add(_tx(user.id, idempotency_key="key-12345678"))
+        assert repo.get_by_idempotency_key(user.id, "key-12345678") is not None
+        assert repo.get_by_idempotency_key(user.id + 1, "key-12345678") is None
+        with pytest.raises(DuplicateError):
+            repo.add(_tx(user.id, idempotency_key="key-12345678"))

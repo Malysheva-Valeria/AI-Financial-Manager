@@ -6,16 +6,12 @@ Tests for the app's most critical financial math:
 These have real money implications if wrong, so edge cases (zero, negative,
 huge amounts, rounding) get more attention than most of the codebase.
 """
-from datetime import date, timedelta
 from decimal import Decimal
-from unittest.mock import MagicMock
 
 import pytest
 
 from app.application.use_cases.budget.apply_50_30_20_rule import apply_50_30_20
 from app.application.use_cases.budget.calculate_safe_spend import CalculateSafeSpendUseCase
-from app.domain.value_objects.budget_category import BudgetCategory
-from app.domain.value_objects.transaction_type import TransactionType
 
 
 # ---------------------------------------------------------------------------
@@ -74,157 +70,19 @@ class TestApply503020:
 # CalculateSafeSpendUseCase
 # ---------------------------------------------------------------------------
 
-def _make_budget(
-    wants_allocated=Decimal("9000.00"),
-    period_start_date=None,
-    period_end_date=None,
-    currency="UAH",
-):
-    today = date.today()
-    budget = MagicMock()
-    budget.wants_allocated = wants_allocated
-    budget.period_start_date = period_start_date or today.replace(day=1)
-    budget.period_end_date = period_end_date or (today + timedelta(days=5))
-    budget.currency = currency
-    return budget
-
-
-def _make_transaction(amount, category=BudgetCategory.WANTS,
-                       transaction_type=TransactionType.EXPENSE,
-                       transaction_date=None):
-    t = MagicMock()
-    t.amount = Decimal(amount)
-    t.category = category
-    t.transaction_type = transaction_type
-    t.transaction_date = transaction_date or date.today()
-    return t
-
-
 class TestCalculateSafeSpend:
-    def setup_method(self):
-        self.budget_repo = MagicMock()
-        self.transaction_repo = MagicMock()
-        self.use_case = CalculateSafeSpendUseCase(self.budget_repo, self.transaction_repo)
-
     def test_no_active_budget_returns_none(self):
-        self.budget_repo.get_current.return_value = None
-        result = self.use_case.execute(user_id=1)
-        assert result is None
+        assert CalculateSafeSpendUseCase(lambda user_id: None).execute(user_id=1) is None
 
-    def test_no_spending_yet_returns_full_daily_allocation(self):
-        today = date.today()
-        budget = _make_budget(
-            wants_allocated=Decimal("300.00"),
-            period_start_date=today,
-            period_end_date=today + timedelta(days=2),  # 3 days left inclusive
-        )
-        self.budget_repo.get_current.return_value = budget
-        self.transaction_repo.get_by_user.return_value = []
+    def test_matches_the_plan_daily_allowance(self):
+        plan = {"daily_allowance": 312.5, "currency": "UAH", "days_left": 8, "remaining_pool": 2500.0}
 
-        result = self.use_case.execute(user_id=1)
+        result = CalculateSafeSpendUseCase(lambda user_id: plan).execute(user_id=1)
 
-        assert result["days_left"] == 3
-        assert result["remaining_wants"] == 300.00
-        assert result["safe_to_spend_daily"] == 100.00
-
-    def test_spending_reduces_remaining_and_daily_amount(self):
-        today = date.today()
-        budget = _make_budget(
-            wants_allocated=Decimal("300.00"),
-            period_start_date=today,
-            period_end_date=today + timedelta(days=2),
-        )
-        self.budget_repo.get_current.return_value = budget
-        self.transaction_repo.get_by_user.return_value = [
-            _make_transaction("60.00"),
-        ]
-
-        result = self.use_case.execute(user_id=1)
-
-        assert result["remaining_wants"] == 240.00
-        assert result["safe_to_spend_daily"] == 80.00
-
-    def test_overspending_floors_to_zero_not_negative(self):
-        today = date.today()
-        budget = _make_budget(
-            wants_allocated=Decimal("100.00"),
-            period_start_date=today,
-            period_end_date=today + timedelta(days=1),
-        )
-        self.budget_repo.get_current.return_value = budget
-        self.transaction_repo.get_by_user.return_value = [
-            _make_transaction("500.00"),
-        ]
-
-        result = self.use_case.execute(user_id=1)
-
-        assert result["remaining_wants"] == 0.0
-        assert result["safe_to_spend_daily"] == 0.0
-
-    def test_ignores_needs_and_savings_transactions(self):
-        today = date.today()
-        budget = _make_budget(
-            wants_allocated=Decimal("300.00"),
-            period_start_date=today,
-            period_end_date=today + timedelta(days=2),
-        )
-        self.budget_repo.get_current.return_value = budget
-        self.transaction_repo.get_by_user.return_value = [
-            _make_transaction("50.00", category=BudgetCategory.NEEDS),
-            _make_transaction("50.00", category=BudgetCategory.SAVINGS),
-        ]
-
-        result = self.use_case.execute(user_id=1)
-
-        # Neither NEEDS nor SAVINGS spending should touch the WANTS-only calc
-        assert result["remaining_wants"] == 300.00
-
-    def test_ignores_income_transactions(self):
-        today = date.today()
-        budget = _make_budget(
-            wants_allocated=Decimal("300.00"),
-            period_start_date=today,
-            period_end_date=today + timedelta(days=2),
-        )
-        self.budget_repo.get_current.return_value = budget
-        self.transaction_repo.get_by_user.return_value = [
-            _make_transaction("50.00", category=BudgetCategory.WANTS,
-                               transaction_type=TransactionType.INCOME),
-        ]
-
-        result = self.use_case.execute(user_id=1)
-
-        assert result["remaining_wants"] == 300.00
-
-    def test_ignores_transactions_outside_budget_period(self):
-        today = date.today()
-        budget = _make_budget(
-            wants_allocated=Decimal("300.00"),
-            period_start_date=today,
-            period_end_date=today + timedelta(days=2),
-        )
-        self.budget_repo.get_current.return_value = budget
-        self.transaction_repo.get_by_user.return_value = [
-            _make_transaction("50.00", transaction_date=today - timedelta(days=10)),
-        ]
-
-        result = self.use_case.execute(user_id=1)
-
-        assert result["remaining_wants"] == 300.00
-
-    def test_last_day_of_period_has_one_day_left_not_zero(self):
-        # period_end_date == today: (0 days difference) + 1 = 1 day left, never 0
-        # (which would otherwise divide by zero).
-        today = date.today()
-        budget = _make_budget(
-            wants_allocated=Decimal("50.00"),
-            period_start_date=today,
-            period_end_date=today,
-        )
-        self.budget_repo.get_current.return_value = budget
-        self.transaction_repo.get_by_user.return_value = []
-
-        result = self.use_case.execute(user_id=1)
-
-        assert result["days_left"] == 1
-        assert result["safe_to_spend_daily"] == 50.00
+        assert result == {
+            "safe_to_spend_daily": 312.5,
+            "currency": "UAH",
+            "days_left": 8,
+            "remaining_month": 2500.0,
+            "remaining_wants": 2500.0,
+        }

@@ -46,3 +46,4 @@ structlog==26.1.0
 # calls, no cost, until you add a DSN from a real (free-tier or paid) account.
 sentry-sdk[fastapi]==2.69.0
 email-validator==2.3.0
+tzdata

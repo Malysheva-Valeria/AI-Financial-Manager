@@ -4,6 +4,7 @@ import re
 from datetime import date
 from decimal import Decimal
 from typing import Optional
+from app.shared.helpers import today
 
 _CURRENCY = re.compile(r"^[A-Z]{3}$")
 
@@ -17,7 +18,7 @@ def currency_code(value: str) -> str:
 
 
 def not_in_future(value: Optional[date], field: str = "date") -> Optional[date]:
-    if value is not None and value > date.today():
+    if value is not None and value > today():
         raise ValueError(f"{field} cannot be in the future")
     return value
 

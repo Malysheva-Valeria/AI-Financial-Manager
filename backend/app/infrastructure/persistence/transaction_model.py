@@ -6,7 +6,7 @@ from decimal import Decimal
 from datetime import datetime, timezone, date
 from typing import Optional, TYPE_CHECKING
 from sqlmodel import SQLModel, Field, Column, Relationship
-from sqlalchemy import Numeric, String, Enum as SQLEnum, DateTime, Date, ForeignKey, CheckConstraint
+from sqlalchemy import Numeric, String, Enum as SQLEnum, DateTime, Date, ForeignKey, CheckConstraint, UniqueConstraint
 from pydantic import field_validator
 
 from app.domain.value_objects.budget_category import BudgetCategory
@@ -29,6 +29,7 @@ class TransactionModel(SQLModel, table=True):
     # Add constraint at table level
     __table_args__ = (
         CheckConstraint('amount != 0', name='check_amount_not_zero'),
+        UniqueConstraint('user_id', 'idempotency_key', name='uq_transaction_idempotency'),
     )
 
     # Primary Key
@@ -113,6 +114,20 @@ class TransactionModel(SQLModel, table=True):
         sa_column=Column(String(100), unique=True, nullable=True),
         max_length=100,
         description="Monobank transaction ID for deduplication"
+    )
+
+    # Client-chosen key that makes a retried POST return the stored transaction instead of a duplicate
+    idempotency_key: Optional[str] = Field(
+        default=None,
+        sa_column=Column(String(64), nullable=True),
+        max_length=64,
+    )
+
+    # Free label under the NEEDS/WANTS/SAVINGS bucket ("groceries", "transport")
+    subcategory: Optional[str] = Field(
+        default=None,
+        sa_column=Column(String(40), nullable=True),
+        max_length=40,
     )
 
     # Timestamps (timezone-aware)

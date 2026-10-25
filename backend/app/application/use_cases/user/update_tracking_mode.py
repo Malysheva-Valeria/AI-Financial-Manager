@@ -3,6 +3,7 @@ from typing import Optional
 
 from app.domain.interfaces.repositories import IUserRepository
 from app.domain.entities import User
+from app.domain.entities.user import ADVISOR_TONES
 from app.domain.value_objects.tracking_mode import TrackingMode
 from app.application.dto.auth_dto import TrackingModeUpdateDTO
 from app.domain.interfaces.payment_gateway import IPaymentGateway
@@ -48,6 +49,12 @@ class UpdateTrackingModeUseCase:
         """
         if dto.cash_reminder_enabled is not None:
             user.cash_reminder_enabled = dto.cash_reminder_enabled
+
+        if dto.advisor_tone is not None:
+            tone = dto.advisor_tone.strip().upper()
+            if tone not in ADVISOR_TONES:
+                raise ValueError("advisor_tone must be ACCOUNTANT or BUDDY")
+            user.advisor_tone = tone
 
         if dto.tracking_mode is None:
             pass

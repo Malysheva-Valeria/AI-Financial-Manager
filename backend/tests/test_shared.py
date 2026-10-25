@@ -52,3 +52,21 @@ class TestValidators:
         assert within_limit(-99.5, Decimal("100")) == -99.5
         with pytest.raises(ValueError, match="must not exceed"):
             within_limit(-100.01, Decimal("100"))
+
+
+def test_today_follows_the_app_timezone(monkeypatch):
+    """Server clock is UTC: at 23:30 UTC on Oct 24 it is already Oct 25 in Kyiv."""
+    from datetime import date, datetime, timezone
+    from app.shared import helpers
+
+    class FakeNow(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 10, 24, 23, 30, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(helpers, "datetime", FakeNow)
+    helpers.set_timezone("Europe/Kyiv")
+    assert helpers.today() == date(2026, 10, 25)
+    helpers.set_timezone("UTC")
+    assert helpers.today() == date(2026, 10, 24)
+    helpers.set_timezone("Europe/Kyiv")

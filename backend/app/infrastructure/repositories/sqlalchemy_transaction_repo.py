@@ -26,25 +26,45 @@ class SQLAlchemyTransactionRepository(SQLAlchemyRepository, ITransactionReposito
         )
         return self._list(statement)
 
-    def get_by_user_page(self, user_id: int, offset: int, limit: int) -> list[Transaction]:
+    @staticmethod
+    def _within(statement, start: Optional[date], end: Optional[date]):
+        if start is not None:
+            statement = statement.where(TransactionModel.transaction_date >= start)
+        if end is not None:
+            statement = statement.where(TransactionModel.transaction_date <= end)
+        return statement
+
+    def get_by_user_page(
+        self, user_id: int, offset: int, limit: int,
+        start: Optional[date] = None, end: Optional[date] = None,
+    ) -> list[Transaction]:
         statement = (
             select(TransactionModel)
             .where(TransactionModel.user_id == user_id)
             .where(TransactionModel.deleted_at.is_(None))
-            .order_by(TransactionModel.created_at.desc())
+        )
+        statement = (
+            self._within(statement, start, end)
+            .order_by(
+                TransactionModel.transaction_date.desc(),
+                TransactionModel.created_at.desc(),
+                TransactionModel.id.desc(),
+            )
             .offset(offset)
             .limit(limit)
         )
         return self._list(statement)
 
-    def count_by_user(self, user_id: int) -> int:
+    def count_by_user(
+        self, user_id: int, start: Optional[date] = None, end: Optional[date] = None
+    ) -> int:
         statement = (
             select(func.count())
             .select_from(TransactionModel)
             .where(TransactionModel.user_id == user_id)
             .where(TransactionModel.deleted_at.is_(None))
         )
-        return self.session.exec(statement).one()
+        return self.session.exec(self._within(statement, start, end)).one()
 
     def get_by_user_between(self, user_id: int, start: date, end: date) -> list[Transaction]:
         statement = (
@@ -81,6 +101,16 @@ class SQLAlchemyTransactionRepository(SQLAlchemyRepository, ITransactionReposito
         self.session.add(row)
         self.session.flush()
         return True
+
+    def get_by_idempotency_key(self, user_id: int, key: str) -> Optional[Transaction]:
+        statement = (
+            select(TransactionModel)
+            .where(TransactionModel.user_id == user_id)
+            .where(TransactionModel.idempotency_key == key)
+            .where(TransactionModel.deleted_at.is_(None))
+        )
+        row = self.session.exec(statement).first()
+        return to_entity(row, Transaction) if row else None
 
     def get_by_mono_transaction_id(self, mono_id: str) -> Optional[Transaction]:
         """Find a non-deleted transaction by Monobank transaction ID."""

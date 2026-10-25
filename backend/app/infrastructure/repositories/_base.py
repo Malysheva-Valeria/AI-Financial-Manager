@@ -1,7 +1,10 @@
 """Shared persistence helpers for the SQLAlchemy repositories."""
 from typing import Type
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, SQLModel
+
+from app.domain.errors import DuplicateError
 
 from app.infrastructure.persistence.mappers import apply_to_row, sync_entity, to_row
 
@@ -14,7 +17,10 @@ class SQLAlchemyRepository:
         """Stage a new entity; its generated id and defaults are written back onto it (committed by the UoW)."""
         row = to_row(entity, row_cls)
         self.session.add(row)
-        self.session.flush()
+        try:
+            self.session.flush()
+        except IntegrityError as exc:
+            raise DuplicateError(str(exc.orig)) from exc
         self.session.refresh(row)
         sync_entity(entity, row)
         return entity

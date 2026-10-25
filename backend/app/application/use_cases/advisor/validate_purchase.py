@@ -41,6 +41,8 @@ class ValidatePurchaseUseCase:
             "verdict": verdict,
             "amount": float(amount),
             "currency": safe_to_spend["currency"],
+            "remaining_month_before": float(remaining),
+            "remaining_month_after": float(remaining_after),
             "remaining_wants_before": float(remaining),
             "remaining_wants_after": float(remaining_after),
             "safe_to_spend_daily_before": float(daily),

@@ -20,7 +20,7 @@ def get_advice(
     service: AdvisorService = Depends(get_advisor_service),
 ) -> AdviceResponse:
     """Get AI financial advice for a user question, enriched with budget context."""
-    result = service.get_advice(current_user.id, body.question)
+    result = service.get_advice(current_user.id, body.question, current_user.advisor_tone)
     return AdviceResponse(**result)
 
 
@@ -31,7 +31,7 @@ def validate_purchase(
     service: AdvisorService = Depends(get_advisor_service),
 ) -> ValidatePurchaseResponse:
     """Check whether a planned purchase fits the remaining WANTS budget."""
-    result = service.validate_purchase(current_user.id, body.amount)
+    result = service.validate_purchase(current_user.id, body.amount, current_user.advisor_tone, body.language)
     if result is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
