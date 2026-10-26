@@ -18,6 +18,7 @@ from app.application.use_cases.transactions.list_transactions import ListTransac
 from app.application.use_cases.transactions.spending_summary import SpendingSummaryUseCase
 from app.domain.entities import Transaction
 from app.domain.errors import DuplicateError
+from app.domain.value_objects.budget_category import BudgetCategory
 
 logger = structlog.get_logger()
 
@@ -113,9 +114,10 @@ class TransactionService:
     async def get_user_transactions(
         self, user_id: int, page: int = 1, per_page: int = 20,
         start: Optional[date] = None, end: Optional[date] = None,
+        category: Optional[BudgetCategory] = None,
     ) -> Page[Transaction]:
         transactions, total = await self.list_use_case.execute(
-            user_id=user_id, page=page, per_page=per_page, start=start, end=end
+            user_id=user_id, page=page, per_page=per_page, start=start, end=end, category=category
         )
         return Page(items=transactions, total=total, page=page, per_page=per_page)
 

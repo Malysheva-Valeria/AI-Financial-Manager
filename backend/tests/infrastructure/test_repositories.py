@@ -117,6 +117,16 @@ class TestTransactionRepository:
         assert repo.count_by_user(user.id, **october) == 2
         assert repo.count_by_user(user.id) == 3
 
+    def test_page_filters_by_category(self, session, user):
+        repo = SQLAlchemyTransactionRepository(session)
+        repo.add(_tx(user.id, category=BudgetCategory.NEEDS))
+        repo.add(_tx(user.id, category=BudgetCategory.WANTS))
+        repo.add(_tx(user.id, category=BudgetCategory.WANTS))
+        wants = repo.get_by_user_page(user.id, offset=0, limit=10, category=BudgetCategory.WANTS)
+        assert len(wants) == 2 and {t.category for t in wants} == {BudgetCategory.WANTS}
+        assert repo.count_by_user(user.id, category=BudgetCategory.WANTS) == 2
+        assert repo.count_by_user(user.id, category=BudgetCategory.SAVINGS) == 0
+
 
 class TestBudgetRepository:
     def test_current_budget(self, session, user):

@@ -4,6 +4,7 @@ from typing import Optional
 from sqlmodel import func, select
 
 from app.domain.entities import Transaction
+from app.domain.value_objects.budget_category import BudgetCategory
 from app.domain.interfaces.repositories import ITransactionRepository
 from app.infrastructure.persistence.mappers import to_entity
 from app.infrastructure.persistence.transaction_model import TransactionModel
@@ -37,12 +38,15 @@ class SQLAlchemyTransactionRepository(SQLAlchemyRepository, ITransactionReposito
     def get_by_user_page(
         self, user_id: int, offset: int, limit: int,
         start: Optional[date] = None, end: Optional[date] = None,
+        category: Optional[BudgetCategory] = None,
     ) -> list[Transaction]:
         statement = (
             select(TransactionModel)
             .where(TransactionModel.user_id == user_id)
             .where(TransactionModel.deleted_at.is_(None))
         )
+        if category is not None:
+            statement = statement.where(TransactionModel.category == category)
         statement = (
             self._within(statement, start, end)
             .order_by(
@@ -56,7 +60,8 @@ class SQLAlchemyTransactionRepository(SQLAlchemyRepository, ITransactionReposito
         return self._list(statement)
 
     def count_by_user(
-        self, user_id: int, start: Optional[date] = None, end: Optional[date] = None
+        self, user_id: int, start: Optional[date] = None, end: Optional[date] = None,
+        category: Optional[BudgetCategory] = None,
     ) -> int:
         statement = (
             select(func.count())
@@ -64,6 +69,8 @@ class SQLAlchemyTransactionRepository(SQLAlchemyRepository, ITransactionReposito
             .where(TransactionModel.user_id == user_id)
             .where(TransactionModel.deleted_at.is_(None))
         )
+        if category is not None:
+            statement = statement.where(TransactionModel.category == category)
         return self.session.exec(self._within(statement, start, end)).one()
 
     def get_by_user_between(self, user_id: int, start: date, end: date) -> list[Transaction]:

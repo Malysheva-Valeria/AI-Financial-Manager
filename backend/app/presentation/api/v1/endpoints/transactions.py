@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query, HTTPException, status, Re
 from app.application.dto.transaction_dto import CreateTransactionDTO, UpdateTransactionDTO
 from app.domain.entities import User
 from app.domain.value_objects.tracking_mode import TrackingMode
+from app.domain.value_objects.budget_category import BudgetCategory
 from app.domain.interfaces.payment_gateway import IPaymentGateway
 from app.domain.interfaces.encryption_service import IEncryptionService
 from app.application.services.transaction_service import TransactionService
@@ -55,6 +56,8 @@ async def list_transactions(
     per_page: int = Query(20, ge=1, le=100),
     start_date: Optional[date] = Query(None, description="First transaction date (inclusive)"),
     end_date: Optional[date] = Query(None, description="Last transaction date (inclusive)"),
+    category: Optional[str] = Query(None, pattern="^(?i:needs|wants|savings)$",
+                                    description="Only this 50/30/20 bucket: NEEDS, WANTS or SAVINGS"),
     current_user: User = Depends(get_current_user),
     service: TransactionService = Depends(get_transaction_service),
 ) -> Any:
@@ -63,7 +66,8 @@ async def list_transactions(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="end_date must not be before start_date")
     return PaginatedTransactionResponse.from_page(
         await service.get_user_transactions(
-            user_id=current_user.id, page=page, per_page=per_page, start=start_date, end=end_date
+            user_id=current_user.id, page=page, per_page=per_page, start=start_date, end=end_date,
+            category=BudgetCategory(category.upper()) if category else None,
         )
     )
 

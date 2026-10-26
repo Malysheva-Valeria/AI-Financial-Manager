@@ -51,7 +51,7 @@ class MockService:
             is_ai_categorized=not bool(dto.category),
         )
 
-    async def get_user_transactions(self, user_id, page=1, per_page=20, start=None, end=None):
+    async def get_user_transactions(self, user_id, page=1, per_page=20, start=None, end=None, category=None):
         all_items = [
             _make_transaction(id=1, user_id=user_id),
             _make_transaction(id=2, user_id=999, description="Secret"),
@@ -228,3 +228,23 @@ def test_idempotency_key_must_be_well_formed():
         headers={"Idempotency-Key": "bad key!"},
     )
     assert response.status_code == 422
+
+
+def test_list_transactions_rejects_an_unknown_category():
+    assert client.get("/transactions/?category=FOOD").status_code == 422
+
+
+def test_list_transactions_passes_the_category_filter_through():
+    seen = {}
+
+    class Spy(MockService):
+        async def get_user_transactions(self, user_id, page=1, per_page=20, start=None, end=None, category=None):
+            seen["category"] = category
+            return await super().get_user_transactions(user_id, page, per_page, start, end)
+
+    app.dependency_overrides[get_transaction_service] = lambda: Spy()
+    try:
+        assert client.get("/transactions/?category=wants").status_code == 200
+    finally:
+        app.dependency_overrides.pop(get_transaction_service, None)
+    assert seen["category"].value == "WANTS"

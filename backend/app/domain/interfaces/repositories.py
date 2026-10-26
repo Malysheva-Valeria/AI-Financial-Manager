@@ -3,6 +3,7 @@ from datetime import date
 from typing import Optional
 
 from app.domain.entities import Budget, DeviceToken, Goal, Obligation, Transaction, User
+from app.domain.value_objects.budget_category import BudgetCategory
 
 
 class IUserRepository(abc.ABC):
@@ -57,6 +58,7 @@ class ITransactionRepository(abc.ABC):
     def get_by_user_page(
         self, user_id: int, offset: int, limit: int,
         start: Optional[date] = None, end: Optional[date] = None,
+        category: Optional[BudgetCategory] = None,
     ) -> list[Transaction]:
         """Return one page of non-deleted transactions for a user, newest first,
         optionally limited to transaction dates in [start, end]."""
@@ -64,7 +66,8 @@ class ITransactionRepository(abc.ABC):
 
     @abc.abstractmethod
     def count_by_user(
-        self, user_id: int, start: Optional[date] = None, end: Optional[date] = None
+        self, user_id: int, start: Optional[date] = None, end: Optional[date] = None,
+        category: Optional[BudgetCategory] = None,
     ) -> int:
         """Return the total count of non-deleted transactions for a user (same date filter)."""
         raise NotImplementedError
