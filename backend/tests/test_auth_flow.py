@@ -190,3 +190,28 @@ def test_login_malformed_email_is_401_not_500(mock_session, endpoint, kwargs):
     response = client.post(endpoint, **kwargs)
     assert response.status_code == 401
     assert response.json()["detail"] == "Incorrect email or password"
+
+
+def test_register_is_refused_when_registration_is_closed(mock_session, monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "registration_enabled", False)
+    response = client.post("/api/v1/auth/register", json={"email": "new@example.com", "password": "Str0ng-Password1"})
+    assert response.status_code == 403
+    mock_session.add.assert_not_called()
+
+
+def test_login_attempts_are_limited_per_account(mock_session, monkeypatch):
+    from app.core.config import settings
+    from app.infrastructure.rate_limit.memory_limiter import SlidingWindowLimiter
+    from app.presentation.api.dependencies import get_login_limiter
+    monkeypatch.setattr(settings, "login_attempts_per_minute", 3)
+    limiter = SlidingWindowLimiter()
+    app.dependency_overrides[get_login_limiter] = lambda: limiter
+    exec_result = MagicMock()
+    exec_result.first.return_value = None
+    mock_session.exec.return_value = exec_result
+    codes = [client.post("/api/v1/auth/login", json={"email": "victim@example.com", "password": "Wrong-pass1"}).status_code
+             for _ in range(4)]
+    other = client.post("/api/v1/auth/login", json={"email": "other@example.com", "password": "Wrong-pass1"}).status_code
+    assert codes == [401, 401, 401, 429]
+    assert other == 401   # another account is not affected

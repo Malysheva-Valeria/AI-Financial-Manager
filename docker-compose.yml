@@ -10,7 +10,7 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"   # this machine only
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
       interval: 10s
@@ -26,7 +26,9 @@ services:
       target: development  # Use development stage for local dev
     container_name: finance_api
     restart: always
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    # Behind a tunnel every request reaches the container from the Docker gateway (172.20.0.1 on this machine; see
+    # `docker network inspect`). Only that address may set X-Forwarded-For, so a client cannot fake its IP.
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --proxy-headers --forwarded-allow-ips ${TRUSTED_PROXY_IPS:-172.20.0.1}
     env_file: .env
     environment:
       - DB_HOST=db  # Override to use Docker service name
@@ -34,7 +36,7 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"   # only this machine (and the tunnel) can reach the API
     volumes:
       - ./backend/app:/app/app  # Hot reload for development
       - db_backups:/app/backups  # Pre-migration backups survive container recreation
