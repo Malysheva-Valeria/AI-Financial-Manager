@@ -38,7 +38,7 @@ jobs:
       DB_PORT: "5432"
       SECRET_KEY: ci-only-secret-key-not-used-in-production
       ENCRYPTION_KEY: "zdkBmr5BlOBWRQH07sYgXMi-vmcYyr8xAe0oQbzdkyg="
-      GOOGLE_API_KEY: ci-placeholder-key
+      AI_PROVIDER: none
     steps:
       - uses: actions/checkout@v4
 
@@ -94,7 +94,7 @@ jobs:
       DB_PORT: "5432"
       SECRET_KEY: ci-only-secret-key-not-used-in-production
       ENCRYPTION_KEY: "zdkBmr5BlOBWRQH07sYgXMi-vmcYyr8xAe0oQbzdkyg="
-      GOOGLE_API_KEY: ""   # no model: the rule-based fallbacks answer
+      AI_PROVIDER: none   # no model: the rule-based fallbacks answer
       RATE_LIMIT_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4

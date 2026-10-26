@@ -30,8 +30,10 @@ Copy `backend/.env.example` to `.env` and fill it in. The API refuses to start i
 | `CORS_ORIGINS` | no `*`, no `yourapp.com` placeholder. The iOS app does not need CORS: leave it empty |
 
 Also required: `DB_USER`, `DB_PASS`, `DB_NAME`, `ENCRYPTION_KEY` (a Fernet key:
-`python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`), `GOOGLE_API_KEY`,
-`API_DOMAIN`. Back up `ENCRYPTION_KEY` separately: without it the stored Monobank tokens cannot be decrypted.
+`python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`), `API_DOMAIN`. Back up `ENCRYPTION_KEY` separately: without it the stored Monobank tokens cannot be decrypted.
+
+AI: `AI_PROVIDER=ollama` (with `OLLAMA_URL` and `OLLAMA_MODEL`; Ollama runs on the host, on Linux add
+`extra_hosts: host.docker.internal:host-gateway` to the `api` service) or `AI_PROVIDER=none` (rule-based answers only).
 
 Optional: `APNS_*` (push notifications, see `.env.example`), `SENTRY_DSN` (error tracking).
 

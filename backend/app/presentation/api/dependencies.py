@@ -20,7 +20,10 @@ from app.infrastructure.persistence.unit_of_work import SQLAlchemyUnitOfWork
 from app.infrastructure.repositories.sqlalchemy_user_repo import SQLAlchemyUserRepository
 from app.infrastructure.repositories.sqlalchemy_transaction_repo import SQLAlchemyTransactionRepository
 from app.infrastructure.repositories.sqlalchemy_budget_repo import SQLAlchemyBudgetRepository
-from app.infrastructure.external.gemini_ai_service import GeminiAIService
+from app.domain.interfaces.rate_limiter import IRateLimiter
+from app.infrastructure.rate_limit.factory import get_rate_limiter
+from app.infrastructure.external.llm_advisor import LLMAdvisor, RulesOnlyAdvisor
+from app.infrastructure.external.ollama_ai_service import OllamaAIService
 from app.infrastructure.external.monobank_gateway import MonobankGateway
 from app.infrastructure.security.encryption_handler import EncryptionHandler
 from app.infrastructure.security.jwt_handler import JwtTokenService
@@ -108,10 +111,17 @@ def get_payment_gateway() -> IPaymentGateway:
     return MonobankGateway()
 
 
+def get_login_limiter() -> IRateLimiter:
+    """Counts sign-in attempts per account, so one address (or a proxy that hides it) cannot guess a password."""
+    return get_rate_limiter()
+
+
 @lru_cache(maxsize=1)
-def get_ai_service() -> GeminiAIService:
-    # one instance: shared circuit breaker, Redis probe and SDK client
-    return GeminiAIService()
+def get_ai_service() -> LLMAdvisor:
+    # one instance: shared circuit breaker and Redis probe
+    if settings.ai_provider == "ollama":
+        return OllamaAIService()
+    return RulesOnlyAdvisor()
 
 
 @lru_cache(maxsize=1)
@@ -158,7 +168,7 @@ def get_plan_service(
     plan_repo: IPlanRepository = Depends(get_plan_repository),
     budget_repo: IBudgetRepository = Depends(get_budget_repository),
     transaction_repo: ITransactionRepository = Depends(get_transaction_repository),
-    ai: GeminiAIService = Depends(get_ai_service),
+    ai: LLMAdvisor = Depends(get_ai_service),
     notifications: INotificationService = Depends(get_notification_service),
     tokens: IDeviceTokenRepository = Depends(get_device_token_repository),
     uow: IUnitOfWork = Depends(get_unit_of_work),
@@ -188,7 +198,7 @@ def get_budget_service(
 
 
 def get_advisor_service(
-    ai: GeminiAIService = Depends(get_ai_service),
+    ai: LLMAdvisor = Depends(get_ai_service),
     budget: BudgetService = Depends(get_budget_service),
 ) -> AdvisorService:
     return AdvisorService(ai_service=ai, budget_service=budget)
@@ -196,7 +206,7 @@ def get_advisor_service(
 
 def get_plan_chat_service(
     plans: PlanService = Depends(get_plan_service),
-    ai: GeminiAIService = Depends(get_ai_service),
+    ai: LLMAdvisor = Depends(get_ai_service),
     uow: IUnitOfWork = Depends(get_unit_of_work),
 ) -> PlanChatService:
     return PlanChatService(plans, ai, uow)
@@ -204,7 +214,7 @@ def get_plan_chat_service(
 
 def get_transaction_service(
     repo: ITransactionRepository = Depends(get_transaction_repository),
-    ai: GeminiAIService = Depends(get_ai_service),
+    ai: LLMAdvisor = Depends(get_ai_service),
     budget: BudgetService = Depends(get_budget_service),
     notifications: INotificationService = Depends(get_notification_service),
     plan: PlanService = Depends(get_plan_service),

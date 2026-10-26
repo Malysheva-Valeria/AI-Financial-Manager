@@ -1,11 +1,12 @@
-import os
+import re
 import hashlib
 import structlog
+from dataclasses import dataclass
 from typing import Optional
 
-from google import genai
-from google.genai import types
 import redis
+from redis.backoff import NoBackoff
+from redis.retry import Retry
 
 from app.core.config import settings
 from app.domain.interfaces.ai_service import IAIAdvisor
@@ -15,15 +16,21 @@ from app.shared.helpers import today
 logger = structlog.get_logger()
 
 # A chat turn makes two model calls and the user is waiting: fail fast and use the rule-based fallbacks.
-REQUEST_TIMEOUT_MS = 12000  # the SDK rejects deadlines under 10 s
 BREAKER_COOLDOWN_SECONDS = 60.0
+
+
+@dataclass(frozen=True)
+class GenerationConfig:
+    temperature: float
+    json: bool = False   # ask the model for a JSON object
+    max_tokens: Optional[int] = None
 
 
 TONE_STYLES = {
     "ACCOUNTANT": "Style: a calm, precise accountant. Address the user formally (Ви / you), dry and factual, no jokes.",
     "BUDDY": ("Style: a close friend who is good with money. Address the user informally (ти / you), casual and "
-              "teasing; you may playfully roast a wasteful purchase (\"Ти серйозно? За 180 грн каву?\"), "
-              "but no slurs, no real insults, and the verdict itself must stay honest and based on the numbers."),
+              "teasing; you may playfully tease a wasteful purchase, but no slurs and no real insults. "
+              "Never reuse the same joke twice."),
 }
 
 
@@ -35,33 +42,24 @@ class AIUnavailableError(Exception):
     """The model was failing a moment ago; callers fall back without waiting for it again."""
 
 
-class GeminiAIService(IAIAdvisor):
+class LLMAdvisor(IAIAdvisor):
     """
-    AI Service implementation using Google Gemini API.
-    Provides response caching and rate limiting via Redis.
+    The advisor's logic on top of any text model: prompts, answer validation, caching, the rule-based fallbacks and
+    the rule that the model never computes money. Subclasses provide `_generate` (and set `client` to None when no
+    model is configured, which switches every method to its fallback).
     """
-    
-    def __init__(self):
-        # Initialize Gemini Client
-        api_key = os.environ.get("GOOGLE_API_KEY", "")
-        if not api_key:
-            logger.warning("gemini_api_key_missing")
-            self.client = None
-        else:
-            # No SDK-level retries: a 503 is answered by the fallback, not by making the user wait.
-            self.client = genai.Client(
-                api_key=api_key,
-                http_options=types.HttpOptions(
-                    timeout=REQUEST_TIMEOUT_MS,
-                    retry_options=types.HttpRetryOptions(attempts=1),
-                ),
-            )
-            
-        # Initialize Redis for caching and rate limiting
+
+    client = None
+    model_name = ""
+    rate_limit_token_bucket_key = "ai_rate_limit"
+    max_requests_per_minute = 10
+
+    def _init_redis(self) -> None:
+        """Redis caches categories and counts model calls; the service works without it."""
         try:
             self.redis_client = redis.Redis(
                 host=settings.redis_host, port=settings.redis_port, db=0, decode_responses=True,
-                socket_connect_timeout=0.2, socket_timeout=0.5,
+                socket_connect_timeout=0.2, socket_timeout=0.5, retry=Retry(NoBackoff(), 0),
             )
             self.redis_client.ping()
             self._redis_available = True
@@ -70,28 +68,13 @@ class GeminiAIService(IAIAdvisor):
             self._redis_available = False
             self.redis_client = None
 
-        self.model_name = 'gemini-2.5-flash'
-        self._breaker = CircuitBreaker(BREAKER_COOLDOWN_SECONDS)
-        self.rate_limit_token_bucket_key = "gemini_rate_limit"
-        self.max_requests_per_minute = 10  # Arbitrary limit
-
     @property
     def is_available(self) -> bool:
         return self.client is not None and not self._breaker.is_open
 
-    def _generate(self, prompt: str, config: types.GenerateContentConfig):
-        """The only place that talks to the model: one attempt, a timeout, and a cooldown after a failure."""
-        if self._breaker.is_open:
-            raise AIUnavailableError("Gemini cooling down after a failure")
-        try:
-            response = self.client.models.generate_content(
-                model=self.model_name, contents=prompt, config=config
-            )
-        except Exception:
-            self._breaker.record_failure()
-            raise
-        self._breaker.record_success()
-        return response
+    def _generate(self, prompt: str, config: GenerationConfig):
+        """The only place that talks to the model; returns an object with `.text`."""
+        raise NotImplementedError
 
     def _check_rate_limit(self) -> bool:
         """
@@ -106,7 +89,7 @@ class GeminiAIService(IAIAdvisor):
             self.redis_client.expire(self.rate_limit_token_bucket_key, 60) # Reset every minute
             
         if current_count > self.max_requests_per_minute:
-            logger.warning("gemini_rate_limit_exceeded")
+            logger.warning("ai_rate_limit_exceeded")
             return False
         return True
 
@@ -128,7 +111,7 @@ class GeminiAIService(IAIAdvisor):
             return "NEEDS"
         return None
 
-    def _call_gemini_predict(self, description: str, amount: float) -> Optional[str]:
+    def _call_model_predict(self, description: str, amount: float) -> Optional[str]:
         prompt = f"""Аналізуй цю транзакцію:
 Опис: {description}
 Сума: {amount} UAH
@@ -143,7 +126,7 @@ SAVINGS: заощадження, інвестиції
         if not self.client:
            return None
 
-        response = self._generate(prompt, types.GenerateContentConfig(
+        response = self._generate(prompt, GenerationConfig(
                 temperature=0.1, # Low temperature for more deterministic output
             ),
         )
@@ -172,17 +155,18 @@ SAVINGS: заощадження, інвестиції
 
         # 4. Ask the model
         try:
-            logger.debug("gemini_predict_category_call")
-            answer = (self._call_gemini_predict(description, amount) or "").strip().upper()
+            logger.debug("ai_predict_category_call")
+            answer = (self._call_model_predict(description, amount) or "").strip().upper()
+            answer = re.sub(r"[^A-Z]", "", answer)   # "WANTS." / "`WANTS`" from a local model; a sentence still falls back
             if answer in ("NEEDS", "WANTS", "SAVINGS"):
                 if self._redis_available:
                     self.redis_client.setex(cache_key, 30 * 24 * 60 * 60, answer)  # cache for 30 days
                 return answer
-            logger.warning("gemini_unexpected_response_format", response=answer[:40])
+            logger.warning("ai_unexpected_response_format", response=answer[:40])
             return self._rule_based_categorization(description)
 
         except Exception as e:
-             logger.error("gemini_predict_category_failed", error=str(e))
+             logger.error("ai_predict_category_failed", error=str(e))
              return self._rule_based_categorization(description)
 
 
@@ -210,11 +194,11 @@ SAVINGS: заощадження, інвестиції
         )
 
         try:
-            response = self._generate(prompt, types.GenerateContentConfig(temperature=0.7),
+            response = self._generate(prompt, GenerationConfig(temperature=0.7),
             )
             return response.text.strip()
         except Exception as e:
-            logger.error("gemini_financial_advice_failed", error=str(e))
+            logger.error("ai_financial_advice_failed", error=str(e))
             return self._rule_based_advice(safe_to_spend, currency)
 
     def _rule_based_advice(self, safe_to_spend: Optional[float], currency: str) -> str:
@@ -242,14 +226,14 @@ Their current remaining budget for this category is {budget}.
 Should they make this purchase? Reply ONLY 'True' for yes, or 'False' for no."""
 
         try:
-            response = self._generate(prompt, types.GenerateContentConfig(
+            response = self._generate(prompt, GenerationConfig(
                     temperature=0.1,
                 ),
             )
             result = response.text.strip().lower()
             return 'true' in result
         except Exception as e:
-            logger.error("gemini_purchase_validation_failed", error=str(e))
+            logger.error("ai_purchase_validation_failed", error=str(e))
             return amount <= budget
 
     # ------------------------------------------------------------------
@@ -281,65 +265,80 @@ Allowed actions (JSON objects):
 - {{"type":"add_goal","name":str,"target_amount":number,"deadline":"YYYY-MM-DD"|null,"saved_amount":number}}
 - {{"type":"remove_goal","name":str}}
 - {{"type":"contribute_goal","name":str,"amount":number}}   money the user just put aside
+- {{"type":"set_income","amount":number}}   the user's monthly income / monthly budget total becomes this amount ("change my monthly budget from 10000 to 17000" -> amount 17000)
 - {{"type":"log_cash_expense","description":str,"amount":number,"category":"NEEDS"|"WANTS"}}   something the user says they paid for in CASH
 
 Questions ("can I buy...", "where can I save") need NO action. Reply with JSON: {{"actions":[...]}}
 
 User message: {message}"""
         try:
-            response = self._generate(prompt, types.GenerateContentConfig(
-                    temperature=0.0, response_mime_type="application/json"
+            response = self._generate(prompt, GenerationConfig(
+                    temperature=0.0, json=True
                 ),
             )
             return json.loads(response.text)
         except Exception as e:
-            logger.error("gemini_plan_extract_failed", error=str(e))
+            logger.error("ai_plan_extract_failed", error=str(e))
             return {"actions": []}
 
     def narrate_plan(self, message: str, plan: dict, applied: list, rejected: list) -> Optional[str]:
-        """Write the assistant's reply from the already-computed plan. None -> caller falls back."""
+        """
+        One short sentence of personality for the reply. The facts (every number, the purchase verdict, the
+        confirmation of changes) are written by the app itself; a small model that invents figures is not trusted
+        with them. A sentence containing a digit, an amount or a currency is discarded. None -> caller uses facts only.
+        """
         if not self.client or not self._check_rate_limit():
             return None
 
         import json
 
-        facts = {
-            "currency": plan["currency"],
-            "income": plan["income"],
-            "obligations": plan["obligations"],
-            "goals": plan["goals"],
-            "daily_allowance": plan["daily_allowance"],
-            "remaining_pool_this_month": plan["remaining_pool"],
-            "days_left": plan["days_left"],
-            "status": plan["status"],
-            "biggest_everyday_expenses": plan["top_expenses"],
-            "bank_history_avg_per_month": plan.get("history"),
-            "cash": plan.get("cash"),
-            "possible_untracked_obligations": plan.get("suggested_obligations"),
-            "changes_just_applied": applied,
-            "changes_rejected": rejected,
+        language = plan.get("language", "uk")
+        samples = plan.get("style_samples") or []
+        mirror = ""
+        if plan.get("tone") == "BUDDY" and samples:
+            mirror = (
+                "\nHOW THIS USER WRITES (their recent messages, oldest first):\n"
+                + "\n".join(f"- {s}" for s in samples)
+                + "\nMirror their way of talking: similar vocabulary, slang, formality, punctuation, emoji and the "
+                  "same language mix (including Russian-mixed speech if that is how they write). Do not copy their "
+                  "sentences, never mock mistakes, mild slang only, no slurs and no insults aimed at them.\n"
+            )
+        context = {
+            "plan_status": plan["status"],
+            "user_asked_to_buy_something": bool(plan.get("purchase_question")),
+            "changes_applied": [a.get("type") for a in applied],
+            "some_changes_rejected": bool(rejected),
         }
-        prompt = f"""You are a practical personal budget coach. {tone_style(plan.get("tone"))} Fixed obligations (rent, utilities) are
-already reserved; the rest of the money is discussed with the user: goals (e.g. a vacation),
-what to buy, where to save. Use ONLY the numbers in FACTS — never compute or invent new figures.
-Answer in the user's language, in 3-5 short sentences. Write money as in FACTS with a space as thousands
-separator, a comma before kopecks and the ₴ sign (e.g. 3 509,71 ₴, 24 568 ₴), never as 24568.0 UAH. Be concrete: how much per day they can spend
-while saving, how much to set aside and when, which purchases to skip or delay, where to cut
-(use biggest_everyday_expenses). If a goal is not feasible, say so and offer the achievable date
-or a smaller target. Each goal has forecast.realistic_date (when the user will
-actually reach it at their real saving pace from bank data) and forecast.on_pace — tell them when they will
-accumulate the sum and whether that meets the deadline. Bank data does not show cash purchases: if cash.unlogged_this_period is large, ask what the
-withdrawn cash was spent on (user can answer in chat and it will be recorded), and mention cash.on_hand as money in the wallet
-that counts toward the daily budget. If possible_untracked_obligations is non-empty, offer to add them. If changes were applied, confirm them first. If the user needs information
-you don't have (e.g. a goal's deadline or amount), ask one short question.
+        prompt = f"""You are the voice of a personal budget app's advisor. {tone_style(plan.get("tone"))}
+The app has ALREADY written the factual part of the reply: all numbers, the verdict on a purchase and the
+confirmation of changes. Your job is only to add ONE short sentence (at most 25 words) in your style that reacts to
+the user's message. Write in {"Ukrainian" if language == "uk" else "English"} (or the user's own mix, see below).
+STRICT RULES: no digits, no amounts, no currency, no verdict on whether they can afford something, no promises, do
+not repeat facts and never invent facts about the user. If the user is just chatting, answer naturally and briefly.
+If they asked to buy something, react to the idea of the purchase without saying whether it fits the budget.
 
-FACTS: {json.dumps(facts, ensure_ascii=False)}
-
+CONTEXT: {json.dumps(context)}
+{mirror}
 User: {message}"""
         try:
-            response = self._generate(prompt, types.GenerateContentConfig(temperature=0.6),
-            )
-            return response.text.strip()
+            response = self._generate(prompt, GenerationConfig(temperature=0.8, max_tokens=90))
         except Exception as e:
-            logger.error("gemini_plan_narrate_failed", error=str(e))
+            logger.error("ai_plan_narrate_failed", error=str(e))
             return None
+        text = " ".join((response.text or "").split())
+        has_cyrillic = bool(re.search(r"[А-Яа-яІіЇїЄєҐґ]", text))
+        wrong_language = has_cyrillic != (language == "uk")   # Ukrainian expected but English came back, or vice versa
+        if not text or len(text) > 300 or wrong_language or re.search(r"\d|₴|грн|uah|hrn", text, re.IGNORECASE):
+            logger.warning("ai_narration_discarded", reason="empty, long, wrong language or contains figures")
+            return None
+        return text
+
+
+class RulesOnlyAdvisor(LLMAdvisor):
+    """AI_PROVIDER=none: no model at all, every answer comes from the deterministic fallbacks."""
+
+    def __init__(self):
+        self.client = None
+        self.redis_client = None
+        self._redis_available = False
+        self._breaker = CircuitBreaker(BREAKER_COOLDOWN_SECONDS)

@@ -10,7 +10,7 @@ from app.core.config import Settings
 from app.shared.helpers import mask_path
 from app.shared.logger import REDACTED, redact_sensitive
 
-BASE = dict(db_user="u", db_pass="p", db_name="n", secret_key="k" * 40, encryption_key="e", google_api_key="g")
+BASE = dict(db_user="u", db_pass="p", db_name="n", secret_key="k" * 40, encryption_key="e")
 
 
 @pytest.fixture(autouse=True)

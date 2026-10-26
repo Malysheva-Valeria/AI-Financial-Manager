@@ -69,7 +69,7 @@ def test_domain_depends_on_the_standard_library_only():
 
 
 # Libraries that belong to one concrete technology: they live in infrastructure behind a port.
-TECHNOLOGY_LIBRARIES = {"bcrypt", "jose", "sqlalchemy", "sqlmodel", "google", "httpx", "redis", "cryptography", "jwt"}
+TECHNOLOGY_LIBRARIES = {"bcrypt", "jose", "sqlalchemy", "sqlmodel", "httpx", "redis", "cryptography", "jwt"}
 
 
 def test_application_uses_no_technology_library_directly():

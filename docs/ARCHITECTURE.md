@@ -4,7 +4,7 @@ Clean Architecture with four layers. Source code dependencies point inwards only
 
 ```
  presentation ──▶ application ──▶ domain ◀── infrastructure
- (FastAPI)        (use cases)     (entities,   (SQLAlchemy, Gemini,
+ (FastAPI)        (use cases)     (entities,   (SQLAlchemy, local LLM,
                                   value objects, Monobank, APNs, Fernet)
                                   ports)
 ```
@@ -13,7 +13,7 @@ Clean Architecture with four layers. Source code dependencies point inwards only
 |---|---|---|
 | `domain` | entities, value objects, ports (`interfaces/`) | the standard library only |
 | `application` | use cases, services (orchestrators), DTOs | `domain`, `core` |
-| `infrastructure` | ORM models, repositories, mappers, Gemini, Monobank, APNs, encryption | `domain`, `core` |
+| `infrastructure` | ORM models, repositories, mappers, local LLM (Ollama), Monobank, APNs, encryption | `domain`, `core` |
 | `presentation` | endpoints, schemas, middleware, `dependencies.py` | `application`, `domain`, `core`; `infrastructure` only in `dependencies.py` |
 
 `tests/test_architecture.py` parses every module and fails if the rule is broken.
@@ -71,7 +71,7 @@ refresh tokens are not interchangeable: a refresh token (30 days) is rejected by
 
 ## The AI never does the arithmetic
 
-Plan, forecast and cash maths are pure functions in `application/use_cases/plan/`. Gemini only extracts edits from a
+Plan, forecast and cash maths are pure functions in `application/use_cases/plan/`. The model only extracts edits from a
 message (`extract_plan_actions`) and narrates facts that were already computed (`narrate_plan`). Without a model,
 `IAIAdvisor.is_available` is false and a rule-based parser and a deterministic reply take over.
 

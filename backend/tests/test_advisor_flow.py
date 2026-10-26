@@ -2,7 +2,7 @@
 Tests for the Advisor feature:
   - POST /api/v1/advisor/advice endpoint
   - AdvisorService
-  - GeminiAIService.get_financial_advice (fallback path)
+  - RulesOnlyAdvisor.get_financial_advice (fallback path)
 """
 import pytest
 from unittest.mock import MagicMock
@@ -15,7 +15,7 @@ from app.presentation.api.dependencies import (
 )
 from app.infrastructure.persistence.user_model import UserModel
 from app.application.services.advisor_service import AdvisorService
-from app.infrastructure.external.gemini_ai_service import GeminiAIService
+from app.infrastructure.external.llm_advisor import RulesOnlyAdvisor
 from app.presentation.api.v1.schemas.advisor_schema import AdviceRequest, AdviceResponse
 
 client = TestClient(app)
@@ -64,17 +64,12 @@ class TestAdviceSchema:
 
 
 # ---------------------------------------------------------------------------
-# GeminiAIService unit tests (no API key → rule-based path)
+# RulesOnlyAdvisor unit tests (no model → rule-based path)
 # ---------------------------------------------------------------------------
 
-class TestGeminiFinancialAdvice:
+class TestRulesOnlyFinancialAdvice:
     def setup_method(self):
-        # GeminiAIService.__init__ reads GOOGLE_API_KEY; without it self.client = None.
-        # Force it to None regardless of the environment (a real key in .env would
-        # otherwise send these "rule-based fallback" tests to the live Gemini API,
-        # making them nondeterministic depending on process env / test order).
-        self.svc = GeminiAIService()
-        self.svc.client = None
+        self.svc = RulesOnlyAdvisor()
 
     def test_returns_string(self):
         result = self.svc.get_financial_advice("How should I budget?", None)

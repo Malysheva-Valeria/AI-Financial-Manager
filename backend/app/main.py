@@ -2,6 +2,8 @@
 FastAPI Application Entry Point
 Follows Clean Architecture and Dependency Injection patterns
 """
+import threading
+
 from fastapi import FastAPI, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
@@ -11,7 +13,7 @@ import structlog
 from typing import Dict
 
 from app.core import engine, settings
-from app.infrastructure.rate_limit.factory import create_rate_limiter
+from app.infrastructure.rate_limit.factory import get_rate_limiter
 from app.infrastructure.security.jwt_handler import JwtTokenService
 from app.presentation.middleware.error_handler import register_exception_handlers
 from app.presentation.middleware.logging_middleware import RequestLoggingMiddleware
@@ -59,7 +61,9 @@ async def lifespan(app: FastAPI):
 
     # Pay the cold-start cost (AI client, imports) now instead of on the first user request.
     try:
-        get_ai_service()
+        ai = get_ai_service()
+        if hasattr(ai, "warm_up"):
+            threading.Thread(target=ai.warm_up, daemon=True).start()   # loading the model must not delay startup
     except Exception as exc:  # the app still works without AI
         logger.warning("ai_warmup_failed", error=str(exc))
 
@@ -76,6 +80,7 @@ app = FastAPI(
     description="AI-powered financial management backend with Monobank integration",
     docs_url="/docs" if settings.debug else None,  # Hide docs in production
     redoc_url="/redoc" if settings.debug else None,
+    openapi_url="/openapi.json" if settings.debug else None,  # the schema lists every route too
     lifespan=lifespan
 )
 
@@ -91,7 +96,7 @@ if settings.rate_limit_enabled:
         auth_prefix=f"{API_PREFIX}/auth",
         # Never throttle the bank's webhook deliveries (a dropped one is a lost transaction) or health checks
         exempt_prefixes=(f"{API_PREFIX}/webhooks", "/health"),
-        limiter=create_rate_limiter(),
+        limiter=get_rate_limiter(),
         identify_user=JwtTokenService().decode_access_token,
     )
 

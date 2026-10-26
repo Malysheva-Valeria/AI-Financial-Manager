@@ -49,10 +49,14 @@ class Settings(BaseSettings):
     encryption_key: str
 
     # Third Party APIs
-    google_api_key: str
+    # Which model writes the advisor's words: "ollama" (a local model, no account) or "none" (rules only).
+    ai_provider: str = "ollama"
+    ollama_url: str = "http://host.docker.internal:11434"   # Ollama on the host Mac, seen from the container
+    ollama_model: str = "gemma3:4b"
+    ollama_timeout_seconds: float = 60.0
     monobank_api_url: str = "https://api.monobank.ua"
 
-    # Redis (caching / rate limiting for GeminiAIService)
+    # Redis (category cache / model-call limit for the advisor)
     redis_host: str = "localhost"
     redis_port: int = 6379
 
@@ -72,6 +76,8 @@ class Settings(BaseSettings):
     # Rate limiting (per signed-in user, per IP for /auth; in-memory; see presentation/middleware/rate_limiter.py)
     rate_limit_enabled: bool = True
     rate_limit_per_minute: int = 120        # all API calls
+    registration_enabled: bool = True       # false closes POST /auth/register (existing users can still sign in)
+    login_attempts_per_minute: int = 8      # per account (email), on top of the per-IP limit on /auth
     auth_rate_limit_per_minute: int = 10    # login / register / refresh: brute-force protection
 
     # Error tracking (optional — inactive unless set; see app/main.py)
