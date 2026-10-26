@@ -31,6 +31,7 @@ from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 
 from app.domain.interfaces.repositories import IUserRepository
+from app.domain.value_objects.tracking_mode import TrackingMode
 from app.presentation.api.dependencies import get_transaction_service, get_user_repository
 from app.application.services.transaction_service import TransactionService
 
@@ -72,6 +73,13 @@ class MonobankWebhookPayload(BaseModel):
 # Endpoint
 # ---------------------------------------------------------------------------
 
+@router.get("/monobank/{webhook_hash}", status_code=status.HTTP_200_OK)
+async def monobank_webhook_check(webhook_hash: str) -> Any:
+    """Monobank calls the address with GET when a webhook is registered and expects 200.
+    The answer is the same for any hash, so it does not reveal which ones exist."""
+    return {"status": "ok"}
+
+
 @router.post("/monobank/{webhook_hash}", status_code=status.HTTP_200_OK)
 async def monobank_webhook(
     webhook_hash: str,
@@ -94,6 +102,9 @@ async def monobank_webhook(
 
     # Resolve user by webhook_hash
     user = user_repo.get_by_webhook_hash(webhook_hash)
+
+    if user and user.tracking_mode != TrackingMode.AUTO_MONO:
+        return {"status": "ignored", "reason": "bank import is off for this user"}
 
     if not user:
         # Return 200 to prevent Monobank from retrying; the hash is simply unknown

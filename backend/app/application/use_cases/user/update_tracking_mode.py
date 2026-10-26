@@ -1,6 +1,10 @@
 import secrets
 from typing import Optional
 
+import structlog
+
+from app.core.config import settings
+
 from app.domain.interfaces.repositories import IUserRepository
 from app.domain.entities import User
 from app.domain.entities.user import ADVISOR_TONES
@@ -8,6 +12,17 @@ from app.domain.value_objects.tracking_mode import TrackingMode
 from app.application.dto.auth_dto import TrackingModeUpdateDTO
 from app.domain.interfaces.payment_gateway import IPaymentGateway
 from app.domain.interfaces.encryption_service import IEncryptionService
+
+
+logger = structlog.get_logger()
+
+
+def webhook_url_for(webhook_hash: str) -> Optional[str]:
+    """Where the bank should push this user's transactions; None when the API has no public HTTPS address."""
+    base = (settings.public_base_url or "").strip().rstrip("/")
+    if not base.lower().startswith("https://"):
+        return None
+    return f"{base}{settings.api_v1_str}/webhooks/monobank/{webhook_hash}"
 
 
 def _pick_main_account(accounts: list[dict]) -> Optional[str]:
@@ -82,9 +97,15 @@ class UpdateTrackingModeUseCase:
             user.mono_token = self.encryption_handler.encrypt(dto.mono_token)
             user.tracking_mode = TrackingMode.AUTO_MONO
 
+            # Ask the bank to push new transactions to us. A failure is not fatal: manual sync still works.
+            url = webhook_url_for(user.webhook_hash)
+            if url and not await self.monobank_gateway.register_webhook(dto.mono_token, url):
+                logger.warning("monobank_webhook_not_registered", user_id=user.id)
+
         elif dto.tracking_mode == TrackingMode.MANUAL:
             user.mono_token = None
             user.mono_account_id = None
+            user.webhook_hash = None   # the address the bank holds becomes dead; AUTO again issues a new one
             user.tracking_mode = TrackingMode.MANUAL
 
         else:

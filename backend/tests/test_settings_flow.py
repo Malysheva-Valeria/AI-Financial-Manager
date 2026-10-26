@@ -146,3 +146,57 @@ def test_tracking_mode_update_keeps_cash_reminder(db):
 
     assert response.status_code == 200
     assert _stored_user(db).cash_reminder_enabled is True
+
+
+def test_switching_to_auto_registers_the_webhook_with_the_bank(db, monkeypatch):
+    monkeypatch.setattr(settings, "public_base_url", "https://api.example.com/")
+    _seed_user(db, tracking_mode="MANUAL")
+    headers = {"Authorization": f"Bearer {security.create_access_token(email='test@test.com')}"}
+    with unittest.mock.patch.object(MonobankGateway, "validate_token", new_callable=AsyncMock, return_value=True), \
+            unittest.mock.patch.object(MonobankGateway, "get_client_info", new_callable=AsyncMock, return_value=None), \
+            unittest.mock.patch.object(MonobankGateway, "register_webhook", new_callable=AsyncMock,
+                                       return_value=True) as register:
+        response = client.put("/api/v1/users/me/settings",
+                              json={"tracking_mode": "AUTO_MONO", "mono_token": "valid_token_123"}, headers=headers)
+    assert response.status_code == 200
+    token, url = register.call_args.args
+    assert token == "valid_token_123"
+    assert url == f"https://api.example.com/api/v1/webhooks/monobank/{_stored_user(db).webhook_hash}"
+
+
+def test_a_failed_webhook_registration_does_not_block_auto_mode(db, monkeypatch):
+    monkeypatch.setattr(settings, "public_base_url", "https://api.example.com")
+    _seed_user(db, tracking_mode="MANUAL")
+    headers = {"Authorization": f"Bearer {security.create_access_token(email='test@test.com')}"}
+    with unittest.mock.patch.object(MonobankGateway, "validate_token", new_callable=AsyncMock, return_value=True), \
+            unittest.mock.patch.object(MonobankGateway, "get_client_info", new_callable=AsyncMock, return_value=None), \
+            unittest.mock.patch.object(MonobankGateway, "register_webhook", new_callable=AsyncMock,
+                                       return_value=False):
+        response = client.put("/api/v1/users/me/settings",
+                              json={"tracking_mode": "AUTO_MONO", "mono_token": "valid_token_123"}, headers=headers)
+    assert response.status_code == 200 and response.json()["tracking_mode"] == "AUTO_MONO"
+
+
+def test_no_public_https_address_means_no_registration(db, monkeypatch):
+    monkeypatch.setattr(settings, "public_base_url", "http://insecure.example.com")
+    _seed_user(db, tracking_mode="MANUAL")
+    headers = {"Authorization": f"Bearer {security.create_access_token(email='test@test.com')}"}
+    with unittest.mock.patch.object(MonobankGateway, "validate_token", new_callable=AsyncMock, return_value=True), \
+            unittest.mock.patch.object(MonobankGateway, "get_client_info", new_callable=AsyncMock, return_value=None), \
+            unittest.mock.patch.object(MonobankGateway, "register_webhook", new_callable=AsyncMock) as register:
+        client.put("/api/v1/users/me/settings",
+                   json={"tracking_mode": "AUTO_MONO", "mono_token": "valid_token_123"}, headers=headers)
+    register.assert_not_called()
+
+
+def test_bank_check_get_answers_200_for_any_hash():
+    assert client.get("/api/v1/webhooks/monobank/whatever").status_code == 200
+
+
+def test_webhook_is_ignored_for_a_user_who_switched_back_to_manual(db):
+    _seed_user(db, tracking_mode="MANUAL", webhook_hash="a" * 64)
+    item = {"id": "tx1", "time": 1700000000, "amount": -9500, "currencyCode": 980, "description": "Silpo"}
+    response = client.post(f"/api/v1/webhooks/monobank/{'a' * 64}",
+                           json={"type": "StatementItem", "data": {"account": "acc", "statementItem": item}})
+    assert response.status_code == 200
+    assert response.json()["status"] == "ignored"

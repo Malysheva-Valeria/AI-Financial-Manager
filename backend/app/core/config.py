@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     debug: bool = False
     environment: str = "production"
     api_v1_str: str = "/api/v1"
+    # Public HTTPS address of this API as the bank sees it (the Funnel or domain). Needed to register the Monobank
+    # webhook, which pushes new transactions to us; left empty, transactions arrive only through manual sync.
+    public_base_url: str = ""
 
     # Database
     db_user: str
