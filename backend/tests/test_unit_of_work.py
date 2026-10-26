@@ -134,7 +134,7 @@ class TestChatIsAtomic:
         with Session(engine) as session:
             service = plan_service(session, ai, plan_repo=FailsOnGoal(session))
             with pytest.raises(RuntimeError):
-                service.chat(1, "rent 8000 and a trip for 10000")
+                service.chat(1, "rent 8000 and a goal trip for 10000")
         assert stored(engine, ObligationModel) == [] and stored(engine, GoalModel) == []
 
     def test_a_rejected_edit_does_not_stop_the_valid_ones(self, engine):
@@ -144,7 +144,7 @@ class TestChatIsAtomic:
             {"type": "add_obligation", "name": "Internet", "amount": 300},
         ], reply="ok")
         with Session(engine) as session:
-            out = plan_service(session, ai).chat(1, "...")
+            out = plan_service(session, ai).chat(1, "додай платіж оренда 8000, ціль Trip 10000, відклав 500")
         assert [a["name"] for a in out["applied"]] == ["Rent", "Internet"]
         assert sorted(o.name for o in stored(engine, ObligationModel)) == ["Internet", "Rent"]
         assert stored(engine, GoalModel) == []
@@ -156,7 +156,7 @@ class TestChatIsAtomic:
             {"type": "contribute_goal", "name": "Trip", "amount": 500},
         ], reply="ok")
         with Session(engine) as session:
-            plan_service(session, ai).chat(1, "...")
+            plan_service(session, ai).chat(1, "додай платіж оренда 8000, ціль Trip 10000, відклав 500")
         assert [g.saved_amount for g in stored(engine, GoalModel)] == [Decimal("500.00")]
         assert len(stored(engine, ObligationModel)) == 1
 

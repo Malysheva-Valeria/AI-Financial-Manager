@@ -10,7 +10,7 @@ from app.shared.validators import currency_code
 
 class BudgetCreate(BaseModel):
     """iOS CreateBudgetRequest."""
-    monthly_income: Decimal = Field(..., gt=0, le=MAX_AMOUNT, description="Monthly income (positive)")
+    monthly_income: Decimal = Field(..., gt=0, le=MAX_AMOUNT, decimal_places=2, description="Monthly income (positive)")
     currency: str = Field(default="UAH", min_length=3, max_length=3)
     period_start_date: date = Field(..., description="First day of the budget month")
     period_end_date: date = Field(..., description="Last day of the budget month")
@@ -29,7 +29,7 @@ class BudgetCreate(BaseModel):
 
 class BudgetUpdate(BaseModel):
     """iOS UpdateBudgetRequest — only income can change (50/30/20 auto-recalculates)."""
-    monthly_income: Decimal = Field(..., gt=0, le=MAX_AMOUNT)
+    monthly_income: Decimal = Field(..., gt=0, le=MAX_AMOUNT, decimal_places=2)
 
 
 class BudgetResponse(BaseModel):

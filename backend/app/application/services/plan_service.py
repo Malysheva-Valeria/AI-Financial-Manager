@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
 
+from app.application.use_cases.budget.apply_50_30_20_rule import apply_50_30_20
 from app.application.use_cases.plan.build_plan import build_plan
 from app.application.use_cases.plan.flexible_spending import flexible_spending
 from app.application.use_cases.plan.cash import (
@@ -113,6 +114,16 @@ class PlanService:
         return flexible_spending(period_txs, wallet_txs, [o.name for o in obligations], today, exclude_tx_id)
 
     # ------------------------------------------------------- obligations/goals
+
+    def set_income(self, user_id: int, amount):
+        """Change the monthly income (the "monthly budget") of the current budget; the 50/30/20 split follows."""
+        budget = self.budget_repo.get_current(user_id)
+        if not budget:
+            raise NoActiveBudget()
+        income = _money(amount)
+        with self.uow.transaction():
+            budget.reallocate(income, *apply_50_30_20(income))
+            return self.budget_repo.update(budget)
 
     def list_obligations(self, user_id: int) -> list[Obligation]:
         return self.plan_repo.list_obligations(user_id)

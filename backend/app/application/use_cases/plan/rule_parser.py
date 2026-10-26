@@ -1,6 +1,6 @@
 """
 Offline fallback for the plan chat: a deliberately conservative phrase parser used only
-when no AI is available (no Gemini key). It recognises a few unambiguous patterns in
+when no AI is available (AI_PROVIDER=none, or the local model is down). It recognises a few unambiguous patterns in
 Ukrainian/English and returns the same action dicts the AI extractor produces; anything
 unclear yields no action (the user can always use the Plan screen). A message with several
 intents ("rent 8000 and save 15000 for a trip") is split into clauses that are read one by one.
@@ -14,7 +14,7 @@ _AMOUNT = re.compile(r"(\d[\d\s]*(?:[.,]\d{1,2})?)\s*(?:грн|uah|₴|грив�
 
 _OBLIGATION_WORDS = (
     "обов'язков", "обовʼязков", "обов’язков", "комуналк", "оренд", "кредит", "іпотек", "підписк", "інтернет",
-    "obligation", "rent", "utilities", "loan", "mortgage", "subscription", "internet",
+    "obligation", "rent", "utilities", "loan", "mortgage", "subscription", "internet", "bill",
 )
 _GOAL_WORDS = ("ціль", "цілі", "накопич", "відкласти на", "goal", "save for", "saving for")
 _SAVE_FOR = re.compile(
@@ -23,8 +23,15 @@ _SAVE_FOR = re.compile(
     re.IGNORECASE,
 )
 _CLAUSE_SPLIT = re.compile(r"\s*(?:;|\n|,\s|\s(?:і|та|а ще|ще|and|also)\s)\s*", re.IGNORECASE)
+_INCOME_CHANGE = re.compile(
+    r"(?:змін|постав|зроби|оновит|встанов|change|set|update|make)\w*.*?"
+    r"(?:місячн\w*\s+(?:бюджет|дохід|доход)|бюджет|дохід|monthly\s+(?:budget|income)|income|budget)",
+    re.IGNORECASE,
+)
+_TARGET_AMOUNT = re.compile(r"(?:на|до|to|=)\s*(\d[\d\s]*(?:[.,]\d{1,2})?)", re.IGNORECASE)
 _CASH_WORDS = ("готівк", "cash")
-_SPEND_WORDS = ("витрат", "купив", "купила", "заплатив", "заплатила", "spent", "paid", "bought")
+_SPEND_WORDS = ("витрат", "купив", "купила", "заплатив", "заплатила", "записав", "записала", "віддав", "віддала",
+                "spent", "paid", "bought", "logged")
 _NEEDS_WORDS = ("продукт", "ринок", "ринк", "аптек", "проїзд", "groceries", "market", "pharmacy", "transport")
 
 
@@ -47,7 +54,7 @@ def _clean_name(text: str, drop: tuple[str, ...]) -> str:
     text = _AMOUNT.sub(" ", text)
     for w in drop:
         text = re.sub(w + r"\w*", " ", text, flags=re.IGNORECASE)
-    text = re.sub(r"\b(додай|додати|add|на|for|per|в|у|місяць|month|щомісяця|грн|uah|до|by|за|мені|я|та|і)\b", " ", text,
+    text = re.sub(r"\b(додай|додати|add|a|an|the|на|for|per|в|у|місяць|month|щомісяця|грн|uah|до|by|за|мені|я|та|і|bill|payment)\b", " ", text,
                   flags=re.IGNORECASE)
     return " ".join(text.replace("'", "").split()).strip(" .,:;-")[:100]
 
@@ -67,11 +74,32 @@ def _deadline(text: str, today: date) -> Optional[str]:
 
 def parse_message(message: str, goal_names: list[str], today: Optional[date] = None) -> list[dict]:
     today = today or local_today()
+    income = _parse_income_change(message)
+    if income:
+        return [income]
     clauses = [c for c in _CLAUSE_SPLIT.split(message) if c and re.search(r"\d", c)]
     actions: list[dict] = []
     for clause in clauses:
         actions += _parse_clause(clause, goal_names, today)
     return actions[:5]
+
+
+def _parse_income_change(message: str) -> Optional[dict]:
+    """"змінити суму місячного бюджету з 10 000 на 17 000" -> set_income 17000 (the number after на/to, else the last)."""
+    if not _INCOME_CHANGE.search(message):
+        return None
+    targets = _TARGET_AMOUNT.findall(message)
+    raw = targets[-1] if targets else None
+    if raw is None:
+        numbers = _AMOUNT.findall(message)
+        raw = numbers[-1] if numbers else None
+    if raw is None:
+        return None
+    try:
+        amount = float(re.sub(r"\s", "", raw).replace(",", "."))
+    except ValueError:
+        return None
+    return {"type": "set_income", "amount": amount} if amount > 0 else None
 
 
 def _parse_clause(message: str, goal_names: list[str], today: date) -> list[dict]:

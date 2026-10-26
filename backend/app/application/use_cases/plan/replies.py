@@ -4,7 +4,13 @@ import re
 from app.shared.helpers import is_cyrillic
 
 _AMOUNT = re.compile(r"(\d[\d\s.,]*\d|\d)\s*(?:грн|гривень|₴|uah|hrn)?", re.IGNORECASE)
-_BUY_WORDS = ("купи", "придб", "витрат", "buy", "purchase", "afford", "spend")
+_BUY_WORDS = ("купи", "купл", "придб", "витрат", "хочу", "хотіла", "хотів", "взяти", "взяв", "брати", "візьму",
+              "buy", "purchase", "afford", "spend", "want", "get a")
+
+
+def message_language(message: str) -> str:
+    """"uk" unless the message is written in Latin letters only ("17000" alone is not English)."""
+    return "uk" if is_cyrillic(message) or not re.search(r"[A-Za-z]", message) else "en"
 
 
 def money(value: float, currency: str) -> str:
@@ -76,18 +82,33 @@ def _purchase_verdict(amount: float, plan: dict, uk: bool, tone: str = "ACCOUNTA
     return verdict_text(verdict, amount, remaining, daily, cur, uk, tone)
 
 
-def fallback_reply(message: str, plan: dict, applied: list[dict], rejected: list[dict]) -> str:
+def _label(action: dict, cur: str, uk: bool) -> str:
+    if action.get("type") == "set_income":
+        return (f"місячний дохід тепер {money(action['amount'], cur)}" if uk
+                else f"monthly income is now {money(action['amount'], cur)}")
+    return action.get("name") or action.get("type", "")
+
+
+_HINT_UK = ("Не зрозуміла, що змінити. Я вмію: змінити місячний дохід (\"змінити бюджет на 17000\"), "
+            "додати платіж чи ціль, записати витрату готівкою і сказати, чи можна купити щось.")
+_HINT_EN = ("I did not catch what to change. I can: change the monthly income (\"set budget to 17000\"), "
+            "add a payment or a goal, log a cash expense and tell whether a purchase fits.")
+
+
+def fallback_reply(message: str, plan: dict, applied: list[dict], rejected: list[dict], hint: bool = True) -> str:
     """Deterministic reply written from the computed plan, used when the model is unavailable or silent."""
-    uk = is_cyrillic(message)
+    uk = message_language(message) == "uk"
     cur = plan["currency"]
     parts: list[str] = []
     amount = purchase_amount(message)
     verdict = _purchase_verdict(amount, plan, uk, plan.get("tone", "ACCOUNTANT")) if amount else None
     if verdict:
         parts.append(verdict)
+    if hint and not verdict and not applied and not rejected:
+        parts.append(_HINT_UK if uk else _HINT_EN)
     if applied:
         parts.append(("Записав зміни: " if uk else "Saved: ") +
-                     ", ".join(a["name"] for a in applied) + ".")
+                     ", ".join(_label(a, cur, uk) for a in applied) + ".")
     if rejected:
         parts.append("Не вдалося застосувати частину змін." if uk
                      else "Some changes could not be applied.")
@@ -108,11 +129,11 @@ def fallback_reply(message: str, plan: dict, applied: list[dict], rejected: list
         if g["remaining"] <= 0:
             continue
         if uk:
-            s = f"«{g['name']}»: відкладайте {g['monthly_contribution']:.0f} {cur}/міс"
+            s = f"«{g['name']}»: відкладайте {money(g['monthly_contribution'], cur)}/міс"
             if not g["feasible"] and g["achievable_by"]:
                 s += f" — на цей темп ціль буде досягнута до {g['achievable_by']}"
         else:
-            s = f"'{g['name']}': set aside {g['monthly_contribution']:.0f} {cur}/month"
+            s = f"'{g['name']}': set aside {money(g['monthly_contribution'], cur)}/month"
             if not g["feasible"] and g["achievable_by"]:
                 s += f" — at this pace the goal is reached by {g['achievable_by']}"
         parts.append(s + ".")
@@ -127,9 +148,9 @@ def fallback_reply(message: str, plan: dict, applied: list[dict], rejected: list
                          "You currently spend more than you earn, so saving isn't happening yet — expenses need to come down.")
     cash = plan.get("cash") or {}
     if cash.get("unlogged_this_period", 0) > 0:
-        parts.append((f"Ви зняли готівку, але записали лише частину витрат: ще ~{cash['unlogged_this_period']:.0f} {cur} "
+        parts.append((f"Ви зняли готівку, але записали лише частину витрат: ще ~{money(cash['unlogged_this_period'], cur)} "
                       "вважаю витраченими. Розкажіть, на що пішла готівка." if uk else
-                      f"You withdrew cash but logged only part of it: ~{cash['unlogged_this_period']:.0f} {cur} "
+                      f"You withdrew cash but logged only part of it: ~{money(cash['unlogged_this_period'], cur)} "
                       "is assumed spent. Tell me what the cash went on."))
     top = [t for t in plan["top_expenses"] if (t.get("description") or "").strip("—- ")]
     if top and not verdict:

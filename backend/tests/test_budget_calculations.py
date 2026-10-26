@@ -86,3 +86,13 @@ class TestCalculateSafeSpend:
             "remaining_month": 2500.0,
             "remaining_wants": 2500.0,
         }
+
+
+def test_budget_update_rejects_more_than_two_decimals():
+    import pytest
+    from pydantic import ValidationError
+    from app.presentation.api.v1.schemas.budget_schema import BudgetUpdate
+    with pytest.raises(ValidationError):
+        BudgetUpdate(monthly_income="12.345")
+    from decimal import Decimal
+    assert BudgetUpdate(monthly_income="12.35").monthly_income == Decimal("12.35")

@@ -128,7 +128,7 @@ class TestPlanService:
              "deadline": (date.today() + timedelta(days=100)).isoformat()},
         ], reply="ok")
         out = _service(session, ai).chat(1, "rent 10000, vacation 20000 in 100 days")
-        assert out["reply"] == "ok"
+        assert not out["reply"].startswith("ok")   # the accountant adds no model sentence to a confirmation
         assert [a["type"] for a in out["applied"]] == ["add_obligation", "add_goal"]
         assert out["plan"]["obligations_total"] == 10000.0
         assert out["plan"]["goals"][0]["monthly_contribution"] > 0
@@ -222,7 +222,7 @@ def test_endpoints_full_flow(authed, session):
     assert r.status_code == 201 and r.json()["goals"][0]["monthly_contribution"] > 0
     gid = r.json()["goals"][0]["id"]
     assert client.post(f"/api/v1/plan/goals/{gid}/contribute", json={"amount": 500}).json()["goals"][0]["saved_amount"] == 500.0
-    assert client.post("/api/v1/plan/chat", json={"message": "hi"}).json()["reply"] == "hello"
+    assert client.post("/api/v1/plan/chat", json={"message": "hi"}).json()["reply"].startswith("hello ")
     assert client.delete(f"/api/v1/plan/obligations/{oid}").status_code == 204
     assert client.delete(f"/api/v1/plan/goals/{gid}").status_code == 204
     assert client.delete(f"/api/v1/plan/goals/{gid}").status_code == 404
@@ -607,3 +607,70 @@ def test_push_failure_never_breaks_the_action(session):
                       uow=SQLAlchemyUnitOfWork(session))
     g = svc.add_goal(1, "Trip", 100, None)
     assert svc.contribute(1, g.id, 100).saved_amount == D("100.00")
+
+
+def test_chat_can_change_monthly_income_without_ai(session):
+    out = _service(session, FakeAI(available=False)).chat(1, "нет, мені нада змінить суму місячного бюджету з 10 000грн, на 17 000грн")
+    assert out["applied"] == [{"type": "set_income", "amount": 17000.0}]
+    assert out["plan"]["income"] == 17000.0
+    assert "17" in out["reply"]
+
+
+def test_purchase_verdict_is_ours_even_when_the_model_chats(session):
+    out = _service(session, FakeAI(reply="Гарна ідея!")).chat(1, "Чи можу купити ноутбук за 500000 грн?", tone="BUDDY")
+    assert out["reply"].startswith("Гарна ідея! ")
+    assert "Ні" in out["reply"]
+
+
+def test_accountant_gets_the_verdict_without_a_model_sentence(session):
+    out = _service(session, FakeAI(reply="Гарна ідея!")).chat(1, "Чи можу купити ноутбук за 500000 грн?")
+    assert out["reply"].startswith("Ні")
+
+
+def test_accountant_chats_back_when_nothing_factual_was_asked(session):
+    out = _service(session, FakeAI(reply="Усе гаразд.")).chat(1, "привіт")
+    assert out["reply"].startswith("Усе гаразд. ")
+
+
+class _SpyAI(FakeAI):
+    def __init__(self):
+        super().__init__(reply="ок")
+        self.seen = []
+
+    def narrate_plan(self, message, plan, applied, rejected):
+        self.seen.append(plan.get("style_samples"))
+        return self.reply
+
+
+def test_buddy_tone_passes_the_users_recent_messages_as_style_samples(session):
+    from app.application.services import plan_chat_service
+    plan_chat_service._recent_messages.clear()   # module-level memory: other tests may have used this user
+    ai = _SpyAI()
+    svc = _service(session, ai)
+    svc.chat(1, "ало шо там по бабкам", tone="BUDDY")
+    svc.chat(1, "ну ти даєш 100", tone="BUDDY")
+    assert ai.seen[0] == ["ало шо там по бабкам"]
+    assert ai.seen[1] == ["ало шо там по бабкам", "ну ти даєш 100"]
+
+
+def test_accountant_tone_never_records_the_users_messages(session):
+    ai = _SpyAI()
+    svc = _service(session, ai)
+    svc.chat(1, "Скільки можна витрачати?", tone="ACCOUNTANT")
+    assert ai.seen == [[]]
+
+
+def test_chat_does_not_record_an_expense_when_the_user_only_asks(session):
+    ai = FakeAI(actions=[{"type": "log_cash_expense", "description": "кросівки", "amount": 4000, "category": "WANTS"}],
+                reply="Хмм")
+    out = _service(session, ai).chat(1, "хочу кросівки за 4000 грн, шо скажеш")
+    assert out["applied"] == []
+    assert "Ні" in out["reply"] or "Можна" in out["reply"] or "Так" in out["reply"]   # answered as a purchase question
+
+
+def test_rule_parser_understands_logged_cash_and_english_bills():
+    from app.application.use_cases.plan.rule_parser import parse_message
+    cash = parse_message("Записав готівкою 150 на каву", [])
+    assert cash and cash[0]["type"] == "log_cash_expense" and cash[0]["amount"] == 150
+    bill = parse_message("Add a bill internet 300", [])
+    assert bill and bill[0]["type"] == "add_obligation" and bill[0]["name"] == "Internet"
