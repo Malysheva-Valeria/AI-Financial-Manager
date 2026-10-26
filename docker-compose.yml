@@ -26,9 +26,10 @@ services:
       target: development  # Use development stage for local dev
     container_name: finance_api
     restart: always
+    # --no-access-log: the raw access line would print the secret Monobank webhook address; our JSON log masks it.
     # Behind a tunnel every request reaches the container from the Docker gateway (172.20.0.1 on this machine; see
     # `docker network inspect`). Only that address may set X-Forwarded-For, so a client cannot fake its IP.
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --proxy-headers --forwarded-allow-ips ${TRUSTED_PROXY_IPS:-172.20.0.1}
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --no-access-log --proxy-headers --forwarded-allow-ips ${TRUSTED_PROXY_IPS:-172.20.0.1}
     env_file: .env
     environment:
       - DB_HOST=db  # Override to use Docker service name
