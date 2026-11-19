@@ -1,9 +1,4 @@
-//
-//  GetAIAdviceUseCase.swift
-//  Pet-IOS-Project
-//
-//  Use Case for getting general AI advice
-//
+// General AI advice use case.
 
 import Foundation
 

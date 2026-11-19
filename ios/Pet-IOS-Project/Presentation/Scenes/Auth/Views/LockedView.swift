@@ -11,6 +11,9 @@ import SwiftUI
 struct LockedView: View {
     @EnvironmentObject var coordinator: AppCoordinator
     @State private var didFail = false
+    /// Signing out first calls the server (push token, refresh token) — up to the network timeout
+    /// on a bad connection. Show it and ignore repeated taps meanwhile (ARCH-15).
+    @State private var isSigningOut = false
 
     private var biometryName: String {
         BiometricAuthManager.shared.availableBiometry.displayName
@@ -49,11 +52,24 @@ struct LockedView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 .padding(.horizontal, 40)
+                .disabled(isSigningOut)
 
                 // Without this a user whose Face ID keeps failing had no way past this screen.
-                Button("Log in with password".localized) { coordinator.didLogout() }
-                    .font(.subheadline)
-                    .foregroundColor(.appTextSecondary)
+                if isSigningOut {
+                    ProgressView()
+                        .tint(.appAccent)
+                } else {
+                    Button("Log in with password".localized) {
+                        guard !isSigningOut else { return }
+                        isSigningOut = true
+                        Task {
+                            await coordinator.signOutFromLockScreen()
+                            isSigningOut = false
+                        }
+                    }
+                        .font(.subheadline)
+                        .foregroundColor(.appTextSecondary)
+                }
             }
         }
         .task {

@@ -1,11 +1,4 @@
-//
-//  WidgetData.swift
-//  Pet-IOS-Project
-//
-//  Snapshot the app writes for the widget. The widget never talks to the network or the
-//  Keychain: it only shows the last figures the signed-in app stored in the App Group,
-//  and the snapshot is wiped on logout / account deletion.
-//
+// Snapshot the app writes for the widget; wiped on logout.
 
 import Foundation
 #if canImport(WidgetKit)
@@ -25,6 +18,26 @@ struct WidgetSnapshot: Codable, Equatable {
         dailyAllowance: 640, currency: "UAH", daysLeft: 12, remainingPool: 7680,
         goalName: "Vacation", goalProgress: 0.4, updatedAt: Date()
     )
+}
+
+extension WidgetSnapshot {
+    /// The API's calendar: its "today" (and so the daily figure) changes at Kyiv midnight.
+    static var serverCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Kyiv") ?? .current
+        return calendar
+    }
+
+    /// True only on the day the snapshot was computed.
+    func isCurrent(at now: Date = Date(), calendar: Calendar = WidgetSnapshot.serverCalendar) -> Bool {
+        calendar.isDate(updatedAt, inSameDayAs: now)
+    }
+
+    /// When this snapshot stops being current: the start of the next day after `updatedAt`.
+    func expiresAt(calendar: Calendar = WidgetSnapshot.serverCalendar) -> Date {
+        let startOfDay = calendar.startOfDay(for: updatedAt)
+        return calendar.date(byAdding: .day, value: 1, to: startOfDay) ?? updatedAt.addingTimeInterval(86_400)
+    }
 }
 
 enum WidgetSnapshotStore {

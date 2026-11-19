@@ -1,9 +1,4 @@
-//
-//  UserEndpoint.swift
-//  Pet-IOS-Project
-//
-//  User profile and settings API calls (maps to /api/v1/users/*)
-//
+// User profile and settings API (/api/v1/users).
 
 import Foundation
 
@@ -15,6 +10,8 @@ struct UserSettingsResponse: Decodable {
     let createdAt: String
     /// Optional so an older API without the field still decodes (treated as off).
     let cashReminderEnabled: Bool?
+    /// "ACCOUNTANT" or "BUDDY"; optional for an older API.
+    let advisorTone: String?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -22,6 +19,7 @@ struct UserSettingsResponse: Decodable {
         case trackingMode = "tracking_mode"
         case createdAt = "created_at"
         case cashReminderEnabled = "cash_reminder_enabled"
+        case advisorTone = "advisor_tone"
     }
 }
 
@@ -62,6 +60,15 @@ class UserEndpoint {
             enum CodingKeys: String, CodingKey { case cashReminderEnabled = "cash_reminder_enabled" }
         }
         return try await client.request("/users/me/settings", method: .put, body: Body(cashReminderEnabled: enabled))
+    }
+
+    /// PUT /api/v1/users/me/settings with only `advisor_tone`.
+    func updateAdvisorTone(_ tone: AdvisorTone) async throws -> UserSettingsResponse {
+        struct Body: Encodable {
+            let advisorTone: String
+            enum CodingKeys: String, CodingKey { case advisorTone = "advisor_tone" }
+        }
+        return try await client.request("/users/me/settings", method: .put, body: Body(advisorTone: tone.rawValue))
     }
 
     /// GET /api/v1/users/me — fetch current user profile

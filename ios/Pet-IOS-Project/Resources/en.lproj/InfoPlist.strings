@@ -1,0 +1,2 @@
+/* Localized Info.plist values (the English one is also INFOPLIST_KEY_NSFaceIDUsageDescription in the target build settings). */
+"NSFaceIDUsageDescription" = "Use Face ID to quickly and securely unlock your financial data.";

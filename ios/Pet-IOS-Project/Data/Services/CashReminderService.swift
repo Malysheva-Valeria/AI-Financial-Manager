@@ -1,11 +1,4 @@
-//
-//  CashReminderService.swift
-//  Pet-IOS-Project
-//
-//  Daily local reminder to log cash spending. Purely on-device (UNUserNotificationCenter):
-//  the server only stores the on/off flag. It fires at 21:00 while the flag is on AND the
-//  user tracks manually — in Monobank mode card spending syncs by itself, so it is cancelled.
-//
+// Daily 21:00 reminder to log cash; only in manual tracking mode.
 
 import Foundation
 import UserNotifications
@@ -52,6 +45,8 @@ final class CashReminderService {
         case cancelled
         /// The user has not allowed notifications (or declined the prompt): nothing is scheduled.
         case permissionDenied
+        /// iOS refused to schedule the notification: nothing is scheduled.
+        case failed
     }
 
     private let scheduler: LocalNotificationScheduling
@@ -83,8 +78,13 @@ final class CashReminderService {
         }
 
         cancel() // replace, never duplicate
-        try? await scheduler.add(Self.makeRequest())
-        return .scheduled
+        do {
+            try await scheduler.add(Self.makeRequest())
+            return .scheduled
+        } catch {
+            // report failure instead of showing "on"
+            return .failed
+        }
     }
 
     func cancel() {

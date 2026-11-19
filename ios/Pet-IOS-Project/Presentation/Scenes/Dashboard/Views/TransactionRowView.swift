@@ -34,7 +34,7 @@ struct TransactionRowView: View {
 
             Spacer()
 
-            Text((transaction.type == .income ? "+" : "−") + transaction.amount.formatted)
+            Text(transaction.signedDisplayAmount)
                 .font(.subheadline)
                 .fontWeight(.bold)
                 .foregroundColor(Color(hex: transaction.type == .income ? "#B0B0B0" : "#808080"))

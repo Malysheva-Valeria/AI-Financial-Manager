@@ -1,10 +1,4 @@
-//
-//  OnboardingView.swift
-//  Pet-IOS-Project
-//
-//  Container that shows onboarding steps after registration.
-//  Steps: ModeSelection → (optional) MonobankSetup
-//
+// Onboarding steps: mode selection, then optional Monobank setup.
 
 import SwiftUI
 

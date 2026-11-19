@@ -1,9 +1,4 @@
-//
-//  GetSafeToSpendUseCase.swift
-//  Pet-IOS-Project
-//
-//  Use Case: Calculate Safe-to-Spend Amount
-//
+// Safe-to-spend use case.
 
 import Foundation
 

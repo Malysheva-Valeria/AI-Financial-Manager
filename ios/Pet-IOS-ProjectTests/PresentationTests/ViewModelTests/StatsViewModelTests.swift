@@ -1,8 +1,3 @@
-//
-//  StatsViewModelTests.swift
-//  Pet-IOS-ProjectTests
-//
-
 import XCTest
 @testable import Pet_IOS_Project
 
@@ -112,8 +107,16 @@ final class StatsViewModelTests: XCTestCase {
         SpendingSummary(totalIncome: 0, totalExpense: expense, net: -expense, needs: expense, wants: 0, savings: 0, daily: [])
     }
 
-    private func waitForPending(_ provider: GatedStatsProvider, count: Int) async {
-        for _ in 0..<200 where provider.pending.count < count { await Task.yield() }
+    /// Fails the test (instead of crashing the whole run on `pending[i]` out of range) if the
+    /// request never arrived, e.g. on a slow CI machine.
+    private func waitForPending(_ provider: GatedStatsProvider, count: Int,
+                                file: StaticString = #filePath, line: UInt = #line) async -> Bool {
+        for _ in 0..<2000 where provider.pending.count < count { await Task.yield() }
+        guard provider.pending.count >= count else {
+            XCTFail("expected \(count) pending request(s), got \(provider.pending.count)", file: file, line: line)
+            return false
+        }
+        return true
     }
 
     func test_monthSwitch_showsIndicator_untilAnswerArrives() async {
@@ -121,7 +124,7 @@ final class StatsViewModelTests: XCTestCase {
         let vm = StatsViewModel(provider: provider, now: date(2026, 9, 15), calendar: calendar)
 
         let task = Task { await vm.previousMonth() }
-        await waitForPending(provider, count: 1)
+        guard await waitForPending(provider, count: 1) else { return }
         XCTAssertTrue(vm.isLoadingMonth)
 
         provider.pending[0].resume(summary(expense: 10))
@@ -135,9 +138,9 @@ final class StatsViewModelTests: XCTestCase {
         let vm = StatsViewModel(provider: provider, now: date(2026, 9, 15), calendar: calendar)
 
         let toAugust = Task { await vm.previousMonth() }
-        await waitForPending(provider, count: 1)
+        guard await waitForPending(provider, count: 1) else { return }
         let toJuly = Task { await vm.previousMonth() }
-        await waitForPending(provider, count: 2)
+        guard await waitForPending(provider, count: 2) else { return }
 
         provider.pending[1].resume(summary(expense: 700))   // July answers first
         await toJuly.value

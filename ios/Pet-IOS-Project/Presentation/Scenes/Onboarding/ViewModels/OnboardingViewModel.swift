@@ -1,8 +1,3 @@
-//
-//  OnboardingViewModel.swift
-//  Pet-IOS-Project
-//
-
 import Foundation
 import Combine
 
@@ -58,10 +53,13 @@ class OnboardingViewModel: ObservableObject {
         error = nil
 
         do {
+            // Trim whitespace from a pasted token.
+            let token = monobankToken.trimmingCharacters(in: .whitespacesAndNewlines)
             try await userRepository.updateSettings(
                 trackingMode: selectedMode,
-                monobankToken: selectedMode == .autoMono ? monobankToken : nil
+                monobankToken: selectedMode == .autoMono ? token : nil
             )
+            monobankToken = ""          // not kept in memory once the server has it
             isComplete = true
         } catch {
             self.error = error.monobankUserMessage

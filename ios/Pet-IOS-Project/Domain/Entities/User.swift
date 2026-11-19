@@ -1,9 +1,4 @@
-//
-//  User.swift
-//  Pet-IOS-Project
-//
-//  Domain Entity - User
-//
+// User entity.
 
 import Foundation
 

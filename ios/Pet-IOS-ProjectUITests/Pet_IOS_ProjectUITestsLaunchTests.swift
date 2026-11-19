@@ -1,10 +1,3 @@
-//
-//  Pet_IOS_ProjectUITestsLaunchTests.swift
-//  Pet-IOS-ProjectUITests
-//
-//  Created by Валерія Малишева on 15.01.2026.
-//
-
 import XCTest
 
 final class Pet_IOS_ProjectUITestsLaunchTests: XCTestCase {

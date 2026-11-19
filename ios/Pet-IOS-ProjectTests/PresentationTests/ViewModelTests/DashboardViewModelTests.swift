@@ -1,8 +1,3 @@
-//
-//  DashboardViewModelTests.swift
-//  Pet-IOS-ProjectTests
-//
-
 import XCTest
 @testable import Pet_IOS_Project
 
@@ -33,6 +28,32 @@ final class MockBudgetRepository: BudgetRepositoryProtocol {
         if let safeToSpendError { throw safeToSpendError }
         return safeToSpendToReturn
     }
+
+    var updateAllocationsError: Error?
+    private(set) var allocationUpdates: [(id: String, needs: Decimal, wants: Decimal, savings: Decimal)] = []
+    func updateAllocations(budgetId: String, needs: Decimal, wants: Decimal, savings: Decimal) async throws -> Budget {
+        allocationUpdates.append((budgetId, needs, wants, savings))
+        if let updateAllocationsError { throw updateAllocationsError }
+        let income = budgetToReturn?.monthlyIncome ?? Money(amount: needs + wants + savings, currency: "UAH")
+        return Budget(id: budgetId, monthlyIncome: income,
+                      allocatedNeeds: Money(amount: needs, currency: income.currency),
+                      allocatedWants: Money(amount: wants, currency: income.currency),
+                      allocatedSavings: Money(amount: savings, currency: income.currency),
+                      periodStartDate: Date(), periodEndDate: Date())
+    }
+
+    var updateIncomeError: Error?
+    private(set) var incomeUpdates: [(id: String, amount: Decimal)] = []
+    func updateIncome(budgetId: String, monthlyIncome: Money) async throws -> Budget {
+        incomeUpdates.append((budgetId, monthlyIncome.amount))
+        if let updateIncomeError { throw updateIncomeError }
+        let a = monthlyIncome.amount
+        return Budget(id: budgetId, monthlyIncome: monthlyIncome,
+                      allocatedNeeds: Money(amount: a * Decimal(string: "0.5")!, currency: monthlyIncome.currency),
+                      allocatedWants: Money(amount: a * Decimal(string: "0.3")!, currency: monthlyIncome.currency),
+                      allocatedSavings: Money(amount: a * Decimal(string: "0.2")!, currency: monthlyIncome.currency),
+                      periodStartDate: Date(), periodEndDate: Date())
+    }
 }
 
 // MARK: - Mock UserRepository
@@ -47,7 +68,16 @@ final class MockUserRepository: UserRepositoryProtocol {
     func getCurrentUser() async throws -> UserProfile {
         if let profileError { throw profileError }
         return UserProfile(id: 1, email: "u@example.com", trackingMode: mode, createdAt: Date(),
-                    cashReminderEnabled: cashReminderEnabled)
+                    cashReminderEnabled: cashReminderEnabled, advisorTone: advisorTone)
+    }
+    var advisorTone: AdvisorTone = .accountant
+    var toneUpdateError: Error?
+    private(set) var toneUpdates: [AdvisorTone] = []
+    func updateAdvisorTone(_ tone: AdvisorTone) async throws -> AdvisorTone {
+        toneUpdates.append(tone)
+        if let toneUpdateError { throw toneUpdateError }
+        advisorTone = tone
+        return tone
     }
     var settingsError: Error?
     var profileError: Error?
@@ -77,12 +107,88 @@ final class DashboardViewModelTests: XCTestCase {
         budgetRepo: MockBudgetRepository = MockBudgetRepository(),
         transactionRepo: MockTransactionRepository = MockTransactionRepository()
     ) -> DashboardViewModel {
-        DashboardViewModel(
+        let vm = DashboardViewModel(
             getSafeToSpendUseCase: GetSafeToSpendUseCase(budgetRepository: budgetRepo),
             fetchTransactionsUseCase: FetchTransactionsUseCase(transactionRepository: transactionRepo),
             syncUseCase: SyncTransactionsUseCase(transactionRepository: transactionRepo),
             budgetRepository: budgetRepo
         )
+        // Keep the real widget of the test-host app untouched.
+        vm.publishWidget = { _ in }
+        vm.clearWidget = {}
+        return vm
+    }
+
+    func test_budgetGone_404_clearsFiguresAndWidget() async {
+        // A new month without a budget must not show last month's limit.
+        let budgetRepo = MockBudgetRepository()
+        budgetRepo.safeToSpendToReturn = SafeToSpendDetails(
+            dailyAmount: Money(amount: 75, currency: "UAH"), daysLeft: 12,
+            remainingBudget: Money(amount: 900, currency: "UAH"))
+        let vm = makeViewModel(budgetRepo: budgetRepo)
+        var published: [WidgetSnapshot] = []
+        var cleared = 0
+        vm.publishWidget = { published.append($0) }
+        vm.clearWidget = { cleared += 1 }
+
+        await vm.loadDashboard()
+        XCTAssertEqual(published.count, 1)
+        XCTAssertEqual(vm.safeToSpend.amount, 75)
+
+        budgetRepo.safeToSpendError = NetworkError.httpError(404, "No active budget")
+        budgetRepo.budgetError = NetworkError.httpError(404, "No active budget")
+        await vm.loadDashboard()
+
+        XCTAssertEqual(cleared, 1, "the widget must not keep the old budget's figure")
+        XCTAssertEqual(vm.safeToSpend.amount, 0)
+        XCTAssertEqual(vm.daysLeft, 0)
+        XCTAssertNil(vm.remainingThisMonth)
+    }
+
+    func test_backInForeground_reloadsWhenStale_atMostOncePerInterval() async {
+        // Returning from the background reloads the data.
+        let budgetRepo = MockBudgetRepository()
+        budgetRepo.safeToSpendToReturn = SafeToSpendDetails(
+            dailyAmount: Money(amount: 75, currency: "UAH"), daysLeft: 12,
+            remainingBudget: Money(amount: 900, currency: "UAH"))
+        let vm = makeViewModel(budgetRepo: budgetRepo)
+        var published = 0
+        vm.publishWidget = { _ in published += 1 }
+        // Noon in Kyiv, so +60 s stays on the same day.
+        var clock = ISO8601DateFormatter().date(from: "2026-11-12T10:00:00Z")!
+        vm.now = { clock }
+
+        await vm.reloadIfStale()
+        XCTAssertEqual(published, 0, "before the first load .task does the loading")
+
+        await vm.loadDashboard()
+        XCTAssertEqual(published, 1)
+
+        clock = clock.addingTimeInterval(10)
+        await vm.reloadIfStale()
+        XCTAssertEqual(published, 1, "a quick app switch does not reload")
+
+        clock = clock.addingTimeInterval(DashboardViewModel.foregroundReloadInterval)
+        await vm.reloadIfStale()
+        XCTAssertEqual(published, 2)
+    }
+
+    func test_backInForeground_afterKyivMidnight_reloadsRightAway() async {
+        let budgetRepo = MockBudgetRepository()
+        budgetRepo.safeToSpendToReturn = SafeToSpendDetails(
+            dailyAmount: Money(amount: 75, currency: "UAH"), daysLeft: 12,
+            remainingBudget: Money(amount: 900, currency: "UAH"))
+        let vm = makeViewModel(budgetRepo: budgetRepo)
+        var published = 0
+        vm.publishWidget = { _ in published += 1 }
+        // 23:59:50 and 00:00:05 in Kyiv (UTC+2 in November): 15 s apart, but a new day.
+        var clock = ISO8601DateFormatter().date(from: "2026-11-12T21:59:50Z")!
+        vm.now = { clock }
+        await vm.loadDashboard()
+
+        clock = clock.addingTimeInterval(15)
+        await vm.reloadIfStale()
+        XCTAssertEqual(published, 2)
     }
 
     func test_loadDashboard_populatesSafeToSpendAndBudgetAndTransactions() async {
@@ -358,7 +464,7 @@ final class AddTransactionViewModelTests: XCTestCase {
 
         await vm.saveTransaction()                       // timed out
         XCTAssertFalse(vm.isSaved)
-        XCTAssertEqual(vm.errorMessage, "The server didn't answer in time. The transaction may already be saved — save again, it won't be duplicated.".localized)
+        XCTAssertEqual(vm.errorMessage, "The server didn't answer in time. The transaction may already be saved. Save again without changes and it won't be duplicated; if you change something, check the list for the earlier entry.".localized)
         repo.errorToThrow = NetworkError.offline
         await vm.saveTransaction()                       // lost connection
         repo.errorToThrow = nil
@@ -368,6 +474,26 @@ final class AddTransactionViewModelTests: XCTestCase {
         XCTAssertEqual(keys.count, 3)
         XCTAssertEqual(Set(keys).count, 1, "one key for all attempts")
         XCTAssertEqual(keys.first, vm.idempotencyKey)
+        XCTAssertTrue(vm.isSaved)
+    }
+
+    func test_changedFormAfterFailedAttempt_getsANewKey() async {
+        // Corrected input must not reuse the previous idempotency key.
+        let repo = MockTransactionRepository()
+        repo.errorToThrow = NetworkError.timeout
+        let vm = AddTransactionViewModel(transactionRepository: repo, notifications: NotificationCenter())
+        vm.amount = "500"
+        await vm.saveTransaction()                       // timed out
+
+        repo.errorToThrow = nil
+        vm.amount = "50"
+        vm.selectedCategory = .groceries
+        await vm.saveTransaction()
+
+        let keys = repo.createdKeysAndNotes.map(\.key)
+        XCTAssertEqual(keys.count, 2)
+        XCTAssertNotEqual(keys[0], keys[1], "changed data must not reuse the first attempt's key")
+        XCTAssertEqual(keys[1], vm.idempotencyKey)
         XCTAssertTrue(vm.isSaved)
     }
 
@@ -497,6 +623,37 @@ final class TransactionListViewModelTests: XCTestCase {
         XCTAssertFalse(vm.hasMore)
     }
 
+    func test_withIncomeFilter_scrollingToLastShownRow_loadsUntilANewMatchAppears() async throws {
+        // A filtered list still pages.
+        let repo = MockTransactionRepository()
+        let firstPage = [MockData.transaction(id: "inc1", type: .income)] + page("a", 49)
+        let incomes = [MockData.transaction(id: "inc2", type: .income), MockData.transaction(id: "inc3", type: .income)]
+        repo.pages = [firstPage, page("b", 50), incomes]
+        let vm = TransactionListViewModel(transactionRepository: repo, notifications: NotificationCenter())
+        await vm.load()
+        vm.filter = .income
+        XCTAssertEqual(vm.filtered.map(\.id), ["inc1"])
+
+        let lastShown = try XCTUnwrap(vm.filtered.last)
+        await vm.loadMoreIfNeeded(current: lastShown)
+
+        XCTAssertEqual(repo.fetchedPages, [1, 2, 3], "page 2 had no income, so page 3 was fetched too")
+        XCTAssertEqual(vm.filtered.map(\.id), ["inc1", "inc2", "inc3"])
+        XCTAssertFalse(vm.hasMore)
+    }
+
+    func test_search_findsTheSubcategory() async {
+        let repo = MockTransactionRepository()
+        repo.transactionsToReturn = [MockData.transaction(id: "g", category: .needs, description: nil, subcategory: "groceries"),
+                                     MockData.transaction(id: "c", description: "Cinema")]
+        let vm = TransactionListViewModel(transactionRepository: repo, notifications: NotificationCenter())
+        await vm.load()
+        let name = try? XCTUnwrap(vm.allTransactions.first { $0.id == "g" }?.subcategoryName)
+        vm.searchText = String((name ?? "").prefix(4))
+
+        XCTAssertEqual(vm.filtered.map(\.id), ["g"])
+    }
+
     func test_firstPageFails_showsFullScreenErrorWithReason() async {
         let repo = MockTransactionRepository()
         repo.errorToThrow = NetworkError.offline
@@ -549,5 +706,23 @@ final class TransactionListViewModelTests: XCTestCase {
         let message = await vm.update(vm.allTransactions[0])
 
         XCTAssertEqual(message, "Description cannot be empty")
+    }
+}
+
+// MARK: - Onboarding Monobank token
+
+@MainActor
+final class OnboardingTokenTests: XCTestCase {
+    func test_pastedTokenWithWhitespace_isSentTrimmed_andThenForgotten() async {
+        let repo = MockUserRepository()
+        let vm = OnboardingViewModel(userRepository: repo)
+        vm.selectedMode = .autoMono
+        vm.monobankToken = "  uTokEn123\n"
+
+        await vm.saveMonobankToken()
+
+        XCTAssertEqual(repo.sentTokens, ["uTokEn123"])
+        XCTAssertTrue(vm.isComplete)
+        XCTAssertEqual(vm.monobankToken, "")
     }
 }

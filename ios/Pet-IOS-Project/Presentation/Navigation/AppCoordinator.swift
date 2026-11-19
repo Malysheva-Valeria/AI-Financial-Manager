@@ -1,10 +1,4 @@
-//
-//  AppCoordinator.swift
-//  Pet-IOS-Project
-//
-//  Centralized app state machine.
-//  Views observe `state` and render the correct root view.
-//
+// App state machine; views render the root for `state`.
 
 import Foundation
 import Combine
@@ -57,36 +51,44 @@ final class AppCoordinator: ObservableObject {
         sessionNotice = "Your session has expired. Please log in again.".localized
     }
 
-    // Called once on app launch to resolve initial state
-    func checkAuthStatus() {
-        guard let token = KeychainManager.shared.loadToken(), !token.isEmpty else {
+    // Resolve the initial state on launch; parameters exist for tests.
+    func checkAuthStatus(
+        loadToken: () -> String? = { KeychainManager.shared.loadToken() },
+        lockEnabled: () -> Bool = { BiometricLockSettings.isEnabled }
+    ) {
+        resolveInitialState(token: loadToken(), lockEnabled: lockEnabled())
+    }
+
+    /// The lock depends only on the user's setting; unlock falls back to the passcode.
+    func resolveInitialState(token: String?, lockEnabled: Bool) {
+        guard let token, !token.isEmpty else {
             state = .notAuthenticated
             return
         }
         APIClient.shared.setAccessToken(token)
-        state = BiometricLockSettings.isEnabled && BiometricAuthManager.shared.canUseBiometrics
-            ? .locked
-            : .authenticated
+        state = lockEnabled ? .locked : .authenticated
     }
 
     // MARK: Re-lock after background
 
-    /// Back from the background after this long → Face ID again. Before, the lock only ran on a
-    /// cold launch, so anyone holding an unlocked phone could reopen the app from the switcher.
-    static let relockAfter: TimeInterval = 30
-    private var backgroundedAt: Date?
+    /// Re-lock after this long in the background.
+    static let relockAfter: Duration = .seconds(30)
+    /// Monotonic clock, so changing the system time cannot skip the lock.
+    private var backgroundedAt: ContinuousClock.Instant?
 
-    func appDidEnterBackground(now: Date = Date()) {
+    func appDidEnterBackground(now: ContinuousClock.Instant = ContinuousClock.now) {
         if state == .authenticated { backgroundedAt = now }
     }
 
     func appDidBecomeActive(
-        now: Date = Date(),
-        lockEnabled: Bool = BiometricLockSettings.isEnabled && BiometricAuthManager.shared.canUseBiometrics
+        now: ContinuousClock.Instant = ContinuousClock.now,
+        lockEnabled: Bool = BiometricLockSettings.isEnabled
     ) {
         defer { backgroundedAt = nil }
-        guard state == .authenticated, lockEnabled, let since = backgroundedAt,
-              now.timeIntervalSince(since) >= Self.relockAfter else { return }
+        guard state == .authenticated, lockEnabled, let since = backgroundedAt else { return }
+        let elapsed = since.duration(to: now)
+        // A negative interval cannot happen on a monotonic clock; if it ever does, lock.
+        guard elapsed >= Self.relockAfter || elapsed < .zero else { return }
         state = .locked
     }
 
@@ -114,5 +116,15 @@ final class AppCoordinator: ObservableObject {
     func didLogout() {
         clearSession()
         state = .notAuthenticated
+    }
+
+    /// Sign out from the lock screen: unregister push, revoke the refresh token, clear the session.
+    func signOutFromLockScreen(
+        unregisterPush: () async -> Void = { await PushRegistrationService.shared.unregister() },
+        revokeSession: () async -> Void = { await LogoutUseCase().revokeSessionOnServer() }
+    ) async {
+        await unregisterPush()
+        await revokeSession()
+        didLogout()
     }
 }

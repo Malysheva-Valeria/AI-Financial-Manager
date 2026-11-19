@@ -1,8 +1,3 @@
-//
-//  SettingsViewModel.swift
-//  Pet-IOS-Project
-//
-
 import Foundation
 import Combine
 
@@ -12,7 +7,7 @@ class SettingsViewModel: ObservableObject {
 
     @Published var trackingMode: TrackingMode = .manual
     @Published var monobankToken: String = ""
-    /// Mirrors the server value (loaded in loadProfile); was hard-coded `true` and never saved.
+    /// Mirrors the server value.
     @Published var cashReminder: Bool = false
     @Published var isSavingReminder = false
     /// Mode as stored on the server; the picker may differ until the user saves.
@@ -59,9 +54,7 @@ class SettingsViewModel: ObservableObject {
         self.authenticateBiometrics = authenticateBiometrics
     }
 
-    /// Turning the lock on asks for Face ID first: before, it switched on without checking that
-    /// the person holding the phone can pass it. A failed or cancelled check leaves it off.
-    /// Turning it off needs no check (the app is already unlocked).
+    /// Enabling the lock requires a successful biometric check first.
     func setBiometricLock(_ enabled: Bool) async {
         guard enabled != biometricLockEnabled, !isCheckingBiometrics else { return }
         biometricError = nil
@@ -87,10 +80,10 @@ class SettingsViewModel: ObservableObject {
             trackingMode = profile.trackingMode
             serverMode = profile.trackingMode
             cashReminder = profile.cashReminderEnabled
+            advisorTone = profile.advisorTone
             profileLoaded = true
         } catch {
-            // Used to be swallowed: the screen then showed defaults and Save could overwrite the
-            // user's real mode with "manual".
+            // Keep defaults from overwriting the real mode on save.
             profileError = error.userMessage(fallback: "Couldn't load your profile.".localized)
         }
     }
@@ -103,8 +96,30 @@ class SettingsViewModel: ObservableObject {
             || (trackingMode == .autoMono && !monobankToken.trimmingCharacters(in: .whitespaces).isEmpty)
     }
 
-    /// Toggle handler: saves only the reminder flag, then (un)schedules the local notification.
-    /// On any failure the switch goes back to its previous position with an explanation.
+    // MARK: Advisor tone
+
+    @Published private(set) var advisorTone: AdvisorTone = .accountant
+    @Published private(set) var isSavingTone = false
+    @Published var toneError: String?
+
+    /// Saves the tone right away (like the reminder switch): shown at once, put back if the
+    /// server refuses, so the screen never claims a tone the advisor will not use.
+    func setAdvisorTone(_ tone: AdvisorTone) async {
+        guard tone != advisorTone, !isSavingTone, profileLoaded else { return }
+        let previous = advisorTone
+        advisorTone = tone
+        isSavingTone = true
+        toneError = nil
+        defer { isSavingTone = false }
+        do {
+            advisorTone = try await userRepository.updateAdvisorTone(tone)
+        } catch {
+            advisorTone = previous
+            toneError = String(format: "Couldn't save the advisor tone: %@".localized,
+                               error.userMessage(fallback: "Something went wrong. Please try again.".localized))
+        }
+    }
+
     func setCashReminder(_ enabled: Bool) async {
         guard enabled != cashReminder, !isSavingReminder else { return }
         let previous = cashReminder
@@ -115,11 +130,19 @@ class SettingsViewModel: ObservableObject {
 
         // Ask for notification permission before saving "on", so we never store a reminder
         // the user cannot receive.
-        if enabled, trackingMode == .manual,
-           await reminders.apply(enabled: true, mode: trackingMode, askPermission: true) == .permissionDenied {
-            cashReminder = previous
-            reminderError = "Allow notifications for this app in iOS Settings to get the reminder.".localized
-            return
+        if enabled, trackingMode == .manual {
+            switch await reminders.apply(enabled: true, mode: trackingMode, askPermission: true) {
+            case .permissionDenied:
+                cashReminder = previous
+                reminderError = "Allow notifications for this app in iOS Settings to get the reminder.".localized
+                return
+            case .failed:
+                cashReminder = previous
+                reminderError = "Couldn't schedule the reminder. Please try again.".localized
+                return
+            case .scheduled, .cancelled:
+                break
+            }
         }
 
         do {
@@ -183,8 +206,7 @@ class SettingsViewModel: ObservableObject {
             // afterwards the DELETE device-token call can only fail with 401.
             await PushRegistrationService.shared.unregister()
             try await userRepository.deleteAccount()
-            // The account is gone: any further call (logout unregistering the token again) only
-            // earns a 401, which used to show "Your session has expired" after a deliberate delete.
+            // The account is gone: skip further authorized calls.
             PushRegistrationService.shared.forgetLocalToken()
             try? await logoutUseCase.execute()
             isLoggedOut = true

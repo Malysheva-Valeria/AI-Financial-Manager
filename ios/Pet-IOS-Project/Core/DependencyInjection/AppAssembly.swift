@@ -1,18 +1,5 @@
-//
-//  AppAssembly.swift
-//  Pet-IOS-Project
-//
-//  Registers the concrete implementation each protocol resolves to.
-//  Call registerServices() once at app launch (see Pet_IOS_ProjectApp.init).
-//
-//  Most UseCases/ViewModels take their dependency as a protocol-typed init
-//  parameter defaulting to the concrete type directly (compile-time,
-//  type-safe injection — easy to override in tests/previews without
-//  touching this container at all). DIContainer exists for the cases that
-//  want to resolve a dependency dynamically instead, and to have one place
-//  that documents which concrete type is "the" production implementation
-//  of each protocol.
-//
+// Registers the production implementation for each protocol.
+// Call registerServices() once at launch.
 
 import Foundation
 

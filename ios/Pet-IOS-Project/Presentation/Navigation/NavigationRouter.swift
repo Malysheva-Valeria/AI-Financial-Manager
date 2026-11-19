@@ -1,10 +1,4 @@
-//
-//  NavigationRouter.swift
-//  Pet-IOS-Project
-//
-//  Manages the NavigationPath for the auth flow.
-//  Injected as @EnvironmentObject into auth screens.
-//
+// NavigationPath for the auth flow.
 
 import Foundation
 import Combine

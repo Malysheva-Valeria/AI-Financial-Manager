@@ -1,8 +1,3 @@
-//
-//  FetchTransactionsUseCaseTests.swift
-//  Pet-IOS-ProjectTests
-//
-
 import XCTest
 @testable import Pet_IOS_Project
 
@@ -154,11 +149,66 @@ final class FetchTransactionsUseCaseTests: XCTestCase {
     }
 
     func test_clearedNote_isSentAsEmptyString_notOmitted() throws {
-        // nil is left out of the JSON and the API would keep the old note.
+        // nil is omitted from the JSON, so the API would keep the previous note.
         var t = MockData.transaction(description: "old")
         t.description = ""
         let body = try JSONEncoder().encode(CreateTransactionRequest.from(transaction: t))
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertEqual(json["description"] as? String, "")
+    }
+
+    func test_rowWithoutTransactionDate_isKept_withItsCreationDate() throws {
+        // transaction_date is nullable.
+        let json = """
+        {"id":"8","user_id":"1","type":"EXPENSE","amount":10.0,"currency":"UAH","source":"MANUAL","category":"NEEDS",
+         "description":null,"transaction_date":null,"monobank_transaction_id":null,"is_deleted":false,
+         "created_at":"2026-10-24T22:59:10.210799+00:00","updated_at":"2026-10-24T22:59:10.210799+00:00",
+         "is_ai_categorized":false,"payment_method":"CASH"}
+        """
+        let dto = try JSONDecoder().decode(TransactionDTO.self, from: Data(json.utf8))
+        let tx = try XCTUnwrap(dto.toDomain())
+        XCTAssertEqual(tx.transactionDate, tx.createdAt)
+    }
+
+    // MARK: - Bank cash withdrawals
+
+    private func atmWithdrawalDTO() throws -> TransactionDTO {
+        let json = """
+        {"id":"3","user_id":"1","type":"EXPENSE","amount":-2000.0,"currency":"UAH","source":"MONOBANK","category":"NEEDS",
+         "description":"ATM","transaction_date":"2026-11-10","monobank_transaction_id":"mono-atm-1","is_deleted":false,
+         "created_at":"2026-11-10T10:00:00.000000+00:00","updated_at":"2026-11-10T10:00:00.000000+00:00",
+         "is_ai_categorized":false,"payment_method":"CASH_WITHDRAWAL"}
+        """
+        return try JSONDecoder().decode(TransactionDTO.self, from: Data(json.utf8))
+    }
+
+    func test_editingABankWithdrawal_doesNotSendPaymentMethod() throws {
+        var t = try XCTUnwrap(atmWithdrawalDTO().toDomain())
+        XCTAssertTrue(t.isCashWithdrawal)
+        t.category = .wants                       // the user only changes the group
+
+        let body = try JSONEncoder().encode(CreateTransactionRequest.from(transaction: t, forUpdate: true))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertNil(json["payment_method"], "sending CARD turned the ATM withdrawal into a card purchase")
+        XCTAssertEqual(json["category"] as? String, "WANTS")
+    }
+
+    func test_editingAManualEntry_stillSendsItsPaymentMethod() throws {
+        let body = try JSONEncoder().encode(CreateTransactionRequest.from(transaction: MockData.transaction(source: .cardAuto),
+                                                                          forUpdate: true))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(json["payment_method"] as? String, "CARD")
+    }
+
+    func test_creating_alwaysSendsPaymentMethod() throws {
+        let body = try JSONEncoder().encode(CreateTransactionRequest.from(transaction: MockData.transaction(source: .cashManual)))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(json["payment_method"] as? String, "CASH")
+    }
+
+    func test_cashWithdrawal_isNotCountedAsSpending() throws {
+        let atm = try XCTUnwrap(atmWithdrawalDTO().toDomain())
+        let groceries = MockData.transaction(id: "4", amount: 300, source: .cashManual, category: .needs)
+        XCTAssertEqual([atm, groceries].spent(in: .needs), 300, "the withdrawal only moves money to the cash wallet")
     }
 }

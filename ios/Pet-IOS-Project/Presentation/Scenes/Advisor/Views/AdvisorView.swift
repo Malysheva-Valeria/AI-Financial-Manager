@@ -13,7 +13,18 @@ struct AdvisorView: View {
     @FocusState private var inputFocused: Bool
     @State private var showingPurchaseCheck = false
     @State private var showingPlan = false
+    /// "?" in the header: the command chips above the input, also in a chat that has messages.
+    @State private var showingPrompts = false
     @Environment(\.customTabBarInset) private var tabBarInset
+
+    /// Every template ends where the amount goes, so focusing the field (cursor at the end)
+    /// puts the cursor in the right place. A cursor set inside the text was ignored by the
+    /// multi-line field.
+    private func use(_ prompt: ChatPrompt) {
+        viewModel.usePrompt(prompt)
+        showingPrompts = false
+        inputFocused = true
+    }
 
     init() {
         _viewModel = StateObject(wrappedValue: AdvisorViewModel())
@@ -55,6 +66,11 @@ struct AdvisorView: View {
                                     ChatBubble(message: message)
                                         .id(message.id)
                                 }
+
+                                if viewModel.isEmptyChat && !showingPrompts {
+                                    PromptChips(onPick: use)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
                                 
                                 if viewModel.isLoading {
                                     HStack {
@@ -88,6 +104,19 @@ struct AdvisorView: View {
                         }
                     }
                     
+                    if showingPrompts {
+                        // Sits right above the input, so the keyboard and tab bar never cover it.
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(ChatPrompt.all) { PromptChip(prompt: $0, onPick: use) }
+                            }
+                            .padding(.horizontal)
+                        }
+                        .padding(.vertical, 8)
+                        .background(Color(hex: "#181818"))
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+
                     // Input
                     HStack(spacing: 12) {
                         TextField("Ask me anything...", text: $viewModel.inputText, axis: .vertical)
@@ -134,6 +163,14 @@ struct AdvisorView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { showingPrompts.toggle() }
+                    } label: {
+                        Label("What can I ask?".localized, systemImage: "questionmark.circle")
+                    }
+                    .tint(.appAccent)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
                         showingPurchaseCheck = true
                     } label: {
                         Label("Can I afford it?".localized, systemImage: "checkmark.shield")
@@ -143,6 +180,10 @@ struct AdvisorView: View {
             }
             .sheet(isPresented: $showingPurchaseCheck) {
                 PurchaseCheckView()
+            }
+            // Income edited on the Budget tab: the allowance strip above the chat follows.
+            .onReceive(NotificationCenter.default.publisher(for: .budgetDidChange)) { _ in
+                if viewModel.plan != nil { Task { await viewModel.refreshPlan() } }
             }
             .sheet(isPresented: $showingPlan, onDismiss: { Task { await viewModel.refreshPlan() } }) {
                 PlanView()
@@ -572,14 +613,16 @@ private struct PurchaseResultCard: View {
         }
     }
 
+    /// The server's sentence in the user's advisor tone; the app's own text only if it sent none.
     private var explanation: String {
+        if !result.comment.isEmpty { return result.comment }
         switch result.verdict {
         case .ok:
             return "This fits within today's safe-to-spend limit.".localized
         case .caution:
             return "It fits this month's budget but lowers your daily limit.".localized
         case .notRecommended:
-            return "This is more than your remaining 'wants' budget for the month.".localized
+            return "This is more than you have left for the month after bills and goals.".localized
         }
     }
 
@@ -600,7 +643,7 @@ private struct PurchaseResultCard: View {
 
             row("Daily limit now".localized, result.dailyBefore.formatted)
             row("Daily limit after".localized, result.dailyAfter.formatted)
-            row("Left for the month after".localized, result.remainingWantsAfter.formatted)
+            row("Left for the month after".localized, result.remainingMonthAfter.formatted)
             row("Days left".localized, "\(result.daysLeft)")
         }
         .padding()
@@ -639,3 +682,72 @@ final class MockGetAIAdviceUseCase: GetAIAdviceUseCaseProtocol {
     }
 }
 #endif
+
+// MARK: - Command chips
+
+/// The coach's commands as chips that wrap onto several lines (empty chat, under the greeting).
+private struct PromptChips: View {
+    let onPick: (ChatPrompt) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Try:".localized)
+                .font(.caption)
+                .foregroundColor(.appTextSecondary)
+            FlowLayout(spacing: 8) {
+                ForEach(ChatPrompt.all) { PromptChip(prompt: $0, onPick: onPick) }
+            }
+        }
+        .padding(.top, 4)
+    }
+}
+
+private struct PromptChip: View {
+    let prompt: ChatPrompt
+    let onPick: (ChatPrompt) -> Void
+
+    var body: some View {
+        Button { onPick(prompt) } label: {
+            Text(prompt.label)
+                .font(.subheadline)
+                .foregroundColor(.white)
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color(hex: "#202020"))
+                .clipShape(Capsule())
+                .overlay(Capsule().stroke(Color(hex: "#383838"), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Puts this text into the message field".localized)
+    }
+}
+
+/// Left-aligned rows that wrap when the next item does not fit.
+private struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+            widest = max(widest, x - spacing)
+        }
+        return CGSize(width: min(widest, width), height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}

@@ -1,9 +1,4 @@
-//
-//  NetworkError.swift
-//  Pet-IOS-Project
-//
-//  Network Error Types
-//
+// Network errors.
 
 import Foundation
 

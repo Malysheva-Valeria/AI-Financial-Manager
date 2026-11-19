@@ -1,8 +1,3 @@
-//
-//  GetAIAdviceUseCaseTests.swift
-//  Pet-IOS-ProjectTests
-//
-
 import XCTest
 @testable import Pet_IOS_Project
 
@@ -22,7 +17,7 @@ final class MockAIAdvisorService: AIAdvisorProtocol {
     var purchaseToReturn = PurchaseCheck(
         verdict: .ok,
         amount: Money(amount: 100),
-        remainingWantsAfter: Money(amount: 900),
+        remainingMonthAfter: Money(amount: 900),
         dailyBefore: Money(amount: 100),
         dailyAfter: Money(amount: 90),
         daysLeft: 10

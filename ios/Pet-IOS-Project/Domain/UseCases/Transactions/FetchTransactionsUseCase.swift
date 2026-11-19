@@ -1,9 +1,4 @@
-//
-//  FetchTransactionsUseCase.swift
-//  Pet-IOS-Project
-//
-//  Use Case: Fetch User Transactions
-//
+// Fetch transactions use case.
 
 import Foundation
 

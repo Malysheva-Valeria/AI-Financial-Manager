@@ -1,9 +1,4 @@
-//
-//  APIClient.swift
-//  Pet-IOS-Project
-//
-//  Generic API Client for FastAPI backend
-//
+// Generic API client for the FastAPI backend.
 
 import Foundation
 
@@ -16,24 +11,48 @@ class APIClient {
     private let baseURL: String
     private let session: URLSession
     private var accessToken: String?
+    /// Where the refresh token lives and where a refreshed pair is saved (the Keychain in the app).
+    private let tokenStore: StorageServiceProtocol?
+    private let notificationCenter: NotificationCenter
+
+    /// Result of exchanging the refresh token.
+    enum RefreshOutcome {
+        case refreshed
+        /// The server said the refresh token is no good (401/403), or there is none: sign out.
+        case rejected
+        /// Offline, timeout, 5xx, 429…: the refresh token may still be valid, so keep the session.
+        case failed(NetworkError)
+    }
 
     /// Coalesces concurrent 401s into a single refresh call instead of
     /// firing one refresh request per failed request.
-    private var refreshTask: Task<Bool, Never>?
+    private var refreshTask: Task<RefreshOutcome, Never>?
+    /// Bumped on sign-out so a late refresh cannot restore cleared tokens.
+    private var sessionGeneration = 0
 
     private init() {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = APIConfig.timeout
+        // No on-disk HTTP cache: GET answers are transactions/budgets and would stay in
+        // Library/Caches after logout. The app never relies on HTTP caching.
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
         self.session = URLSession(configuration: config)
         self.baseURL = APIConfig.baseURL
+        self.tokenStore = KeychainManager.shared
+        self.notificationCenter = .default
         self.accessToken = KeychainManager.shared.loadToken()
     }
 
-    /// For tests: a stubbed session (URLProtocol) and a fixed token, no Keychain.
-    init(session: URLSession, baseURL: String = "https://api.test/api/v1", accessToken: String? = nil) {
+    /// For tests: a stubbed session (URLProtocol), a fixed token and, optionally, an in-memory
+    /// token store (no store = no refresh token, so a 401 signs out).
+    init(session: URLSession, baseURL: String = "https://api.test/api/v1", accessToken: String? = nil,
+         tokenStore: StorageServiceProtocol? = nil, notificationCenter: NotificationCenter = NotificationCenter()) {
         self.session = session
         self.baseURL = baseURL
         self.accessToken = accessToken
+        self.tokenStore = tokenStore
+        self.notificationCenter = notificationCenter
     }
 
     /// Header that makes a POST safe to repeat: the API returns the first result for a key it saw.
@@ -47,6 +66,12 @@ class APIClient {
 
     func clearAccessToken() {
         self.accessToken = nil
+        sessionGeneration += 1
+    }
+
+    /// Wait for an in-flight refresh before logout revokes the token.
+    func awaitPendingRefresh() async {
+        _ = await refreshTask?.value
     }
 
     // MARK: - Generic Request
@@ -104,7 +129,9 @@ class APIClient {
         request.httpMethod = method.rawValue
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        if requiresAuth, let token = accessToken {
+        // The token this request goes out with; compared on a 401 (see below).
+        let sentToken = requiresAuth ? accessToken : nil
+        if let token = sentToken {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         for (field, value) in headers {
@@ -134,13 +161,25 @@ class APIClient {
         do {
             return try ResponseHandler.handle(data: data, response: httpResponse)
         } catch NetworkError.unauthorized where requiresAuth && allowRefresh {
-            guard await refreshAccessToken() else {
+            // Another request already refreshed: retry instead of reusing a rotated token.
+            if accessToken != sentToken {
+                guard accessToken != nil else { throw NetworkError.unauthorized }
+                return try await self.request(endpoint, method: method, body: body, requiresAuth: requiresAuth,
+                                              headers: headers, allowRefresh: false)
+            }
+            switch await refreshAccessToken() {
+            case .refreshed:
+                // Retry once with the freshly-refreshed token; never refresh twice for one request.
+                return try await self.request(endpoint, method: method, body: body, requiresAuth: requiresAuth,
+                                              headers: headers, allowRefresh: false)
+            case .rejected:
                 signalSessionExpired()
                 throw NetworkError.unauthorized
+            case .failed(let error):
+                // A refresh that merely didn't get through (metro, 5xx, rate limit) must not sign the
+                // user out: show the network error; the next request refreshes again.
+                throw error
             }
-            // Retry once with the freshly-refreshed token; never refresh twice for one request.
-            return try await self.request(endpoint, method: method, body: body, requiresAuth: requiresAuth,
-                                          headers: headers, allowRefresh: false)
         }
     }
 
@@ -149,19 +188,20 @@ class APIClient {
     private func signalSessionExpired() {
         guard accessToken != nil else { return }   // already signed out / signalled
         accessToken = nil
-        NotificationCenter.default.post(name: .sessionExpired, object: nil)
+        notificationCenter.post(name: .sessionExpired, object: nil)
     }
 
     /// Exchanges the stored refresh token for a new access/refresh pair.
     /// Concurrent callers share a single in-flight refresh.
-    private func refreshAccessToken() async -> Bool {
+    private func refreshAccessToken() async -> RefreshOutcome {
         if let existing = refreshTask {
             return await existing.value
         }
 
-        let task = Task<Bool, Never> { [weak self] in
-            guard let self, let refreshToken = KeychainManager.shared.loadRefreshToken() else {
-                return false
+        let generation = sessionGeneration
+        let task = Task<RefreshOutcome, Never> { [weak self] in
+            guard let self, let store = self.tokenStore, let refreshToken = store.loadRefreshToken() else {
+                return .rejected
             }
             do {
                 let pair: TokenResponse = try await self.request(
@@ -172,14 +212,20 @@ class APIClient {
                     headers: [:],
                     allowRefresh: false
                 )
+                // Signed out during the refresh: drop the new pair.
+                guard self.sessionGeneration == generation else { return .failed(.unauthorized) }
                 self.setAccessToken(pair.accessToken)
-                KeychainManager.shared.saveToken(pair.accessToken)
+                store.saveToken(pair.accessToken)
                 if let newRefreshToken = pair.refreshToken {
-                    KeychainManager.shared.saveRefreshToken(newRefreshToken)
+                    store.saveRefreshToken(newRefreshToken)
                 }
-                return true
+                return .refreshed
+            } catch let error as NetworkError {
+                // After a sign-out a refused refresh says nothing about the session that follows.
+                guard self.sessionGeneration == generation else { return .failed(error) }
+                return Self.refreshOutcome(for: error)
             } catch {
-                return false
+                return .failed(.networkFailure(error))
             }
         }
         refreshTask = task
@@ -187,6 +233,16 @@ class APIClient {
         let result = await task.value
         refreshTask = nil
         return result
+    }
+
+    /// Only an explicit "no" from /auth/refresh ends the session; everything else is retryable.
+    static func refreshOutcome(for error: NetworkError) -> RefreshOutcome {
+        switch error {
+        case .unauthorized, .httpError(403, _):
+            return .rejected
+        default:
+            return .failed(error)
+        }
     }
 }
 

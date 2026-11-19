@@ -1,9 +1,4 @@
-//
-//  Pet_IOS_ProjectApp.swift
-//  Pet-IOS-Project
-//
-//  App entry point — drives navigation via AppCoordinator.
-//
+// App entry point.
 
 import SwiftUI
 import UIKit
@@ -19,8 +14,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        // Expected until the Push Notifications capability is enabled (and always in the simulator
-        // without an Apple ID); the app works fine without pushes.
+        // Expected when the signing team/App ID lacks the Push Notifications capability (and in a
+        // simulator without an Apple ID); the app works fine without pushes.
         #if DEBUG
         print("Push registration unavailable: \(error.localizedDescription)")
         #endif
@@ -33,6 +28,8 @@ struct Pet_IOS_ProjectApp: App {
     @StateObject private var coordinator = AppCoordinator()
 
     init() {
+        // Before anything reads the Keychain (APIClient.shared, AppCoordinator).
+        FreshInstallGuard.wipeLeftoverSessionIfNeeded()
         AppAssembly.shared.registerServices()
         Self.styleSegmentedControls()
     }
@@ -67,26 +64,38 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            switch coordinator.state {
-            case .loading:
-                ZStack {
-                    Color.appBackground.ignoresSafeArea()
-                    ProgressView()
-                        .tint(.appAccent)
-                        .scaleEffect(1.5)
+            if let configurationError = APIConfig.configurationError {
+                // Release build without a valid API_BASE_URL.
+                ConfigurationErrorView(message: configurationError)
+            } else {
+                switch coordinator.state {
+                case .loading:
+                    ZStack {
+                        Color.appBackground.ignoresSafeArea()
+                        ProgressView()
+                            .tint(.appAccent)
+                            .scaleEffect(1.5)
+                    }
+
+                case .notAuthenticated:
+                    AuthFlowView()
+
+                case .onboarding:
+                    OnboardingView()
+
+                case .locked:
+                    LockedView()
+
+                case .authenticated:
+                    MainTabView()
                 }
-
-            case .notAuthenticated:
-                AuthFlowView()
-
-            case .onboarding:
-                OnboardingView()
-
-            case .locked:
-                LockedView()
-
-            case .authenticated:
-                MainTabView()
+            }
+        }
+        // The app switcher snapshot is taken as the scene leaves .active: cover balances and
+        // transactions so they are not readable there (even with the Face ID lock on).
+        .overlay {
+            if scenePhase != .active && coordinator.state == .authenticated {
+                PrivacyCoverView()
             }
         }
         .onAppear {
@@ -98,6 +107,77 @@ struct RootView: View {
             case .active: coordinator.appDidBecomeActive()
             default: break
             }
+            // After appDidBecomeActive: when it re-locks, the shield goes away over LockedView.
+            if phase != .active && coordinator.state == .authenticated {
+                PrivacyShield.show()
+            } else {
+                PrivacyShield.hide()
+            }
+        }
+    }
+}
+
+// MARK: - Privacy shield window (app switcher, above sheets)
+
+/// Window above everything that hides content in the app switcher.
+enum PrivacyShield {
+    private static var window: UIWindow?
+
+    static func show() {
+        guard window == nil,
+              let scene = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState != .unattached })
+        else { return }
+        let shield = UIWindow(windowScene: scene)
+        shield.windowLevel = .alert + 1
+        shield.overrideUserInterfaceStyle = .dark
+        shield.rootViewController = UIHostingController(rootView: PrivacyCoverView())
+        shield.isHidden = false
+        window = shield
+    }
+
+    static func hide() {
+        window?.isHidden = true
+        window = nil
+    }
+}
+
+// MARK: - Build configuration error (Release without API_BASE_URL)
+
+/// Developer-facing: only a misconfigured Release build can show it, so it is not localized.
+struct ConfigurationErrorView: View {
+    let message: String
+
+    var body: some View {
+        ZStack {
+            Color.appBackground.ignoresSafeArea()
+            VStack(spacing: 16) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 48))
+                    .foregroundColor(.appError)
+                Text(verbatim: "This build is not configured")
+                    .font(.headline)
+                    .foregroundColor(.appTextPrimary)
+                Text(verbatim: "\(message). Set API_BASE_URL in Configuration/Production.xcconfig and rebuild.")
+                    .font(.subheadline)
+                    .foregroundColor(.appTextSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(32)
+        }
+    }
+}
+
+// MARK: - Privacy cover (app switcher)
+
+struct PrivacyCoverView: View {
+    var body: some View {
+        ZStack {
+            Color.appBackground.ignoresSafeArea()
+            Image(systemName: "lock.fill")
+                .font(.system(size: 48))
+                .foregroundColor(.appAccent)
         }
     }
 }

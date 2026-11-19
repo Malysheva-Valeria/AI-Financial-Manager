@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3F134BD0EE74ED6E3A5A1580 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 44E0A89826E113998D7C0405 /* InfoPlist.strings */; };
 		0762D709D9044D869284221A /* BudgetRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCF5ED40A40ABEE0BC2EAD30 /* BudgetRepository.swift */; };
 		0CDDAF6960D3ACA60286A995 /* FinanceWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9D2430A1308487A3F21833E /* FinanceWidget.swift */; };
 		0E1E683D3FFCC388609B3A6F /* CashReminderServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBD022C8D55DC2D10DEDB8CF /* CashReminderServiceTests.swift */; };
@@ -117,6 +118,7 @@
 		D7A77A362F20E2DC00B98469 /* AddTransactionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A77A352F20E2DC00B98469 /* AddTransactionViewModel.swift */; };
 		DADC3A69F358E04200BA8D3C /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F22EBA306DCE03059E51EF9 /* Foundation.framework */; };
 		DF7E080D128BD4CDD1A94932 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8FA3938B299474473FD3526E /* SwiftUI.framework */; };
+		5CFAC8186B72F973C9470721 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 32B4AA4E24342B44A7F32758 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -158,6 +160,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		8BED2C4D5F0DEA8CD760A00F /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		BE99E1D8088D63D063C3FC2B /* uk */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = uk; path = uk.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		086C965D2C1B1F73C3538EDD /* FetchTransactionsUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FetchTransactionsUseCaseTests.swift; sourceTree = "<group>"; };
 		0E5005EF73817711DA6AA9DF /* MockData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockData.swift; sourceTree = "<group>"; };
 		11A341B68FDAD6CCF632DDEE /* Staging.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Staging.xcconfig; sourceTree = "<group>"; };
@@ -199,8 +203,6 @@
 		D7284E012F1D5D7F00265112 /* Pet_IOS_ProjectApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pet_IOS_ProjectApp.swift; sourceTree = "<group>"; };
 		D76EBCFA2F1FFC4E00529C47 /* AppColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppColors.swift; sourceTree = "<group>"; };
 		D76EBCFB2F1FFC4E00529C47 /* AppStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStyles.swift; sourceTree = "<group>"; };
-		D7966D4F2F1A44D100FF58D0 /* MockData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockData.swift; sourceTree = "<group>"; };
-		D7966D502F1A44D100FF58D0 /* MockNetworkService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockNetworkService.swift; sourceTree = "<group>"; };
 		D7966F972F1A460D00FF58D0 /* APIConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIConfig.swift; sourceTree = "<group>"; };
 		D7966F982F1A460D00FF58D0 /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		D7966F9B2F1A460D00FF58D0 /* AppAssembly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppAssembly.swift; sourceTree = "<group>"; };
@@ -262,7 +264,6 @@
 		D79670292F1A460D00FF58D0 /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModel.swift; sourceTree = "<group>"; };
 		D796702C2F1A460D00FF58D0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		D79670332F1A460D00FF58D0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		D79670362F1A460D00FF58D0 /* FinanceAppApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FinanceAppApp.entitlements; sourceTree = "<group>"; };
 		D79670AD2F1A463800FF58D0 /* Pet_IOS_ProjectUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pet_IOS_ProjectUITests.swift; sourceTree = "<group>"; };
 		D79670AE2F1A463800FF58D0 /* Pet_IOS_ProjectUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pet_IOS_ProjectUITestsLaunchTests.swift; sourceTree = "<group>"; };
 		D796800B2F1A460D00FF58D0 /* UserEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserEndpoint.swift; sourceTree = "<group>"; };
@@ -273,17 +274,7 @@
 		D7CB9D7B2F196E0800BC25B4 /* Pet-IOS-ProjectUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Pet-IOS-ProjectUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		D7CB9F152F19775300BC25B4 /* FinanceWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceWidget.swift; sourceTree = "<group>"; };
 		D7CB9F162F19776500BC25B4 /* FinanceWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinanceWidgetBundle.swift; sourceTree = "<group>"; };
-		D7CB9F192F19778D00BC25B4 /* WidgetDataProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetDataProvider.swift; sourceTree = "<group>"; };
-		D7CB9F1A2F19779400BC25B4 /* WidgetRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetRepository.swift; sourceTree = "<group>"; };
-		D7CB9F1D2F1977C400BC25B4 /* WidgetEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetEntry.swift; sourceTree = "<group>"; };
-		D7CB9F1E2F1977CB00BC25B4 /* WidgetConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetConfiguration.swift; sourceTree = "<group>"; };
-		D7CB9F212F1977E900BC25B4 /* TimelineProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineProvider.swift; sourceTree = "<group>"; };
-		D7CB9F232F1977FC00BC25B4 /* WidgetEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetEntryView.swift; sourceTree = "<group>"; };
-		D7CB9F242F19780400BC25B4 /* SmallWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmallWidgetView.swift; sourceTree = "<group>"; };
-		D7CB9F252F19780D00BC25B4 /* MediumWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediumWidgetView.swift; sourceTree = "<group>"; };
-		D7CB9F262F19781400BC25B4 /* LargeWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LargeWidgetView.swift; sourceTree = "<group>"; };
 		D7CB9F282F19783300BC25B4 /* AppGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGroup.swift; sourceTree = "<group>"; };
-		D7CB9F292F19783A00BC25B4 /* SharedKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedKeychain.swift; sourceTree = "<group>"; };
 		D7CB9F2B2F19784C00BC25B4 /* WidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetData.swift; sourceTree = "<group>"; };
 		DC5C40C859B21D12AC477AC0 /* WidgetData.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetData.swift; sourceTree = "<group>"; };
 		E0DF3A15E7974F36117E2381 /* DashboardViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardViewModelTests.swift; sourceTree = "<group>"; };
@@ -294,6 +285,8 @@
 		FAEB5FE7E1F90CD1CFA7D7E9 /* Localizable.strings */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = Localizable.strings; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		FBD022C8D55DC2D10DEDB8CF /* CashReminderServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CashReminderServiceTests.swift; sourceTree = "<group>"; };
 		FC5806389EB3F1C8AFF5B26D /* PushRegistrationServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushRegistrationServiceTests.swift; sourceTree = "<group>"; };
+		031CDFB35B16F1CAECB1DD40 /* AppRelease.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AppRelease.entitlements; sourceTree = "<group>"; };
+		32B4AA4E24342B44A7F32758 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -356,8 +349,8 @@
 				235B7D0A7870217B446E3607 /* Info.plist */,
 				32FD66A2B93B8B801754FAE2 /* FinanceWidget.entitlements */,
 				693D17A41B22C7E5FAFDE57F /* Localizable.strings */,
+				32B4AA4E24342B44A7F32758 /* PrivacyInfo.xcprivacy */,
 			);
-			name = FinanceWidget;
 			path = FinanceWidget;
 			sourceTree = "<group>";
 		};
@@ -406,7 +399,6 @@
 			children = (
 				DC5C40C859B21D12AC477AC0 /* WidgetData.swift */,
 			);
-			name = SharedModels;
 			path = SharedModels;
 			sourceTree = "<group>";
 		};
@@ -453,7 +445,6 @@
 				63425C2459460BEB338B8AF7 /* AppGroup.swift */,
 				6D0307DB0539A26A50F79190 /* SharedModels */,
 			);
-			name = Shared;
 			path = Shared;
 			sourceTree = "<group>";
 		};
@@ -488,8 +479,6 @@
 		D7966E732F1A452000FF58D0 /* Mocks */ = {
 			isa = PBXGroup;
 			children = (
-				D7966D4F2F1A44D100FF58D0 /* MockData.swift */,
-				D7966D502F1A44D100FF58D0 /* MockNetworkService.swift */,
 			);
 			path = Mocks;
 			sourceTree = "<group>";
@@ -1027,6 +1016,7 @@
 				D79670332F1A460D00FF58D0 /* Assets.xcassets */,
 				987DE064E187BEBAFDCE8C17 /* PrivacyInfo.xcprivacy */,
 				D79670342F1A460D00FF58D0 /* Localizable.strings */,
+				44E0A89826E113998D7C0405 /* InfoPlist.strings */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -1040,8 +1030,8 @@
 				D7966FE92F1A460D00FF58D0 /* Domain */,
 				D79670312F1A460D00FF58D0 /* Presentation */,
 				D79670352F1A460D00FF58D0 /* Resources */,
-				D79670362F1A460D00FF58D0 /* FinanceAppApp.entitlements */,
 				9CDCA3D00B5C149F3E119A9D /* App.entitlements */,
+				031CDFB35B16F1CAECB1DD40 /* AppRelease.entitlements */,
 			);
 			path = "Pet-IOS-Project";
 			sourceTree = "<group>";
@@ -1109,8 +1099,6 @@
 		D7CB9F172F19777200BC25B4 /* Data */ = {
 			isa = PBXGroup;
 			children = (
-				D7CB9F1A2F19779400BC25B4 /* WidgetRepository.swift */,
-				D7CB9F192F19778D00BC25B4 /* WidgetDataProvider.swift */,
 			);
 			path = Data;
 			sourceTree = "<group>";
@@ -1118,8 +1106,6 @@
 		D7CB9F1C2F1977BD00BC25B4 /* Domain */ = {
 			isa = PBXGroup;
 			children = (
-				D7CB9F1E2F1977CB00BC25B4 /* WidgetConfiguration.swift */,
-				D7CB9F1D2F1977C400BC25B4 /* WidgetEntry.swift */,
 			);
 			path = Domain;
 			sourceTree = "<group>";
@@ -1128,7 +1114,6 @@
 			isa = PBXGroup;
 			children = (
 				D7CB9F222F1977F300BC25B4 /* Views */,
-				D7CB9F212F1977E900BC25B4 /* TimelineProvider.swift */,
 			);
 			path = Presentation;
 			sourceTree = "<group>";
@@ -1136,10 +1121,6 @@
 		D7CB9F222F1977F300BC25B4 /* Views */ = {
 			isa = PBXGroup;
 			children = (
-				D7CB9F262F19781400BC25B4 /* LargeWidgetView.swift */,
-				D7CB9F252F19780D00BC25B4 /* MediumWidgetView.swift */,
-				D7CB9F242F19780400BC25B4 /* SmallWidgetView.swift */,
-				D7CB9F232F1977FC00BC25B4 /* WidgetEntryView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -1148,7 +1129,6 @@
 			isa = PBXGroup;
 			children = (
 				D7CB9F2A2F19784200BC25B4 /* SharedModels */,
-				D7CB9F292F19783A00BC25B4 /* SharedKeychain.swift */,
 				D7CB9F282F19783300BC25B4 /* AppGroup.swift */,
 			);
 			path = Shared;
@@ -1194,6 +1174,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = D7CB9D842F196E0800BC25B4 /* Build configuration list for PBXNativeTarget "Pet-IOS-Project" */;
 			buildPhases = (
+				619264ECC1341C66EEFD5337 /* Check Release API_BASE_URL */,
 				D7CB9D5C2F196E0700BC25B4 /* Sources */,
 				D7CB9D5D2F196E0700BC25B4 /* Frameworks */,
 				D7CB9D5E2F196E0700BC25B4 /* Resources */,
@@ -1298,6 +1279,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				425D5C6898886F052C927FC4 /* Localizable.strings in Resources */,
+				5CFAC8186B72F973C9470721 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1308,6 +1290,7 @@
 				9E51FD8DE7794DCCB242A75B /* Assets.xcassets in Resources */,
 				6FA6389E2CDC26C9EB9D6635 /* PrivacyInfo.xcprivacy in Resources */,
 				7EBD9F5452176A150B65E29D /* Localizable.strings in Resources */,
+				3F134BD0EE74ED6E3A5A1580 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1326,6 +1309,29 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		619264ECC1341C66EEFD5337 /* Check Release API_BASE_URL */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Check Release API_BASE_URL";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 1;
+			shellPath = /bin/sh;
+			shellScript = "# Release archives require an https API_BASE_URL.\nif [ \"${CONFIGURATION}\" = \"Release\" ]; then\n  case \"${API_BASE_URL}\" in\n    https://?*) ;;\n    *)\n      echo \"error: API_BASE_URL is not set to an https URL for Release (now: '${API_BASE_URL}'). Set it in Configuration/Production.xcconfig, e.g. API_BASE_URL = https:/\\$()/api.<your-domain>/api/v1\"\n      exit 1\n      ;;\n  esac\nfi\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		B9D59EA96E209EA9CFE25696 /* Sources */ = {
@@ -1480,6 +1486,15 @@
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
+		44E0A89826E113998D7C0405 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				8BED2C4D5F0DEA8CD760A00F /* en */,
+				BE99E1D8088D63D063C3FC2B /* uk */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
 		693D17A41B22C7E5FAFDE57F /* Localizable.strings */ = {
 			isa = PBXVariantGroup;
 			children = (
@@ -1507,6 +1522,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = FinanceWidget/FinanceWidget.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = Q96RW6K59Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FinanceWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Finance Widget";
@@ -1529,9 +1545,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = "Pet-IOS-Project/App.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = Q96RW6K59Q;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
@@ -1558,7 +1574,7 @@
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -1566,7 +1582,7 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				XROS_DEPLOYMENT_TARGET = 26.2;
 			};
 			name = Debug;
@@ -1578,9 +1594,10 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_MODULES = YES;
-				CODE_SIGN_ENTITLEMENTS = "Pet-IOS-Project/App.entitlements";
+				CODE_SIGN_ENTITLEMENTS = "Pet-IOS-Project/AppRelease.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = Q96RW6K59Q;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
@@ -1607,14 +1624,14 @@
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "Pet-IOS-Project/Core/DependencyInjection/Pet-IOS-Project-Bridging-Header.h";
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				XROS_DEPLOYMENT_TARGET = 26.2;
 			};
 			name = Release;
@@ -1747,12 +1764,12 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Pet-IOS-Project.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Pet-IOS-Project";
 				XROS_DEPLOYMENT_TARGET = 26.2;
 			};
@@ -1772,12 +1789,12 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Pet-IOS-Project.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Pet-IOS-Project";
 				XROS_DEPLOYMENT_TARGET = 26.2;
 			};
@@ -1796,12 +1813,12 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = "Pet-IOS-Project";
 				XROS_DEPLOYMENT_TARGET = 26.2;
 			};
@@ -1820,12 +1837,12 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_TARGET_NAME = "Pet-IOS-Project";
 				XROS_DEPLOYMENT_TARGET = 26.2;
 			};
@@ -1837,6 +1854,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = FinanceWidget/FinanceWidget.entitlements;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = Q96RW6K59Q;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FinanceWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Finance Widget";

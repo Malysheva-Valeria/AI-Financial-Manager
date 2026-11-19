@@ -1,9 +1,5 @@
-//
-//  LoginViewModelTests.swift
-//  Pet-IOS-ProjectTests
-//
-
 import XCTest
+import LocalAuthentication
 @testable import Pet_IOS_Project
 
 // MARK: - Mock AuthService
@@ -45,6 +41,24 @@ final class MockStorageService: StorageServiceProtocol {
     func saveRefreshToken(_ token: String) { savedRefreshToken = token }
     func loadRefreshToken() -> String? { savedRefreshToken }
     func deleteRefreshToken() { savedRefreshToken = nil }
+}
+
+/// Stands in for LAContext: records the policies asked for, never shows a prompt.
+final class FakeDeviceOwnerAuth: DeviceOwnerAuthenticating {
+    var policies: [LAPolicy] = []
+    var canEvaluate = true
+    var evaluateError: Error?
+
+    func canEvaluatePolicy(_ policy: LAPolicy, error: NSErrorPointer) -> Bool {
+        policies.append(policy)
+        return canEvaluate
+    }
+
+    func evaluatePolicy(_ policy: LAPolicy, localizedReason: String) async throws -> Bool {
+        policies.append(policy)
+        if let evaluateError { throw evaluateError }
+        return true
+    }
 }
 
 // MARK: - Tests
@@ -107,7 +121,7 @@ final class LoginViewModelTests: XCTestCase {
     func test_login_forwardsTrimmedCredentialsToService() async {
         let authService = MockAuthService()
         let vm = makeViewModel(authService: authService)
-        vm.email = "user@example.com"
+        vm.email = " user@example.com \n"      // autofill adds whitespace
         vm.password = "password1"
 
         await vm.login()
@@ -210,30 +224,194 @@ final class AppCoordinatorSessionTests: XCTestCase {
     func test_backAfterLongBackground_withLockOn_locks() {
         let coordinator = AppCoordinator(clearSession: {})
         coordinator.state = .authenticated
-        let t0 = Date()
+        let t0 = ContinuousClock.now
         coordinator.appDidEnterBackground(now: t0)
-        coordinator.appDidBecomeActive(now: t0.addingTimeInterval(AppCoordinator.relockAfter + 1), lockEnabled: true)
+        coordinator.appDidBecomeActive(now: t0.advanced(by: AppCoordinator.relockAfter + .seconds(1)), lockEnabled: true)
+        XCTAssertEqual(coordinator.state, .locked)
+    }
+
+    func test_clockGoingBackwards_stillLocks() {
+        // Lock timing uses ContinuousClock, so changing the system time cannot skip it.
+        let coordinator = AppCoordinator(clearSession: {})
+        coordinator.state = .authenticated
+        let t0 = ContinuousClock.now
+        coordinator.appDidEnterBackground(now: t0)
+        coordinator.appDidBecomeActive(now: t0.advanced(by: .seconds(-3600)), lockEnabled: true)
         XCTAssertEqual(coordinator.state, .locked)
     }
 
     func test_quickSwitch_orLockOff_staysUnlocked() {
         let coordinator = AppCoordinator(clearSession: {})
         coordinator.state = .authenticated
-        let t0 = Date()
+        let t0 = ContinuousClock.now
         coordinator.appDidEnterBackground(now: t0)
-        coordinator.appDidBecomeActive(now: t0.addingTimeInterval(5), lockEnabled: true)
+        coordinator.appDidBecomeActive(now: t0.advanced(by: .seconds(5)), lockEnabled: true)
         XCTAssertEqual(coordinator.state, .authenticated)
 
         coordinator.appDidEnterBackground(now: t0)
-        coordinator.appDidBecomeActive(now: t0.addingTimeInterval(600), lockEnabled: false)
+        coordinator.appDidBecomeActive(now: t0.advanced(by: .seconds(600)), lockEnabled: false)
         XCTAssertEqual(coordinator.state, .authenticated)
+    }
+
+    // MARK: - Lock does not depend on biometry availability
+
+    func test_launch_withLockOn_locks_evenIfBiometryIsUnavailable() async {
+        let coordinator = AppCoordinator(clearSession: {})
+        // Only the user's setting decides the lock.
+        coordinator.resolveInitialState(token: "t", lockEnabled: true)
+        XCTAssertEqual(coordinator.state, .locked)
+    }
+
+    func test_launch_withoutToken_or_lockOff() async {
+        let coordinator = AppCoordinator(clearSession: {})
+        coordinator.resolveInitialState(token: nil, lockEnabled: true)
+        XCTAssertEqual(coordinator.state, .notAuthenticated)
+        coordinator.resolveInitialState(token: "", lockEnabled: true)
+        XCTAssertEqual(coordinator.state, .notAuthenticated)
+        coordinator.resolveInitialState(token: "t", lockEnabled: false)
+        XCTAssertEqual(coordinator.state, .authenticated)
+    }
+
+    // MARK: - Sign out from the lock screen
+
+    func test_signOutFromLockScreen_unregistersPushBeforeClearingTheSession() async {
+        var steps: [String] = []
+        let coordinator = AppCoordinator(clearSession: { steps.append("clear") })
+        coordinator.state = .locked
+
+        await coordinator.signOutFromLockScreen(unregisterPush: { steps.append("unregister") },
+                                                revokeSession: { steps.append("revoke") })
+
+        // Revoke on the server while the token is still in the Keychain.
+        XCTAssertEqual(steps, ["unregister", "revoke", "clear"])
+        XCTAssertEqual(coordinator.state, .notAuthenticated)
+    }
+
+    // MARK: - Logout revokes the refresh token on the server
+
+    func test_logout_revokesTheRefreshTokenOnTheServer_thenClearsIt() async throws {
+        let storage = MockStorageService()
+        storage.savedToken = "access"
+        storage.savedRefreshToken = "refresh-1"
+        var revoked: [String] = []
+        var tokenStillStoredWhileRevoking = false
+        let useCase = LogoutUseCase(storage: storage, revokeRefreshToken: { token in
+            revoked.append(token)
+            tokenStillStoredWhileRevoking = storage.savedRefreshToken != nil
+        })
+
+        try await useCase.execute()
+
+        XCTAssertEqual(revoked, ["refresh-1"])
+        XCTAssertTrue(tokenStillStoredWhileRevoking)
+        XCTAssertNil(storage.savedToken)
+        XCTAssertNil(storage.savedRefreshToken)
+    }
+
+    func test_logout_revokesTheTokenLeftByARefreshInFlight() async throws {
+        // Logout waits for an in-flight refresh and revokes the rotated token.
+        let storage = MockStorageService()
+        storage.savedToken = "access"
+        storage.savedRefreshToken = "refresh-1"
+        var revoked: [String] = []
+        let useCase = LogoutUseCase(storage: storage,
+                                    revokeRefreshToken: { revoked.append($0) },
+                                    waitForRefresh: { storage.savedRefreshToken = "refresh-2" })
+
+        try await useCase.execute()
+
+        XCTAssertEqual(revoked, ["refresh-2"])
+        XCTAssertNil(storage.savedRefreshToken)
+    }
+
+    func test_logout_withoutRefreshToken_skipsTheServerCall_andStillSignsOut() async throws {
+        let storage = MockStorageService()
+        storage.savedToken = "access"
+        var calls = 0
+        let useCase = LogoutUseCase(storage: storage, revokeRefreshToken: { _ in calls += 1 })
+
+        try await useCase.execute()
+
+        XCTAssertEqual(calls, 0)
+        XCTAssertNil(storage.savedToken)
+    }
+
+    // MARK: - Launch uses only the lock setting
+
+    func test_checkAuthStatus_withLockOn_locks_whateverTheBiometryState() {
+        // Simulator without enrolled Face ID must still lock.
+        let coordinator = AppCoordinator(clearSession: {})
+        coordinator.checkAuthStatus(loadToken: { "t" }, lockEnabled: { true })
+        XCTAssertEqual(coordinator.state, .locked)
+
+        coordinator.checkAuthStatus(loadToken: { nil }, lockEnabled: { true })
+        XCTAssertEqual(coordinator.state, .notAuthenticated)
+    }
+
+    // MARK: - Unlock falls back to the passcode
+
+    func test_unlock_asksForBiometryWithPasscodeFallback() async {
+        let context = FakeDeviceOwnerAuth()
+        let manager = BiometricAuthManager(makeContext: { context })
+
+        let unlocked = await manager.authenticate(reason: "r")
+
+        XCTAssertTrue(unlocked)
+        XCTAssertEqual(context.policies, [.deviceOwnerAuthentication, .deviceOwnerAuthentication],
+                       "biometrics-only policy cannot unlock after a Face ID lockout")
+    }
+
+    func test_unlock_failsWhenNothingCanAuthenticate_orThePromptFails() async {
+        let unavailable = FakeDeviceOwnerAuth()
+        unavailable.canEvaluate = false
+        let unlockedWithout = await BiometricAuthManager(makeContext: { unavailable }).authenticate(reason: "r")
+        XCTAssertFalse(unlockedWithout)
+        XCTAssertEqual(unavailable.policies.count, 1, "no prompt when the policy can't be evaluated")
+
+        let cancelled = FakeDeviceOwnerAuth()
+        cancelled.evaluateError = LAError(.userCancel)
+        let unlockedCancelled = await BiometricAuthManager(makeContext: { cancelled }).authenticate(reason: "r")
+        XCTAssertFalse(unlockedCancelled)
+    }
+
+    // MARK: - Reinstall starts signed out
+
+    func test_firstLaunchAfterInstall_wipesKeychainOnce() async {
+        let suite = "FreshInstallGuardTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var wipes = 0
+
+        XCTAssertTrue(FreshInstallGuard.wipeLeftoverSessionIfNeeded(defaults: defaults, wipe: { wipes += 1 }))
+        XCTAssertFalse(FreshInstallGuard.wipeLeftoverSessionIfNeeded(defaults: defaults, wipe: { wipes += 1 }))
+        XCTAssertEqual(wipes, 1, "only the first launch after install wipes the leftover session")
+    }
+
+    func test_appLaunch_ranTheFreshInstallGuard() {
+        // Pet_IOS_ProjectApp.init() must call FreshInstallGuard; the host app already ran it.
+        XCTAssertTrue(UserDefaults.standard.bool(forKey: FreshInstallGuard.launchedKey))
+    }
+
+    func test_freshInstallGuard_writesNothingBeforeTheWipe() async {
+        // The flag is set only after the wipe ran: a crash in between wipes again next launch.
+        let suite = "FreshInstallGuardOrder-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var flagDuringWipe: Bool?
+
+        FreshInstallGuard.wipeLeftoverSessionIfNeeded(defaults: defaults, wipe: {
+            flagDuringWipe = defaults.bool(forKey: FreshInstallGuard.launchedKey)
+        })
+
+        XCTAssertEqual(flagDuringWipe, false)
+        XCTAssertTrue(defaults.bool(forKey: FreshInstallGuard.launchedKey))
     }
 
     func test_activeWithoutBackground_doesNotLock() {
         // Face ID's own prompt makes the scene inactive → active without a background trip.
         let coordinator = AppCoordinator(clearSession: {})
         coordinator.state = .authenticated
-        coordinator.appDidBecomeActive(now: Date().addingTimeInterval(600), lockEnabled: true)
+        coordinator.appDidBecomeActive(now: ContinuousClock.now.advanced(by: .seconds(600)), lockEnabled: true)
         XCTAssertEqual(coordinator.state, .authenticated)
     }
 

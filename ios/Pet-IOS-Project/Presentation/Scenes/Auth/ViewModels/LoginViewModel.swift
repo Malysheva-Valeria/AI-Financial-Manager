@@ -1,8 +1,3 @@
-//
-//  LoginViewModel.swift
-//  Pet-IOS-Project
-//
-
 import Foundation
 import Combine
 
@@ -30,8 +25,13 @@ class LoginViewModel: ObservableObject {
         self.storage = storage
     }
 
+    /// Autofill/keyboard suggestions often add a trailing space; the API would not match it.
+    private var trimmedEmail: String {
+        email.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     var isFormValid: Bool {
-        !email.isEmpty && email.contains("@") && password.count >= 6
+        !trimmedEmail.isEmpty && trimmedEmail.contains("@") && password.count >= 6
     }
 
     func login() async {
@@ -44,7 +44,7 @@ class LoginViewModel: ObservableObject {
         errorMessage = nil
 
         do {
-            let response = try await authService.login(email: email, password: password)
+            let response = try await authService.login(email: trimmedEmail, password: password)
             storage.saveToken(response.accessToken)
             if let refreshToken = response.refreshToken {
                 storage.saveRefreshToken(refreshToken)

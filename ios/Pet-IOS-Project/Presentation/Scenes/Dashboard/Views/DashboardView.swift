@@ -11,6 +11,7 @@ struct DashboardView: View {
     @StateObject private var viewModel = DashboardViewModel()
     @State private var showAllTransactions = false
     @Environment(\.customTabBarInset) private var tabBarInset
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -129,7 +130,15 @@ struct DashboardView: View {
         }
         .task { await viewModel.loadDashboard() }
         .onAppear { Task { await viewModel.refreshSyncAvailability() } }
+        // Back from the background (FS-10): fresh figures for the day, and the widget with them.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await viewModel.reloadIfStale() } }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .transactionsDidChange)) { _ in
+            Task { await viewModel.loadDashboard() }
+        }
+        // Income edited on the Budget tab or changed by the advisor chat (also refreshes the widget).
+        .onReceive(NotificationCenter.default.publisher(for: .budgetDidChange)) { _ in
             Task { await viewModel.loadDashboard() }
         }
         .sheet(isPresented: $showAllTransactions) {
@@ -274,12 +283,11 @@ struct BudgetOverviewCard: View {
         let start = calendar.startOfDay(for: budget.periodStartDate)
         let end = calendar.startOfDay(for: budget.periodEndDate)
         let total = transactions
-            .filter { $0.type == .expense && $0.category == category }
             .filter {
                 let day = calendar.startOfDay(for: $0.transactionDate)
                 return day >= start && day <= end
             }
-            .reduce(Decimal.zero) { $0 + $1.amount.amount }
+            .spent(in: category)
         return Money(amount: total, currency: budget.monthlyIncome.currency)
     }
     
@@ -330,8 +338,7 @@ struct BudgetCategoryRow: View {
     let color: Color
     
     var progress: Double {
-        guard allocated.amount > 0 else { return 0 }
-        return min(Double(truncating: spent.amount as NSDecimalNumber) / Double(truncating: allocated.amount as NSDecimalNumber), 1.0)
+        min(Transaction.spentShare(spent: spent.amount, of: allocated.amount), 1.0)
     }
     
     var body: some View {
@@ -409,7 +416,7 @@ struct TransactionCard: View {
             Spacer()
             
             // Amount (grayscale)
-            Text((transaction.type == .income ? "+" : "-") + transaction.amount.formatted)
+            Text(transaction.signedDisplayAmount)
                 .font(.subheadline)
                 .fontWeight(.bold)
                 .foregroundColor(Color(hex: transaction.type == .income ? "#B0B0B0" : "#808080"))

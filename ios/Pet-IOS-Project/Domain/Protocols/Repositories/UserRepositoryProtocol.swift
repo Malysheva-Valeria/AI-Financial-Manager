@@ -1,8 +1,3 @@
-//
-//  UserRepositoryProtocol.swift
-//  Pet-IOS-Project
-//
-
 import Foundation
 
 /// Domain-level view of the current user's profile — deliberately not the
@@ -14,6 +9,25 @@ struct UserProfile {
     let createdAt: Date
     /// Daily cash-logging reminder (a local notification at 21:00, manual mode only).
     var cashReminderEnabled: Bool = false
+    /// How the AI advisor talks to the user (the numbers and verdicts do not change).
+    var advisorTone: AdvisorTone = .accountant
+}
+
+/// Advisor voice, stored on the server (`advisor_tone`).
+enum AdvisorTone: String, CaseIterable, Identifiable {
+    /// Formal, precise.
+    case accountant = "ACCOUNTANT"
+    /// Casual, teasing friend.
+    case buddy = "BUDDY"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .accountant: return "Accountant".localized
+        case .buddy: return "Buddy".localized
+        }
+    }
 }
 
 protocol UserRepositoryProtocol {
@@ -21,5 +35,7 @@ protocol UserRepositoryProtocol {
     func updateSettings(trackingMode: TrackingMode, monobankToken: String?) async throws
     /// Saves only the reminder flag; returns the value the server stored.
     func updateCashReminder(enabled: Bool) async throws -> Bool
+    /// Saves only the advisor tone; returns the tone the server stored.
+    func updateAdvisorTone(_ tone: AdvisorTone) async throws -> AdvisorTone
     func deleteAccount() async throws
 }

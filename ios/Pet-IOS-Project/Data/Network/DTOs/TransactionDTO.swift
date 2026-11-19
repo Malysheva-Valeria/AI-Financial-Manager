@@ -1,9 +1,4 @@
-//
-//  TransactionDTO.swift
-//  Pet-IOS-Project
-//
-//  Transaction Data Transfer Objects (matches backend TransactionResponse / PaginatedTransactionResponse)
-//
+// Transaction DTOs.
 
 import Foundation
 
@@ -18,6 +13,7 @@ struct TransactionDTO: Codable {
     let source: String
     let category: String
     let description: String?
+    let subcategory: String?
     let transactionDate: String?
     let monobankTransactionId: String?
     let isDeleted: Bool
@@ -35,6 +31,7 @@ struct TransactionDTO: Codable {
         case source
         case category
         case description
+        case subcategory
         case transactionDate = "transaction_date"
         case monobankTransactionId = "monobank_transaction_id"
         case isDeleted = "is_deleted"
@@ -45,14 +42,14 @@ struct TransactionDTO: Codable {
     }
 
     func toDomain() -> Transaction? {
-        // Backend returns int IDs as strings — use them directly (no UUID parsing needed)
+        // IDs arrive as strings; a missing transaction_date falls back to created_at.
         guard
             let transactionType = TransactionType(rawValue: type),
             let budgetCategory = BudgetCategory(rawValue: category),
-            let transDate = parseCalendarDate(transactionDate) ?? parseDate(transactionDate),
             let created = parseDate(createdAt),
             let updated = parseDate(updatedAt)
         else { return nil }
+        let transDate = parseCalendarDate(transactionDate) ?? parseDate(transactionDate) ?? created
 
         // Source: backend returns "MANUAL" / "MONOBANK"; fall back to .manual on unknown.
         // A manual entry paid by card comes back as MANUAL + payment_method CARD.
@@ -69,11 +66,13 @@ struct TransactionDTO: Codable {
             source: transactionSource,
             category: budgetCategory,
             description: description,
+            subcategory: subcategory,
             transactionDate: transDate,
             monobankTransactionId: monobankTransactionId,
             isDeleted: isDeleted,
             createdAt: created,
-            updatedAt: updated
+            updatedAt: updated,
+            paymentMethod: paymentMethod
         )
     }
 
@@ -108,8 +107,11 @@ struct CreateTransactionRequest: Codable {
     let source: String
     let category: String
     let description: String?
+    /// nil is left out (an edit keeps the stored value); "" clears it.
+    let subcategory: String?
     let transactionDate: String?
-    let paymentMethod: String
+    /// nil is left out of the JSON: on an edit the API then keeps the stored value.
+    let paymentMethod: String?
 
     enum CodingKeys: String, CodingKey {
         case type
@@ -118,13 +120,14 @@ struct CreateTransactionRequest: Codable {
         case source
         case category
         case description
+        case subcategory
         case transactionDate = "transaction_date"
         case paymentMethod = "payment_method"
     }
 
-    static func from(transaction: Transaction) -> CreateTransactionRequest {
-        // transaction_date is a calendar date. ISO8601DateFormatter works in UTC, so local
-        // midnight in Kyiv (21:00Z the day before) was sent as the previous day.
+    /// - Parameter forUpdate: PUT body; bank imports omit payment_method.
+    static func from(transaction: Transaction, forUpdate: Bool = false) -> CreateTransactionRequest {
+        // Calendar date in the local time zone, not UTC.
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -139,8 +142,9 @@ struct CreateTransactionRequest: Codable {
             source: transaction.source == .monobank ? TransactionSource.monobank.rawValue : TransactionSource.manual.rawValue,
             category: transaction.category.rawValue,
             description: transaction.description,
+            subcategory: transaction.subcategory,
             transactionDate: formatter.string(from: transaction.transactionDate),
-            paymentMethod: transaction.source.paymentMethod
+            paymentMethod: forUpdate && transaction.isBankImport ? nil : transaction.source.paymentMethod
         )
     }
 }

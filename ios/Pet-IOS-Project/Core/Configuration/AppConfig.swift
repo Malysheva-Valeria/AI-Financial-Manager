@@ -1,9 +1,4 @@
-//
-//  AppConfig.swift
-//  Pet-IOS-Project
-//
-//  Application Configuration
-//
+// App configuration.
 
 import Foundation
 

@@ -1,9 +1,4 @@
-//
-//  Money.swift
-//  Pet-IOS-Project
-//
-//  Domain Value Object - Money (Amount + Currency)
-//
+// Money value object (amount + currency).
 
 import Foundation
 
@@ -64,7 +59,7 @@ struct Money: Codable, Equatable, Hashable {
     /// Add money (same currency only)
     static func + (lhs: Money, rhs: Money) -> Money {
         guard lhs.currency == rhs.currency else {
-            // Server data decides the currency: never crash the app over it (was fatalError).
+            // Never crash on server data.
             assertionFailure("Cannot add different currencies: \(lhs.currency) and \(rhs.currency)")
             return lhs
         }
@@ -107,9 +102,7 @@ extension Money {
     /// Largest amount the API stores (transactions.amount is NUMERIC(10, 2)); larger values get 422.
     static let maxTransactionAmount = Decimal(string: "99999999.99")!
 
-    /// Strict parser for amounts typed by the user: "1500", "1 500,50", "85.4".
-    /// Decimal(string:) alone parses only the numeric *prefix*, so "85б40" (a comma typed on a
-    /// Cyrillic layout) became 85 and "1 500" became 1 — silently saving the wrong amount.
+    /// Strict parser for user amounts: "1500", "1 500,50", "85.4".
     static func parseUserAmount(_ text: String) -> Decimal? {
         let cleaned = text
             .trimmingCharacters(in: .whitespacesAndNewlines)

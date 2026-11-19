@@ -40,7 +40,8 @@ struct MonobankSetupView: View {
                             .font(.subheadline)
                             .foregroundColor(.appTextSecondary)
 
-                        TextField("", text: $viewModel.monobankToken)
+                        // SecureField (as in Settings): the token gives read access to the bank account.
+                        SecureField("", text: $viewModel.monobankToken)
                             .textFieldStyle(DarkTextFieldStyle())
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()

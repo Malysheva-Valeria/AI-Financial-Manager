@@ -9,15 +9,13 @@ final class KeychainManager {
 
     static let shared = KeychainManager()
 
-    // Key used to identify the JWT access token in the Keychain
+    // Keychain key for the access token
     private let tokenKey = "com.financeapp.jwtToken"
 
-    // Key used to identify the JWT refresh token in the Keychain
+    // Keychain key for the refresh token
     private let refreshTokenKey = "com.financeapp.refreshToken"
 
-    // No explicit kSecAttrAccessGroup: the app has no keychain-access-groups entitlement,
-    // so a custom group made every SecItemAdd fail (-34018) and the session was lost on
-    // relaunch. The widget reads its data from the App Group snapshot, not from the Keychain.
+    // No access group: the app has no keychain-access-groups entitlement.
 
     private init() {}
 
@@ -150,5 +148,27 @@ final class KeychainManager {
             print("KeychainManager: Failed to delete \(account). Status code: \(status)")
             #endif
         }
+    }
+}
+
+// MARK: - Fresh install
+
+/// Keychain survives app deletion; the first launch after install starts signed out.
+enum FreshInstallGuard {
+    static let launchedKey = "com.financeapp.hasLaunchedBefore"
+
+    /// - Returns: `true` if this was the first launch and `wipe` ran.
+    @discardableResult
+    static func wipeLeftoverSessionIfNeeded(
+        defaults: UserDefaults = .standard,
+        wipe: () -> Void = {
+            KeychainManager.shared.deleteToken()
+            KeychainManager.shared.deleteRefreshToken()
+        }
+    ) -> Bool {
+        guard !defaults.bool(forKey: launchedKey) else { return false }
+        wipe()
+        defaults.set(true, forKey: launchedKey)
+        return true
     }
 }

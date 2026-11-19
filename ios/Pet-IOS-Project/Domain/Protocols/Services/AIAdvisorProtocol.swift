@@ -1,10 +1,4 @@
-//
-//  AIAdvisorProtocol.swift
-//  Pet-IOS-Project
-//
-//  Domain-facing abstraction over the AI advisor backend — UseCases depend
-//  on this, not on AdvisorEndpoint/its DTOs directly.
-//
+// AI advisor abstraction.
 
 import Foundation
 
@@ -12,6 +6,9 @@ struct AIAdviceResponse {
     let advice: String
     /// Present when the reply came from the budget coach (user has an active budget).
     var plan: PersonalPlan? = nil
+    /// The coach changed something (income, a bill, a goal, a cash expense): other screens and
+    /// the widget must reload.
+    var changedData: Bool = false
 }
 
 struct PlanObligation: Identifiable, Equatable {
@@ -81,10 +78,12 @@ enum PurchaseVerdict: String {
 struct PurchaseCheck {
     let verdict: PurchaseVerdict
     let amount: Money
-    let remainingWantsAfter: Money
+    let remainingMonthAfter: Money
     let dailyBefore: Money
     let dailyAfter: Money
     let daysLeft: Int
+    /// Server-written explanation in the advisor's tone; empty → the app's own sentence.
+    var comment: String = ""
 }
 
 protocol AIAdvisorProtocol {

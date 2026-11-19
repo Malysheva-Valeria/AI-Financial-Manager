@@ -1,10 +1,4 @@
-//
-//  UserRepository.swift
-//  Pet-IOS-Project
-//
-//  Concrete UserRepositoryProtocol backed by UserEndpoint — converts the
-//  wire-format UserSettingsResponse into the Domain-level UserProfile.
-//
+// UserRepositoryProtocol backed by UserEndpoint.
 
 import Foundation
 
@@ -32,13 +26,19 @@ class UserRepository: UserRepositoryProtocol {
             email: dto.email,
             trackingMode: mode,
             createdAt: parseDate(dto.createdAt),
-            cashReminderEnabled: dto.cashReminderEnabled ?? false
+            cashReminderEnabled: dto.cashReminderEnabled ?? false,
+            advisorTone: dto.advisorTone.flatMap(AdvisorTone.init(rawValue:)) ?? .accountant
         )
     }
 
     func updateCashReminder(enabled: Bool) async throws -> Bool {
         let dto = try await endpoint.updateCashReminder(enabled: enabled)
         return dto.cashReminderEnabled ?? enabled
+    }
+
+    func updateAdvisorTone(_ tone: AdvisorTone) async throws -> AdvisorTone {
+        let dto = try await endpoint.updateAdvisorTone(tone)
+        return dto.advisorTone.flatMap(AdvisorTone.init(rawValue:)) ?? tone
     }
 
     func updateSettings(trackingMode: TrackingMode, monobankToken: String?) async throws {

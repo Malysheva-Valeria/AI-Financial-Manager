@@ -1,8 +1,3 @@
-//
-//  AdvisorViewModelTests.swift
-//  Pet-IOS-ProjectTests
-//
-
 import XCTest
 @testable import Pet_IOS_Project
 
@@ -10,6 +5,7 @@ import XCTest
 
 final class MockGetAIAdviceUseCase: GetAIAdviceUseCaseProtocol {
     var adviceToReturn = "Stick to 50/30/20 rule."
+    var changedData = false
     var errorToThrow: Error?
     var callCount = 0
     var lastQuery: String?
@@ -18,7 +14,7 @@ final class MockGetAIAdviceUseCase: GetAIAdviceUseCaseProtocol {
         callCount += 1
         lastQuery = query
         if let error = errorToThrow { throw error }
-        return AIAdviceResponse(advice: adviceToReturn)
+        return AIAdviceResponse(advice: adviceToReturn, changedData: changedData)
     }
 }
 
@@ -163,7 +159,7 @@ final class PlanViewModelTests: XCTestCase {
     func test_firstLoadFails_exposesErrorForRetryScreen() async {
         let service = SlowPlanService()
         service.planError = NetworkError.offline
-        let vm = PlanViewModel(service: service)
+        let vm = PlanViewModel(service: service, notifications: NotificationCenter())
 
         await vm.load()
 
@@ -173,12 +169,32 @@ final class PlanViewModelTests: XCTestCase {
 
     func test_doubleTap_addsObligationOnce() async {
         let service = SlowPlanService()
-        let vm = PlanViewModel(service: service)
+        let vm = PlanViewModel(service: service, notifications: NotificationCenter())
 
         async let first: Void = vm.addObligation(name: "Rent", amountText: "8000")
         async let second: Void = vm.addObligation(name: "Rent", amountText: "8000")
         _ = await (first, second)
 
         XCTAssertEqual(service.addObligationCalls, 1)
+    }
+
+    func test_changingThePlan_tellsTheDashboard_soTheWidgetFollows() async {
+        // Plan changes reload the dashboard.
+        let center = NotificationCenter()
+        let vm = PlanViewModel(service: SlowPlanService(), notifications: center)
+
+        let reloadNotice = expectation(forNotification: .budgetDidChange, object: nil, notificationCenter: center)
+        await vm.addGoal(name: "Laptop", targetText: "30000", deadline: nil)
+        await fulfillment(of: [reloadNotice], timeout: 1)
+    }
+
+    func test_justLoadingThePlan_doesNotBroadcastAChange() async {
+        let center = NotificationCenter()
+        let vm = PlanViewModel(service: SlowPlanService(), notifications: center)
+
+        let noNotice = expectation(forNotification: .budgetDidChange, object: nil, notificationCenter: center)
+        noNotice.isInverted = true
+        await vm.load()
+        await fulfillment(of: [noNotice], timeout: 0.2)
     }
 }

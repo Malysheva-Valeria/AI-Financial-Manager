@@ -1,9 +1,13 @@
-//
-//  Development.xcconfig
-//  Pet-IOS-Project
-//
-//  Debug-configuration build settings. APIConfig.baseURL still hardcodes
-//  localhost for #if DEBUG builds (nothing sensitive to hide there), so
-//  this file exists mainly for symmetry with Production.xcconfig and as
-//  the place to add Dev-only build settings later.
-//
+// Debug settings; defaults to a local backend.
+// Override API_BASE_URL in the git-ignored Development.local.xcconfig.
+
+// "//" inside a value starts a comment in xcconfig, so the scheme
+// separator below is split with an empty $() to avoid that.
+API_BASE_URL = http:/$()/localhost:8000/api/v1
+
+// Debug signs without push entitlements so a free Personal Team can run the app.
+// For push in Debug: CODE_SIGN_ENTITLEMENTS = Pet-IOS-Project/AppRelease.entitlements
+CODE_SIGN_ENTITLEMENTS = Pet-IOS-Project/App.entitlements
+
+// Optional local overrides (git-ignored).
+#include? "Development.local.xcconfig"

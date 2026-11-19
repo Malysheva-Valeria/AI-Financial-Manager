@@ -39,9 +39,15 @@ struct BudgetView: View {
                 }
             }
             .sheet(isPresented: $showingStats) { StatsView() }
+            .navigationDestination(for: BudgetCategory.self) { category in
+                CategoryTransactionsView(budgetViewModel: viewModel, category: category)
+            }
         }
         .task { await viewModel.load() }
         .onReceive(NotificationCenter.default.publisher(for: .transactionsDidChange)) { _ in
+            Task { await viewModel.load() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .budgetDidChange)) { _ in
             Task { await viewModel.load() }
         }
     }
@@ -51,6 +57,8 @@ struct BudgetView: View {
 
 private struct BudgetOverviewSection: View {
     @ObservedObject var viewModel: BudgetViewModel
+    @State private var editingIncome = false
+    @State private var editingLimits = false
 
     var body: some View {
         ScrollView {
@@ -61,29 +69,57 @@ private struct BudgetOverviewSection: View {
                 }
                 if let budget = viewModel.budget {
                     // Income card
-                    IncomeCard(income: budget.monthlyIncome)
-                        .padding(.horizontal)
+                    IncomeCard(income: budget.monthlyIncome) {
+                        viewModel.beginIncomeEdit()
+                        editingIncome = true
+                    }
+                    .padding(.horizontal)
 
                     // Category spending
+                    HStack {
+                        Text("Categories".localized)
+                            .font(.headline)
+                            .foregroundColor(.white)
+                        Spacer()
+                        Button {
+                            viewModel.beginLimitsEdit()
+                            editingLimits = true
+                        } label: {
+                            Label("Edit limits".localized, systemImage: "pencil")
+                                .font(.subheadline)
+                        }
+                        .tint(.appAccent)
+                    }
+                    .padding(.horizontal)
+
                     VStack(spacing: 12) {
-                        SpendingRow(
-                            category: .needs,
-                            allocated: budget.allocatedNeeds,
-                            spent: viewModel.needsSpent,
-                            color: Color(hex: "#909090")
-                        )
-                        SpendingRow(
-                            category: .wants,
-                            allocated: budget.allocatedWants,
-                            spent: viewModel.wantsSpent,
-                            color: Color(hex: "#B0B0B0")
-                        )
-                        SpendingRow(
-                            category: .savings,
-                            allocated: budget.allocatedSavings,
-                            spent: viewModel.savingsSpent,
-                            color: Color(hex: "#D0D0D0")
-                        )
+                        NavigationLink(value: BudgetCategory.needs) {
+                            SpendingRow(
+                                category: .needs,
+                                allocated: budget.allocatedNeeds,
+                                spent: viewModel.needsSpent,
+                                color: Color(hex: "#909090")
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: BudgetCategory.wants) {
+                            SpendingRow(
+                                category: .wants,
+                                allocated: budget.allocatedWants,
+                                spent: viewModel.wantsSpent,
+                                color: Color(hex: "#B0B0B0")
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        NavigationLink(value: BudgetCategory.savings) {
+                            SpendingRow(
+                                category: .savings,
+                                allocated: budget.allocatedSavings,
+                                spent: viewModel.savingsSpent,
+                                color: Color(hex: "#D0D0D0")
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
                     .padding(.horizontal)
                 }
@@ -91,6 +127,12 @@ private struct BudgetOverviewSection: View {
             .padding(.vertical)
         }
         .refreshableLoad { await viewModel.load() }
+        .sheet(isPresented: $editingIncome) {
+            EditIncomeSheet(viewModel: viewModel)
+        }
+        .sheet(isPresented: $editingLimits) {
+            EditLimitsSheet(viewModel: viewModel)
+        }
     }
 }
 
@@ -98,30 +140,106 @@ private struct BudgetOverviewSection: View {
 
 private struct IncomeCard: View {
     let income: Money
+    let onEdit: () -> Void
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Monthly Income")
-                    .font(.subheadline)
-                    .foregroundColor(Color(hex: "#A8A8A8"))
-                Text(income.formatted)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                    .foregroundColor(.white)
+        Button(action: onEdit) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Monthly Income")
+                        .font(.subheadline)
+                        .foregroundColor(Color(hex: "#A8A8A8"))
+                    Text(income.formatted)
+                        .font(.title2)
+                        .fontWeight(.bold)
+                        .foregroundColor(.white)
+                        .minimumScaleFactor(0.5).lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "wallet.pass.fill")
+                    .font(.system(size: 28))
+                    .foregroundColor(Color(hex: "#D0D0D0"))
+                    .accessibilityHidden(true)
             }
-            Spacer()
-            Image(systemName: "wallet.pass.fill")
-                .font(.system(size: 28))
-                .foregroundColor(Color(hex: "#D0D0D0"))
+            .padding(20)
+            .background(Color(hex: "#181818"))
+            .cornerRadius(16)
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(Color(hex: "#383838"), lineWidth: 1)
+            )
+            // Pencil on the top edge: the card can be tapped to change the income.
+            .overlay(alignment: .topTrailing) {
+                Image(systemName: "pencil.circle.fill")
+                    .font(.system(size: 22))
+                    .foregroundStyle(Color.black, Color(hex: "#D0D0D0"))
+                    .offset(x: 6, y: -8)
+                    .accessibilityHidden(true)
+            }
         }
-        .padding(20)
-        .background(Color(hex: "#181818"))
-        .cornerRadius(16)
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(Color(hex: "#383838"), lineWidth: 1)
-        )
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Change monthly income".localized)
+    }
+}
+
+// MARK: - Edit income
+
+private struct EditIncomeSheet: View {
+    @ObservedObject var viewModel: BudgetViewModel
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Monthly Income".localized, text: $viewModel.incomeEditText)
+                        .keyboardType(.decimalPad)
+                        .focused($focused)
+                        .font(.title3.weight(.semibold))
+                        .onChange(of: viewModel.incomeEditText) { _, _ in viewModel.incomeEditError = nil }
+                } header: {
+                    // The title lives here: between Cancel and Save the bar cut it to "Змінити міс…".
+                    Text("Change monthly income".localized)
+                        .font(.title3.weight(.bold))
+                        .foregroundColor(.white)
+                        .textCase(nil)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.bottom, 4)
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let error = viewModel.incomeEditError ?? viewModel.incomeEditHint {
+                            Text(error).foregroundColor(.appError)
+                        }
+                        Text(viewModel.incomeSplitNote)
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color.appBackground)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.appSurface, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel".localized) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if viewModel.isSavingIncome {
+                        ProgressView()
+                    } else {
+                        Button("Save".localized) {
+                            Task { if await viewModel.saveIncome() { dismiss() } }
+                        }
+                        .disabled(!viewModel.canSaveIncome)
+                    }
+                }
+            }
+            .onAppear { focused = true }
+        }
+        .presentationDetents([.medium])
+        .interactiveDismissDisabled(viewModel.isSavingIncome)
     }
 }
 
@@ -134,10 +252,7 @@ private struct SpendingRow: View {
     let color: Color
 
     var progress: Double {
-        guard allocated.amount > 0 else { return 0 }
-        let a = Double(truncating: allocated.amount as NSDecimalNumber)
-        let s = Double(truncating: spent.amount as NSDecimalNumber)
-        return min(s / a, 1.0)
+        min(Transaction.spentShare(spent: spent.amount, of: allocated.amount), 1.0)
     }
 
     var isOverBudget: Bool {
@@ -163,6 +278,10 @@ private struct SpendingRow: View {
                         .font(.caption)
                         .foregroundColor(Color(hex: "#A8A8A8"))
                 }
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(Color(hex: "#8E8E8E"))
+                    .accessibilityHidden(true)
             }
 
             GeometryReader { geo in
@@ -324,7 +443,8 @@ private struct RuleItem: View {
 
     var body: some View {
         VStack(alignment: .center, spacing: 4) {
-            Text(label)
+            // `label` is a String, so Text would not look it up: localize explicitly.
+            Text(label.localized)
                 .font(.caption2)
                 .foregroundColor(Color(hex: "#8E8E8E"))
             Text(String(format: "currency_amount_format".localized, amount.formatted()))
@@ -346,4 +466,234 @@ private extension Decimal {
 
 #Preview {
     BudgetView()
+}
+
+// MARK: - One category's transactions
+
+private struct CategoryTransactionsView: View {
+    @ObservedObject var budgetViewModel: BudgetViewModel
+    @StateObject private var viewModel: CategoryTransactionsViewModel
+    @State private var editing: Transaction?
+
+    init(budgetViewModel: BudgetViewModel, category: BudgetCategory) {
+        self.budgetViewModel = budgetViewModel
+        _viewModel = StateObject(wrappedValue: CategoryTransactionsViewModel(category: category))
+    }
+
+    private var category: BudgetCategory { viewModel.category }
+
+    var body: some View {
+        ZStack {
+            Color.appBackground.ignoresSafeArea()
+
+            if let loadError = viewModel.loadError, viewModel.transactions.isEmpty {
+                ErrorStateView(message: loadError) { await viewModel.load() }
+            } else {
+                List {
+                    Section { summary }
+                        .listRowBackground(Color.appSurface)
+
+                    if let message = viewModel.errorMessage {
+                        Section {
+                            InlineErrorBanner(message: message) { await viewModel.load() }
+                        }
+                        .listRowBackground(Color.clear)
+                    }
+
+                    Section {
+                        if !viewModel.hasLoaded {
+                            HStack { Spacer(); ProgressView().tint(.appAccent); Spacer() }
+                                .listRowBackground(Color.clear)
+                        } else if viewModel.isEmpty {
+                            Text("No spending in this category yet".localized)
+                                .font(.subheadline)
+                                .foregroundColor(.appTextSecondary)
+                                .frame(maxWidth: .infinity, alignment: .center)
+                                .padding(.vertical, 24)
+                                .listRowBackground(Color.clear)
+                        } else {
+                            ForEach(viewModel.transactions) { tx in
+                                TransactionRowView(transaction: tx)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { editing = tx }
+                                    .onAppear { Task { await viewModel.loadMoreIfNeeded(current: tx) } }
+                                    .listRowBackground(Color.clear)
+                                    .accessibilityAddTraits(.isButton)
+                                    .accessibilityHint("Edit transaction".localized)
+                            }
+                            if viewModel.isLoadingMore {
+                                HStack { Spacer(); ProgressView().tint(.appAccent); Spacer() }
+                                    .listRowBackground(Color.clear)
+                            }
+                        }
+                    }
+                }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .refreshableLoad { await viewModel.load() }
+            }
+        }
+        .navigationTitle(category.displayName)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(Color.appSurface, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .task { if !viewModel.hasLoaded { await viewModel.load() } }
+        // Edited here or anywhere else: the list follows.
+        .onReceive(NotificationCenter.default.publisher(for: .transactionsDidChange)) { _ in
+            Task { await viewModel.load() }
+        }
+        .sheet(item: $editing) { tx in
+            EditTransactionView(transaction: tx) { updated in
+                await viewModel.update(updated)
+            }
+        }
+    }
+
+    /// "Spent X of Y" with the same bar as the Budget tab (from the Budget tab's figures, which
+    /// cover the whole month, not just the pages loaded here).
+    @ViewBuilder
+    private var summary: some View {
+        let spent = budgetViewModel.spentFor(category)
+        let allocated = budgetViewModel.allocated(category) ?? Money.zero()
+        let share = Transaction.spentShare(spent: spent.amount, of: allocated.amount)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(spent.formatted)
+                    .font(.title2.weight(.bold))
+                    .foregroundColor(.white)
+                    .minimumScaleFactor(0.6).lineLimit(1)
+                Text(String(format: "of_budget_format".localized, allocated.formatted))
+                    .font(.subheadline)
+                    .foregroundColor(.appTextSecondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Spacer()
+                Text(String(format: "percent_format".localized, Int((share * 100).rounded())))
+                    .font(.caption)
+                    .foregroundColor(share > 1 ? Color(hex: "#FF6B6B") : .appTextSecondary)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color(hex: "#383838"))
+                    Capsule().fill(share > 1 ? Color(hex: "#FF6B6B") : Color.appAccent)
+                        .frame(width: geo.size.width * min(share, 1))
+                }
+            }
+            .frame(height: 8)
+            .accessibilityHidden(true)
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Edit category limits
+
+private struct EditLimitsSheet: View {
+    @ObservedObject var viewModel: BudgetViewModel
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: BudgetCategory?
+
+    private var currency: String { viewModel.budget?.monthlyIncome.currency ?? "UAH" }
+    private func money(_ value: Decimal) -> String { Money(amount: value, currency: currency).formatted }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    field(.needs, text: $viewModel.needsLimitText)
+                    field(.wants, text: $viewModel.wantsLimitText)
+                    field(.savings, text: $viewModel.savingsLimitText)
+                } header: {
+                    Text("Category limits".localized)
+                        .font(.title3.weight(.bold))
+                        .foregroundColor(.white)
+                        .textCase(nil)
+                        .accessibilityAddTraits(.isHeader)
+                        .padding(.bottom, 4)
+                } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let total = viewModel.limitsTotal, let income = viewModel.budget?.monthlyIncome.amount {
+                            Text(String(format: "limits_total_format".localized, money(total), money(income)))
+                        }
+                        balanceLine
+                        if let error = viewModel.limitsError {
+                            Text(error).foregroundColor(Color(hex: "#FF6B6B"))
+                        }
+                    }
+                    .font(.footnote)
+                }
+
+                Section {
+                    Button {
+                        viewModel.resetLimitsToStandard()
+                    } label: {
+                        Label("Reset to 50/30/20".localized, systemImage: "arrow.counterclockwise")
+                    }
+                    .tint(.appAccent)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color.appBackground)
+            .scrollDismissesKeyboard(.interactively)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color.appSurface, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel".localized) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if viewModel.isSavingLimits {
+                        ProgressView()
+                    } else {
+                        Button("Save".localized) {
+                            Task { if await viewModel.saveLimits() { dismiss() } }
+                        }
+                        .disabled(!viewModel.canSaveLimits)
+                    }
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .interactiveDismissDisabled(viewModel.isSavingLimits)
+    }
+
+    private func field(_ category: BudgetCategory, text: Binding<String>) -> some View {
+        HStack {
+            Image(systemName: category.iconName)
+                .foregroundColor(.appTextSecondary)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            Text(category.displayName)
+                .foregroundColor(.white)
+            Spacer()
+            TextField("0", text: text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .focused($focused, equals: category)
+                .font(.body.monospacedDigit())
+                .frame(maxWidth: 160)
+                .onChange(of: text.wrappedValue) { _, _ in viewModel.limitsError = nil }
+                .accessibilityLabel(category.displayName)
+        }
+    }
+
+    /// What is left to share out, or how much is too much (red); nothing while a field is invalid.
+    @ViewBuilder
+    private var balanceLine: some View {
+        switch viewModel.limitsBalance {
+        case .balanced:
+            Label("Fully allocated".localized, systemImage: "checkmark.circle.fill")
+                .foregroundColor(.appTextSecondary)
+        case .leftToAllocate(let rest):
+            Text(String(format: "left_to_allocate_format".localized, money(rest)))
+                .foregroundColor(.white)
+        case .over(let excess):
+            Text(String(format: "over_allocated_format".localized, money(excess)))
+                .foregroundColor(Color(hex: "#FF6B6B"))
+        case .invalid:
+            Text("Each limit: 0 or more, up to 2 decimals.".localized)
+                .foregroundColor(.appTextSecondary)
+        }
+    }
 }

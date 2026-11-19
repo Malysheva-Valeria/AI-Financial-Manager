@@ -1,10 +1,14 @@
-//
-//  BiometricAuthManager.swift
-//  Pet-IOS-Project
-//
-
 import Foundation
 import LocalAuthentication
+
+/// The two LAContext calls the unlock uses; LAContext conforms as is. Lets tests check which
+/// policy the unlock asks for without a real Face ID prompt.
+protocol DeviceOwnerAuthenticating: AnyObject {
+    func canEvaluatePolicy(_ policy: LAPolicy, error: NSErrorPointer) -> Bool
+    func evaluatePolicy(_ policy: LAPolicy, localizedReason: String) async throws -> Bool
+}
+
+extension LAContext: DeviceOwnerAuthenticating {}
 
 /// Wraps LAContext to expose Face ID / Touch ID availability and prompts.
 final class BiometricAuthManager {
@@ -14,7 +18,15 @@ final class BiometricAuthManager {
 
     static let shared = BiometricAuthManager()
 
-    private init() {}
+    /// Biometry with passcode fallback, so a biometry lockout can still unlock.
+    static let unlockPolicy: LAPolicy = .deviceOwnerAuthentication
+
+    /// A fresh context per prompt (an LAContext that already evaluated keeps its result).
+    private let makeContext: () -> DeviceOwnerAuthenticating
+
+    init(makeContext: @escaping () -> DeviceOwnerAuthenticating = { LAContext() }) {
+        self.makeContext = makeContext
+    }
 
     enum BiometryKind {
         case none
@@ -48,24 +60,18 @@ final class BiometricAuthManager {
         availableBiometry != .none
     }
 
-    /// Prompts the user for Face ID / Touch ID.
-    /// - Returns: `true` if authentication succeeded, `false` on any failure or cancellation.
+    /// Face ID / Touch ID with passcode fallback.
+    /// - Returns: `true` on success, `false` on failure or cancellation.
     @discardableResult
     func authenticate(reason: String) async -> Bool {
-        let context = LAContext()
+        let context = makeContext()
         var error: NSError?
 
-        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
+        guard context.canEvaluatePolicy(Self.unlockPolicy, error: &error) else {
             return false
         }
 
-        return await withCheckedContinuation { continuation in
-            context.evaluatePolicy(
-                .deviceOwnerAuthenticationWithBiometrics,
-                localizedReason: reason
-            ) { success, _ in
-                continuation.resume(returning: success)
-            }
-        }
+        // Cancel, failure and lockout all throw: none of them unlocks.
+        return (try? await context.evaluatePolicy(Self.unlockPolicy, localizedReason: reason)) ?? false
     }
 }

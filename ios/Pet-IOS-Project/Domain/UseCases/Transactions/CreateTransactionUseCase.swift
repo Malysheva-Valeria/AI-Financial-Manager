@@ -1,9 +1,4 @@
-//
-//  CreateTransactionUseCase.swift
-//  Pet-IOS-Project
-//
-//  Use Case: Create Transaction
-//
+// Create transaction use case.
 
 import Foundation
 
@@ -28,6 +23,7 @@ class CreateTransactionUseCase {
         source: TransactionSource,
         category: BudgetCategory,
         description: String?,
+        subcategory: String? = nil,
         transactionDate: Date = Date(),
         idempotencyKey: String? = nil
     ) async throws -> Transaction {
@@ -44,6 +40,7 @@ class CreateTransactionUseCase {
             source: source,
             category: category,
             description: description,
+            subcategory: subcategory,
             transactionDate: transactionDate
         )
 

@@ -1,12 +1,5 @@
-//
-//  PushRegistrationService.swift
-//  Pet-IOS-Project
-//
-//  Asks for notification permission, registers with APNs and keeps the backend's copy of this
-//  device's token in sync. Needs the "Push Notifications" capability (aps-environment
-//  entitlement) enabled in Xcode before iOS will hand out a token; without it registration
-//  fails quietly and the app keeps working.
-//
+// Notification permission, APNs registration and backend token sync.
+// Fails quietly without the Push Notifications capability.
 
 import Foundation
 import UserNotifications
@@ -30,10 +23,7 @@ struct DeviceTokenEndpoint: DeviceTokenAPI {
         )
     }
 
-    /// The language the app UI is actually shown in (per-app language from iOS Settings, or the
-    /// system one if the app has it). Push texts exist in Ukrainian and English only.
-    /// `Locale.preferredLanguages` was the system list, so an English app on a Ukrainian phone
-    /// got Ukrainian pushes.
+    /// Language the app UI is shown in ("uk" or "en").
     static var appLanguage: String {
         (Bundle.main.preferredLocalizations.first ?? "en").lowercased().hasPrefix("uk") ? "uk" : "en"
     }
@@ -85,9 +75,7 @@ final class PushRegistrationService {
         await register(token: token)
     }
 
-    /// iOS restarts the app after its language is changed in Settings. APNs may not hand out a new
-    /// token then, so the stored one is sent again whenever the language differs from the last
-    /// one the backend accepted (also retries a registration that failed earlier).
+    /// Resend the token when the app language changed since the last sync.
     func syncLanguageIfNeeded() async {
         guard let token = defaults.string(forKey: Self.tokenKey),
               defaults.string(forKey: Self.languageKey) != language() else { return }

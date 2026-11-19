@@ -127,7 +127,7 @@ struct TransactionListView: View {
         } message: { tx in
             Text(String(format: "delete_transaction_message_format".localized,
                         tx.displayTitle,
-                        tx.amount.formatted))
+                        Money(amount: tx.spentAmount, currency: tx.amount.currency).formatted))
         }
         .sheet(item: $editing) { tx in
             EditTransactionView(transaction: tx) { updated in

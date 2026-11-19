@@ -1,10 +1,4 @@
-//
-//  StatsEndpoint.swift
-//  Pet-IOS-Project
-//
-//  Spending statistics and budget history (maps to /api/v1/transactions/summary
-//  and GET /api/v1/budgets/)
-//
+// Spending statistics and budget history API.
 
 import Foundation
 

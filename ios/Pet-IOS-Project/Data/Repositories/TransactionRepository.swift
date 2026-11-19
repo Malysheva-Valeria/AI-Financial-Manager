@@ -1,9 +1,4 @@
-//
-//  TransactionRepository.swift
-//  Pet-IOS-Project
-//
-//  Concrete TransactionRepositoryProtocol backed by TransactionEndpoint.
-//
+// TransactionRepositoryProtocol backed by TransactionEndpoint.
 
 import Foundation
 
@@ -21,12 +16,13 @@ class TransactionRepository: TransactionRepositoryProtocol {
         self.endpoint = endpoint
     }
 
-    func fetch(startDate: Date?, endDate: Date?, page: Int, pageSize: Int) async throws -> [Transaction] {
+    func fetch(startDate: Date?, endDate: Date?, category: BudgetCategory?, page: Int, pageSize: Int) async throws -> [Transaction] {
         let response = try await endpoint.getTransactions(
             page: page,
             pageSize: pageSize,
             startDate: startDate,
-            endDate: endDate
+            endDate: endDate,
+            category: category
         )
         // Backend returns field "items" (not "transactions")
         return response.items.compactMap { $0.toDomain() }

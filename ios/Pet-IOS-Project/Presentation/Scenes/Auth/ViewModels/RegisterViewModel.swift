@@ -1,8 +1,3 @@
-//
-//  RegisterViewModel.swift
-//  Pet-IOS-Project
-//
-
 import Foundation
 import Combine
 

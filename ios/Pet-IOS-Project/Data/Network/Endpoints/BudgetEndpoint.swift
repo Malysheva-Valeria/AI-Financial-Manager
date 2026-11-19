@@ -1,9 +1,4 @@
-//
-//  BudgetEndpoint.swift
-//  Pet-IOS-Project
-//
-//  Budget API Endpoints (maps to /api/v1/budgets/*)
-//
+// Budgets API (/api/v1/budgets).
 
 import Foundation
 
@@ -13,9 +8,7 @@ class BudgetEndpoint {
     nonisolated deinit {}
     private let client = APIClient.shared
     
-    /// The API's budget period fields are calendar dates ("2026-10-01"), not instants.
-    /// A UTC datetime for local midnight (e.g. 21:00Z in Kyiv) is rejected with 422,
-    /// so the date is formatted in the user's own calendar.
+    /// Calendar date in the user's calendar, e.g. "2026-10-01".
     private static func calendarDate(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
@@ -63,6 +56,15 @@ class BudgetEndpoint {
         )
     }
     
+    /// PATCH /api/v1/budgets/{id} with the three category limits (they must add up to the income).
+    func updateAllocations(id: String, needs: Decimal, wants: Decimal, savings: Decimal) async throws -> BudgetDTO {
+        try await client.request(
+            "/budgets/\(id)",
+            method: .patch,
+            body: UpdateAllocationsRequest(allocatedNeeds: needs, allocatedWants: wants, allocatedSavings: savings)
+        )
+    }
+
     /// GET /api/v1/budgets/safe-to-spend
     /// Get Safe-to-Spend calculation for today
     func getSafeToSpend() async throws -> SafeToSpendResponse {

@@ -1,9 +1,4 @@
-//
-//  BudgetDTO.swift
-//  Pet-IOS-Project
-//
-//  Budget Data Transfer Objects (matches backend BudgetResponse / SafeToSpendResponse)
-//
+// Budget DTOs.
 
 import Foundation
 
@@ -91,6 +86,20 @@ struct CreateBudgetRequest: Codable {
 
 // MARK: - Update Budget Request
 
+/// PATCH /budgets/{id} with the user's own category limits; the API wants all three together
+/// and their sum equal to the income.
+struct UpdateAllocationsRequest: Codable {
+    let allocatedNeeds: Decimal
+    let allocatedWants: Decimal
+    let allocatedSavings: Decimal
+
+    enum CodingKeys: String, CodingKey {
+        case allocatedNeeds = "allocated_needs"
+        case allocatedWants = "allocated_wants"
+        case allocatedSavings = "allocated_savings"
+    }
+}
+
 struct UpdateBudgetRequest: Codable {
     let monthlyIncome: Decimal
 
@@ -100,18 +109,28 @@ struct UpdateBudgetRequest: Codable {
 }
 
 // MARK: - Safe-to-Spend Response
-// Backend: { "safe_to_spend_daily": 150.0, "currency": "UAH", "days_left": 12, "remaining_wants": 1800.0 }
+// remaining_wants is a deprecated alias of remaining_month.
 
-struct SafeToSpendResponse: Codable {
+struct SafeToSpendResponse: Decodable {
     let safeToSpendDaily: Decimal
     let currency: String
     let daysLeft: Int
-    let remainingWants: Decimal
+    let remainingMonth: Decimal
 
     enum CodingKeys: String, CodingKey {
         case safeToSpendDaily = "safe_to_spend_daily"
         case currency
         case daysLeft = "days_left"
-        case remainingWants = "remaining_wants"
+        case remainingMonth = "remaining_month"
+        case remainingWants = "remaining_wants"   // deprecated alias
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        safeToSpendDaily = try c.decode(Decimal.self, forKey: .safeToSpendDaily)
+        currency = try c.decode(String.self, forKey: .currency)
+        daysLeft = try c.decode(Int.self, forKey: .daysLeft)
+        remainingMonth = try c.decodeIfPresent(Decimal.self, forKey: .remainingMonth)
+            ?? c.decode(Decimal.self, forKey: .remainingWants)
     }
 }

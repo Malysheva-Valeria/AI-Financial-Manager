@@ -1,9 +1,4 @@
-//
-//  BudgetCategory.swift
-//  Pet-IOS-Project
-//
-//  Domain Value Object - Budget Category (50/30/20 Rule)
-//
+// 50/30/20 budget category.
 
 import Foundation
 

@@ -1,9 +1,4 @@
-//
-//  Budget.swift
-//  Pet-IOS-Project
-//
-//  Domain Entity - Budget (matches backend BudgetModel)
-//
+// Budget entity.
 
 import Foundation
 

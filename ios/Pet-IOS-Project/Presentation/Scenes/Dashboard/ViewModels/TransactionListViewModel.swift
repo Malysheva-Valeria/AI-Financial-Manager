@@ -1,8 +1,3 @@
-//
-//  TransactionListViewModel.swift
-//  Pet-IOS-Project
-//
-
 import Foundation
 import Combine
 
@@ -58,11 +53,12 @@ class TransactionListViewModel: ObservableObject {
         guard !searchText.isEmpty else { return byType }
         return byType.filter {
             ($0.description ?? "").localizedCaseInsensitiveContains(searchText) ||
+            ($0.subcategoryName ?? "").localizedCaseInsensitiveContains(searchText) ||
             $0.category.displayName.localizedCaseInsensitiveContains(searchText)
         }
     }
 
-    /// First page (also pull-to-refresh). Used to be a single page of 100: older rows were unreachable.
+    /// First page (also pull-to-refresh).
     func load() async {
         isLoading = allTransactions.isEmpty
         loadError = nil
@@ -78,17 +74,25 @@ class TransactionListViewModel: ObservableObject {
         }
     }
 
-    /// Infinite scroll: called as rows appear; fetches the next page when the last row shows.
+    /// At most this many pages per scroll trigger while looking for rows that match the filter.
+    static let maxPagesPerLoadMore = 10
+
+    /// Infinite scroll; keeps paging until a new visible row appears or the list ends.
     func loadMoreIfNeeded(current transaction: Transaction) async {
-        guard hasMore, !isLoadingMore, transaction.id == allTransactions.last?.id else { return }
+        guard hasMore, !isLoadingMore, transaction.id == filtered.last?.id else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
+        let shownBefore = filtered.count
+        var pagesLoaded = 0
         do {
-            let batch = try await transactionRepository.fetch(startDate: nil, endDate: nil, page: nextPage, pageSize: Self.pageSize)
-            let known = Set(allTransactions.map(\.id))
-            allTransactions += batch.filter { !known.contains($0.id) }   // pages shift if rows were added meanwhile
-            nextPage += 1
-            hasMore = batch.count == Self.pageSize
+            repeat {
+                let batch = try await transactionRepository.fetch(startDate: nil, endDate: nil, page: nextPage, pageSize: Self.pageSize)
+                let known = Set(allTransactions.map(\.id))
+                allTransactions += batch.filter { !known.contains($0.id) }   // pages shift if rows were added meanwhile
+                nextPage += 1
+                pagesLoaded += 1
+                hasMore = batch.count == Self.pageSize
+            } while hasMore && filtered.count == shownBefore && pagesLoaded < Self.maxPagesPerLoadMore
         } catch {
             errorMessage = error.userMessage(fallback: "Could not load transactions".localized)
         }

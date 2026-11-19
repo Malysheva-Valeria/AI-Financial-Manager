@@ -1,8 +1,3 @@
-//
-//  MockTransactionRepository.swift
-//  Pet-IOS-ProjectTests
-//
-
 import Foundation
 @testable import Pet_IOS_Project
 
@@ -18,7 +13,10 @@ final class MockTransactionRepository: TransactionRepositoryProtocol {
     var lastFetchPage: Int?
     var lastFetchPageSize: Int?
 
-    func fetch(startDate: Date?, endDate: Date?, page: Int, pageSize: Int) async throws -> [Transaction] {
+    var lastFetchCategory: BudgetCategory?
+
+    func fetch(startDate: Date?, endDate: Date?, category: BudgetCategory?, page: Int, pageSize: Int) async throws -> [Transaction] {
+        lastFetchCategory = category
         lastFetchStartDate = startDate
         lastFetchEndDate = endDate
         lastFetchPage = page
@@ -36,12 +34,14 @@ final class MockTransactionRepository: TransactionRepositoryProtocol {
     private(set) var fetchedPages: [Int] = []
 
     private(set) var createCalls = 0
+    private(set) var createdSubcategories: [String?] = []
     /// Idempotency key and note of every create attempt, in order.
     private(set) var createdKeysAndNotes: [(key: String?, note: String?)] = []
 
     func create(_ transaction: Transaction, idempotencyKey: String?) async throws -> Transaction {
         createCalls += 1
         createdKeysAndNotes.append((idempotencyKey, transaction.description))
+        createdSubcategories.append(transaction.subcategory)
         if let errorToThrow { throw errorToThrow }
         let created = createdTransaction ?? transaction
         return created

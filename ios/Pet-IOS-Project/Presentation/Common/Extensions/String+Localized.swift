@@ -1,8 +1,3 @@
-//
-//  String+Localized.swift
-//  Pet-IOS-Project
-//
-
 import Foundation
 
 extension String {

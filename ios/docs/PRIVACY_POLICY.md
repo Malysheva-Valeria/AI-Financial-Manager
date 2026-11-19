@@ -23,19 +23,19 @@ This Privacy Policy explains what information AI Financial Manager ("the app", "
 If you enable automatic tracking, you provide a Monobank API token. It is encrypted at rest (AES via Fernet) before being stored, and is only ever used server-side to call Monobank's own API on your behalf. Monobank then reports your transactions to us via webhook, and we store them as described above.
 
 ### AI Advisor
-When you ask the AI Advisor a question, or when a transaction is auto-categorized, we send the following to Google's Gemini API:
+When you ask the AI Advisor a question, or when a transaction is auto-categorized, the following is processed by an AI model that runs on our own server (no third-party AI provider receives it):
 - For categorization: the transaction's description and amount.
 - For advice and plan editing: the message you type, plus a summary of your plan — your monthly income, the names and amounts of your obligations and goals, your daily allowance and remaining budget, averages of your income/spending over recent months, cash totals, and your few largest everyday expense descriptions. We never send your full transaction list, your email address, or your name.
 - The advisor can record things you tell it (for example an obligation, a goal, or a cash purchase). We validate every change before saving it; the advisor never calculates your budget — all numbers are computed by our servers.
-Without a Gemini key configured by the operator, the advisor falls back to built-in rules and nothing is sent to Google.
+If the model is unavailable, the advisor falls back to built-in rules.
 
-Gemini responses are cached temporarily (up to 30 days) to avoid redundant requests.
+Transaction categories suggested by the model are cached temporarily (up to 30 days) to avoid redundant processing.
 
 ### Push notifications (optional)
-If you allow notifications, the app sends your device's push token and interface language (Ukrainian/English) to our server, which uses Apple's Push Notification service to alert you when you are close to your monthly budget limit, when you pass a goal milestone, or after a large expense. The notification text includes amounts from your own plan. You can switch notifications off in iOS Settings; signing out removes the device token from our server.
+If you allow notifications, the app sends your device's push token and interface language (Ukrainian/English) to our server, which uses Apple's Push Notification service to alert you when you are close to your monthly budget limit, when you pass a goal milestone, or after a large expense. The notification text includes amounts from your own plan. You can switch notifications off in iOS Settings; signing out removes the device token from our server (if your session has already expired, the token is replaced as soon as anyone signs in on the device).
 
 ### Home Screen widget (optional)
-If you add the widget, the app stores your daily allowance, days left, remaining budget and your nearest goal's name and progress in an App Group container on your device so the widget can display them. This stays on your device and is deleted when you sign out or delete your account.
+If you add the widget, the app stores your daily allowance, days left, remaining budget and your nearest goal's name and progress in an App Group container on your device so the widget can display them. This stays on your device and is deleted when you sign out or delete your account. On the Lock Screen the amounts are hidden while the device is locked, and a figure from an earlier day is not shown as today's.
 
 ### Biometric authentication (optional)
 If you enable Face ID / Touch ID app-lock, biometric verification happens entirely on your device via Apple's LocalAuthentication framework. We never receive, see, or store any biometric data — only a yes/no "unlocked" result stays on your device.
@@ -64,8 +64,6 @@ We do not sell your data, and we do not use it for advertising.
 | Recipient | What they receive | Why |
 |---|---|---|
 | Monobank | Your API token (to call their API on your behalf) | To fetch your transactions, if you enable auto-sync |
-| Google (Gemini API) | Transaction description/amount, your advisor questions, aggregated budget numbers | To categorize transactions and generate financial advice |
-| Google (Gemini API) — plan context | Plan summary and goal/obligation names described in section 1 | To answer questions and edit your plan from conversation |
 | Apple (Push Notification service) | Device push token, notification text | To deliver notifications you opted into |
 | Sentry (if enabled by the operator) | Error/crash diagnostics only | To fix bugs |
 

@@ -11,6 +11,8 @@ import SwiftUI
 struct SnapshotEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot?
+    /// The snapshot is from an earlier day: its "today" figure is no longer true.
+    var isOutdated: Bool = false
 }
 
 struct SnapshotProvider: TimelineProvider {
@@ -23,10 +25,17 @@ struct SnapshotProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
-        let entry = SnapshotEntry(date: Date(), snapshot: WidgetSnapshotStore.load())
+        let now = Date()
+        let snapshot = WidgetSnapshotStore.load()
+        var entries = [SnapshotEntry(date: now, snapshot: snapshot,
+                                     isOutdated: snapshot.map { !$0.isCurrent(at: now) } ?? false)]
+        // At (Kyiv) midnight yesterday's daily figure stops being true even if nothing reloads us.
+        if let snapshot, snapshot.isCurrent(at: now) {
+            entries.append(SnapshotEntry(date: snapshot.expiresAt(), snapshot: snapshot, isOutdated: true))
+        }
         // The app pushes fresh data and reloads timelines itself; this is only a safety refresh.
-        let next = Calendar.current.date(byAdding: .minute, value: 30, to: Date()) ?? Date().addingTimeInterval(1800)
-        completion(Timeline(entries: [entry], policy: .after(next)))
+        let next = Calendar.current.date(byAdding: .minute, value: 30, to: now) ?? now.addingTimeInterval(1800)
+        completion(Timeline(entries: entries, policy: .after(next)))
     }
 }
 
@@ -35,7 +44,7 @@ struct FinanceWidgetEntryView: View {
     let entry: SnapshotEntry
 
     private var amountText: String {
-        guard let s = entry.snapshot else { return "—" }
+        guard let s = entry.snapshot, !entry.isOutdated else { return "—" }
         return Self.money(s.dailyAllowance, s.currency)
     }
 
@@ -53,12 +62,13 @@ struct FinanceWidgetEntryView: View {
         switch family {
         case .accessoryCircular:
             VStack(spacing: 0) {
-                Text(amountText).font(.headline).minimumScaleFactor(0.5)
+                // Lock Screen: redacted while the device is locked.
+                Text(amountText).font(.headline).minimumScaleFactor(0.5).privacySensitive()
             }
         case .accessoryRectangular:
             VStack(alignment: .leading) {
                 Text("Safe to spend today").font(.caption2)
-                Text(amountText).font(.headline)
+                Text(amountText).font(.headline).privacySensitive()
             }
         case .systemMedium:
             medium
@@ -69,7 +79,13 @@ struct FinanceWidgetEntryView: View {
 
     @ViewBuilder
     private var small: some View {
-        if let s = entry.snapshot {
+        if entry.snapshot != nil, entry.isOutdated {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Safe to spend today").font(.caption).foregroundStyle(.secondary)
+                Text("No up-to-date figures. Open the app to refresh.").font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else if let s = entry.snapshot {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Safe to spend today").font(.caption).foregroundStyle(.secondary)
                 Text(amountText).font(.system(size: 34, weight: .bold, design: .rounded))
@@ -86,7 +102,7 @@ struct FinanceWidgetEntryView: View {
 
     @ViewBuilder
     private var medium: some View {
-        if let s = entry.snapshot {
+        if let s = entry.snapshot, !entry.isOutdated {
             HStack(alignment: .top, spacing: 16) {
                 small
                 VStack(alignment: .leading, spacing: 6) {

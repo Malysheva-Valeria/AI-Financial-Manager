@@ -132,7 +132,7 @@
 "Not recommended" = "Not recommended";
 "This fits within today's safe-to-spend limit." = "This fits within today's safe-to-spend limit.";
 "It fits this month's budget but lowers your daily limit." = "It fits this month's budget but lowers your daily limit.";
-"This is more than your remaining 'wants' budget for the month." = "This is more than your remaining 'wants' budget for the month.";
+"This is more than you have left for the month after bills and goals." = "This is more than you have left for the month after bills and goals.";
 "Daily limit now" = "Daily limit now";
 "Daily limit after" = "Daily limit after";
 "Days left" = "Days left";
@@ -302,10 +302,65 @@
 /* Run 4 */
 "The date cannot be in the future." = "The date cannot be in the future.";
 "Could not load statistics." = "Could not load statistics.";
-"The server didn't answer in time. The transaction may already be saved — save again, it won't be duplicated." = "The server didn't answer in time. The transaction may already be saved — save again, it won't be duplicated.";
+"The server didn't answer in time. The transaction may already be saved. Save again without changes and it won't be duplicated; if you change something, check the list for the earlier entry." = "The server didn't answer in time. The transaction may already be saved. Save again without changes and it won't be duplicated; if you change something, check the list for the earlier entry.";
 "Log in with password" = "Log in with password";
 "After bills and goals" = "After bills and goal contributions";
 "Left for the month after" = "Left for the month after";
 "Confirm with %@ to turn on the lock" = "Confirm with %@ to turn on the lock";
 "%@ check failed. The lock stays off." = "%@ check failed. The lock stays off.";
 "Send message" = "Send message";
+
+/* Run 7 */
+"Advisor tone" = "Advisor tone";
+"Accountant" = "Accountant";
+"Buddy" = "Buddy";
+"How the advisor talks to you. Verdicts and numbers stay the same." = "How the advisor talks to you. Verdicts and numbers stay the same.";
+"Couldn't save the advisor tone: %@" = "Couldn't save the advisor tone: %@";
+"Subcategory" = "Subcategory";
+"None" = "None";
+
+/* Run 9 */
+"Change monthly income" = "Change monthly income";
+"The 50/30/20 split is recalculated automatically." = "The 50/30/20 split is recalculated automatically.";
+"Income is too large" = "Income is too large";
+"Income must be greater than zero" = "Income must be greater than zero";
+"Enter a positive amount with up to 2 decimals" = "Enter a positive amount with up to 2 decimals";
+"Couldn't save the income. Please try again." = "Couldn't save the income. Please try again.";
+"Check the amount and try again." = "Check the amount and try again.";
+"What can I ask?" = "What can I ask?";
+"Try:" = "Try:";
+"Puts this text into the message field" = "Puts this text into the message field";
+"Change monthly budget to …" = "Change monthly budget to …";
+"Change monthly budget to %@" = "Change monthly budget to %@";
+"Add a bill …" = "Add payment …";
+"Add a bill %@" = "Add payment %@";
+"Add a goal …" = "Add goal …";
+"Add a goal %@" = "Add goal %@";
+"Paid in cash …" = "Paid cash …";
+"Paid in cash %@" = "Paid cash %@";
+"Can I buy … for … UAH?" = "Can I buy … for … UAH?";
+"Can I buy something for %@" = "Can I buy something for %@";
+
+/* Run 10 */
+"No spending in this category yet" = "No spending in this category yet";
+"of_budget_format" = "of %@";
+
+/* Run 11 */
+"Categories" = "Categories";
+"Edit limits" = "Edit limits";
+"Category limits" = "Category limits";
+"limits_total_format" = "Total: %@ of %@";
+"left_to_allocate_format" = "Left to allocate: %@";
+"over_allocated_format" = "Too much by %@";
+"Fully allocated" = "Fully allocated";
+"Each limit: 0 or more, up to 2 decimals." = "Each limit: 0 or more, up to 2 decimals.";
+"Reset to 50/30/20" = "Reset to 50/30/20";
+"Couldn't save the limits. Please try again." = "Couldn't save the limits. Please try again.";
+"The limits must add up to the monthly income." = "The limits must add up to the monthly income.";
+"A limit can't be negative." = "A limit can't be negative.";
+"Use at most 2 decimals." = "Use at most 2 decimals.";
+"One of the limits is too large." = "One of the limits is too large.";
+"Fill in all three limits." = "Fill in all three limits.";
+"Check the limits and try again." = "Check the limits and try again.";
+"Your limits keep their current shares of the income." = "Your limits keep their current shares of the income.";
+"Couldn't schedule the reminder. Please try again." = "Couldn't schedule the reminder. Please try again.";

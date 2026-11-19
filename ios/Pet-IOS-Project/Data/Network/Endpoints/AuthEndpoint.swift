@@ -1,9 +1,4 @@
-//
-//  AuthEndpoint.swift
-//  Pet-IOS-Project
-//
-//  Auth API Endpoints (maps to /api/v1/auth/*)
-//
+// Auth API (/api/v1/auth).
 
 import Foundation
 
@@ -42,6 +37,18 @@ class AuthEndpoint {
             "/auth/refresh",
             method: .post,
             body: request,
+            requiresAuth: false
+        )
+    }
+
+    /// POST /api/v1/auth/logout — revokes this device's refresh token on the server (204, safe to
+    /// repeat). Not authenticated: it only needs the refresh token itself.
+    func logout(refreshToken: String) async throws {
+        struct Empty: Codable {}
+        let _: Empty = try await client.request(
+            "/auth/logout",
+            method: .post,
+            body: RefreshTokenRequest(refreshToken: refreshToken),
             requiresAuth: false
         )
     }

@@ -1,10 +1,4 @@
-//
-//  StorageServiceProtocol.swift
-//  Pet-IOS-Project
-//
-//  Abstracts secure token storage so callers don't depend on the concrete
-//  KeychainManager singleton directly.
-//
+// Secure token storage abstraction.
 
 import Foundation
 

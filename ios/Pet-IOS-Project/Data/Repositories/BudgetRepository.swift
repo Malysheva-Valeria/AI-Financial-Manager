@@ -1,9 +1,4 @@
-//
-//  BudgetRepository.swift
-//  Pet-IOS-Project
-//
-//  Concrete BudgetRepositoryProtocol backed by BudgetEndpoint.
-//
+// BudgetRepositoryProtocol backed by BudgetEndpoint.
 
 import Foundation
 
@@ -41,12 +36,28 @@ class BudgetRepository: BudgetRepositoryProtocol {
         return budget
     }
 
+    func updateIncome(budgetId: String, monthlyIncome: Money) async throws -> Budget {
+        let dto = try await endpoint.updateBudget(id: budgetId, newIncome: monthlyIncome)
+        guard let budget = dto.toDomain() else {
+            throw NetworkError.decodingError(NSError(domain: "BudgetRepository", code: 0))
+        }
+        return budget
+    }
+
+    func updateAllocations(budgetId: String, needs: Decimal, wants: Decimal, savings: Decimal) async throws -> Budget {
+        let dto = try await endpoint.updateAllocations(id: budgetId, needs: needs, wants: wants, savings: savings)
+        guard let budget = dto.toDomain() else {
+            throw NetworkError.decodingError(NSError(domain: "BudgetRepository", code: 0))
+        }
+        return budget
+    }
+
     func getSafeToSpend() async throws -> SafeToSpendDetails {
         let response = try await endpoint.getSafeToSpend()
         return SafeToSpendDetails(
             dailyAmount: Money(amount: response.safeToSpendDaily, currency: response.currency),
             daysLeft: response.daysLeft,
-            remainingBudget: Money(amount: response.remainingWants, currency: response.currency)
+            remainingBudget: Money(amount: response.remainingMonth, currency: response.currency)
         )
     }
 }

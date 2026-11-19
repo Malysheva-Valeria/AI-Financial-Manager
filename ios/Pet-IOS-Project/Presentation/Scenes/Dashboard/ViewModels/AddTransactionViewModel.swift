@@ -1,9 +1,4 @@
-//
-//  AddTransactionViewModel.swift
-//  Pet-IOS-Project
-//
-//  ViewModel for Add Transaction Screen
-//
+// Add transaction view model.
 
 import Foundation
 import Combine
@@ -29,10 +24,11 @@ class AddTransactionViewModel: ObservableObject {
 
     private let createTransactionUseCase: CreateTransactionUseCase
 
-    /// One key per open form: every attempt to save this transaction (button again, retry after a
-    /// timeout or lost connection, the client's automatic retry) sends it, so the API stores it
-    /// once. A new form gets a new key. 36 characters of [0-9A-F-], within the API's 8–64 rule.
-    let idempotencyKey = UUID().uuidString
+    /// One idempotency key per transaction being saved; a new form gets a new key.
+    private(set) var idempotencyKey = UUID().uuidString
+
+    /// Changed input gets a fresh key, since the API ignores bodies of repeated keys.
+    private var lastAttemptFingerprint: String?
 
     /// Injected for tests (see TransactionListViewModel.notifications).
     private let notifications: NotificationCenter
@@ -68,8 +64,7 @@ class AddTransactionViewModel: ObservableObject {
         Money.parseUserAmount(amount)
     }
 
-    /// What the user typed, or nil. The category name is no longer written into the note: the API
-    /// accepts an empty one now, and lists show the category when there is no note.
+    /// Note entered by the user, or nil.
     var noteToSend: String? {
         let note = description.trimmingCharacters(in: .whitespacesAndNewlines)
         return note.isEmpty ? nil : note
@@ -98,6 +93,12 @@ class AddTransactionViewModel: ObservableObject {
         isLoading = true
         errorMessage = nil
 
+        let fingerprint = attemptFingerprint(amount: amountValue)
+        if let previous = lastAttemptFingerprint, previous != fingerprint {
+            idempotencyKey = UUID().uuidString
+        }
+        lastAttemptFingerprint = fingerprint
+
         do {
             let money = Money(amount: amountValue, currency: "UAH")
             _ = try await createTransactionUseCase.execute(
@@ -106,20 +107,28 @@ class AddTransactionViewModel: ObservableObject {
                 source: selectedSource,
                 category: selectedCategory.budgetCategory,
                 description: noteToSend,
+                subcategory: selectedCategory.key,
                 transactionDate: transactionDate,
                 idempotencyKey: idempotencyKey
             )
             isSaved = true
             notifications.post(name: .transactionsDidChange, object: nil)
         } catch NetworkError.timeout {
-            // The request may have been stored and only the answer lost. Saving again sends the
-            // same key, so the API returns that record instead of creating a second one.
-            errorMessage = "The server didn't answer in time. The transaction may already be saved — save again, it won't be duplicated.".localized
+            // Timeout: the transaction may already be saved; resaving reuses the key.
+            errorMessage = "The server didn't answer in time. The transaction may already be saved. Save again without changes and it won't be duplicated; if you change something, check the list for the earlier entry.".localized
             isLoading = false
         } catch {
             errorMessage = error.localizedDescription
             isLoading = false
         }
+    }
+
+    /// Everything the request carries that the user can change (the day, not the time of day).
+    private func attemptFingerprint(amount: Decimal) -> String {
+        let day = Calendar.current.dateComponents([.year, .month, .day], from: transactionDate)
+        return [selectedType.rawValue, "\(amount)", selectedSource.rawValue, selectedCategory.key,
+                noteToSend ?? "", "\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)"]
+            .joined(separator: "|")
     }
 
     func updateType(_ type: TransactionType) {
@@ -135,4 +144,7 @@ extension Notification.Name {
     /// Posted after a transaction is created, edited or deleted, so screens that
     /// loaded their data once (Dashboard, Budget) can reload it.
     static let transactionsDidChange = Notification.Name("transactionsDidChange")
+    /// Posted after the budget or plan changed (income edited on the Budget tab, or the advisor
+    /// chat changed income, a bill, a goal or logged cash): screens showing those figures reload.
+    static let budgetDidChange = Notification.Name("budgetDidChange")
 }

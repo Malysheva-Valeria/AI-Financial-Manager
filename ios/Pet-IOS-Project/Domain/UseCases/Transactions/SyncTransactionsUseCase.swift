@@ -1,7 +1,3 @@
-//
-//  SyncTransactionsUseCase.swift
-//  Pet-IOS-Project
-
 import Foundation
 
 class SyncTransactionsUseCase {

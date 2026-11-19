@@ -1,10 +1,4 @@
-//
-//  NetworkServiceProtocol.swift
-//  Pet-IOS-Project
-//
-//  Abstracts the generic HTTP client so repositories/services depend on
-//  a protocol rather than the concrete APIClient singleton.
-//
+// HTTP client abstraction.
 
 import Foundation
 

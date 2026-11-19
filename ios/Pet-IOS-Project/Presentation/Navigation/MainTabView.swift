@@ -125,9 +125,12 @@ struct MainTabView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
-            // A hardware keyboard reports only a short accessory strip: keep the bar then.
+            // With a hardware keyboard iOS still reports a tall frame, but placed below the
+            // screen (only a short strip shows): count only the part that is on screen.
             let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect ?? .zero
-            keyboardVisible = frame.height > 100
+            let screenHeight = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?
+                .screen.bounds.height ?? frame.maxY
+            keyboardVisible = screenHeight - frame.minY > 100
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             keyboardVisible = false

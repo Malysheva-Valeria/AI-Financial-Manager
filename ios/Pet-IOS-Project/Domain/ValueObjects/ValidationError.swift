@@ -1,8 +1,3 @@
-//
-//  ValidationError.swift
-//  Pet-IOS-Project
-//
-
 import Foundation
 
 enum ValidationError: LocalizedError {

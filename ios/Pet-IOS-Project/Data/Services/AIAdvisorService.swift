@@ -1,10 +1,4 @@
-//
-//  AIAdvisorService.swift
-//  Pet-IOS-Project
-//
-//  Concrete AIAdvisorProtocol backed by AdvisorEndpoint — converts DTOs to
-//  Domain-level types so UseCases never see network shapes.
-//
+// AIAdvisorProtocol backed by AdvisorEndpoint.
 
 import Foundation
 
@@ -27,7 +21,8 @@ class AIAdvisorService: AIAdvisorProtocol {
     func getAdvice(question: String) async throws -> AIAdviceResponse {
         do {
             let response = try await endpoint.planChat(message: question)
-            return AIAdviceResponse(advice: response.reply, plan: response.plan.toDomain())
+            return AIAdviceResponse(advice: response.reply, plan: response.plan.toDomain(),
+                                    changedData: !(response.applied ?? []).isEmpty)
         } catch NetworkError.httpError(404, _) {
             let response = try await endpoint.getAdvice(question: question)
             return AIAdviceResponse(advice: response.advice)
@@ -66,14 +61,15 @@ class AIAdvisorService: AIAdvisorProtocol {
     }
 
     func validatePurchase(amount: Decimal) async throws -> PurchaseCheck {
-        let r = try await endpoint.validatePurchase(amount: amount)
+        let r = try await endpoint.validatePurchase(amount: amount, language: DeviceTokenEndpoint.appLanguage)
         return PurchaseCheck(
             verdict: PurchaseVerdict(rawValue: r.verdict) ?? .caution,
             amount: Money(amount: r.amount, currency: r.currency),
-            remainingWantsAfter: Money(amount: r.remainingWantsAfter, currency: r.currency),
+            remainingMonthAfter: Money(amount: r.remainingMonthAfter, currency: r.currency),
             dailyBefore: Money(amount: r.safeToSpendDailyBefore, currency: r.currency),
             dailyAfter: Money(amount: r.safeToSpendDailyAfter, currency: r.currency),
-            daysLeft: r.daysLeft
+            daysLeft: r.daysLeft,
+            comment: r.comment.trimmingCharacters(in: .whitespacesAndNewlines)
         )
     }
 }

@@ -1,15 +1,6 @@
 #!/usr/bin/env python3
-"""Localization check for the app and the widget (uk + en).
-
-Fails (exit 1) when:
-  * a string used in code (Text("..."), Button("..."), "...".localized, ...) has no key in
-    uk or en Localizable.strings;
-  * a user-facing assignment (errorMessage = "...") is not localized;
-  * uk and en files do not have the same set of keys;
-  * a uk value is still English (Latin letters only, same as the key).
-
-Usage:  python3 scripts/check_localization.py
-"""
+"""Localization check for the app and widget (uk + en).
+Usage: python3 scripts/check_localization.py"""
 import glob
 import os
 import re

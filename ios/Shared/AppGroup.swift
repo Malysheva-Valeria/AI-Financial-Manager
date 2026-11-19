@@ -1,9 +1,4 @@
-//
-//  AppGroup.swift
-//  Pet-IOS-Project
-//
-//  Shared between the app and the widget extension.
-//
+// Shared between the app and the widget extension.
 
 import Foundation
 

@@ -1,8 +1,3 @@
-//
-//  DashboardViewModel.swift
-//  Pet-IOS-Project
-//
-
 import Foundation
 import Combine
 
@@ -13,7 +8,7 @@ class DashboardViewModel: ObservableObject {
     nonisolated deinit {}
     @Published var safeToSpend: Money = Money.zero()
     @Published var daysLeft: Int = 0
-    /// Left for the rest of the month after bills and goals (API: remaining_pool / remaining_wants).
+    /// Left for the rest of the month after bills and goals (API: remaining_pool / remaining_month).
     @Published private(set) var remainingThisMonth: Money?
     @Published var transactions: [Transaction] = []
     @Published var currentBudget: Budget?
@@ -22,8 +17,7 @@ class DashboardViewModel: ObservableObject {
     @Published var syncMessage: String?
     @Published var errorMessage: String?
     @Published var hasBudget: Bool = true
-    /// The last load of that part failed: show the error banner, not "no budget" / "no
-    /// transactions" (a 429 right after creating a budget used to say there was none).
+    /// Last load failed: show an error instead of an empty state.
     @Published private(set) var budgetLoadFailed = false
     @Published private(set) var transactionsLoadFailed = false
     /// False until the first load finishes: the screen shows placeholders instead of
@@ -40,6 +34,17 @@ class DashboardViewModel: ObservableObject {
     var planProvider: AIAdvisorProtocol?
     /// Source of the tracking mode; nil in unit tests (sync stays hidden).
     var userProvider: UserRepositoryProtocol?
+    /// Where the widget snapshot goes. Tests replace these so a run does not overwrite the real
+    /// widget of the app that hosts the unit tests.
+    var publishWidget: (WidgetSnapshot) -> Void = { WidgetSnapshotStore.publish($0) }
+    var clearWidget: () -> Void = { WidgetSnapshotStore.clear() }
+    /// Injectable clock for the foreground reload throttle.
+    var now: () -> Date = { Date() }
+
+    /// When the last full load finished (nil until the first one).
+    private(set) var lastLoadedAt: Date?
+    /// Back in the foreground: reload at most this often (or right away on a new Kyiv day).
+    static let foregroundReloadInterval: TimeInterval = 60
 
     private let getSafeToSpendUseCase: GetSafeToSpendUseCase
     private let fetchTransactionsUseCase: FetchTransactionsUseCase
@@ -81,13 +86,20 @@ class DashboardViewModel: ObservableObject {
 
         isLoading = false
         hasLoaded = true
+        lastLoadedAt = now()
     }
 
-    /// One "per day" figure for the whole app: `/plan/` daily_allowance — what the Plan screen,
-    /// the Advisor header and the widget show (money left after bills and goal contributions,
-    /// divided by the days left). `/budgets/safe-to-spend` returns the same number and is only
-    /// the fallback if the plan call fails. It used to be used whenever no bill or goal existed,
-    /// and then showed a different (wants-only) figure than the Plan screen.
+    /// Reload when the scene becomes active after a while or on a new day.
+    func reloadIfStale() async {
+        guard !isLoading, let last = lastLoadedAt else { return }   // the first load runs from .task
+        let current = now()
+        let newDay = !WidgetSnapshot.serverCalendar.isDate(last, inSameDayAs: current)
+        let elapsed = current.timeIntervalSince(last)
+        guard newDay || elapsed >= Self.foregroundReloadInterval || elapsed < 0 else { return }
+        await loadDashboard()
+    }
+
+    /// Daily figure from /plan/; /budgets/safe-to-spend is the fallback.
     private func loadSafeToSpend() async {
         if let planProvider {
             do {
@@ -101,8 +113,7 @@ class DashboardViewModel: ObservableObject {
             } catch NetworkError.httpError(404, _) {
                 // No budget covering today: decided by loadCurrentBudget.
                 usesPlan = false
-                safeToSpend = Money.zero()
-                daysLeft = 0
+                showNoBudget()
                 return
             } catch {
                 // Try the same figure from the budget endpoint below.
@@ -114,9 +125,8 @@ class DashboardViewModel: ObservableObject {
             show(daily: details.dailyAmount, daysLeft: details.daysLeft,
                  remaining: details.remainingBudget.amount, goalName: nil, goalProgress: nil)
         } catch NetworkError.httpError(404, _) {
-            // No budget: decided by loadCurrentBudget only (both used to race on hasBudget).
-            safeToSpend = Money.zero()
-            daysLeft = 0
+            // No budget is decided by loadCurrentBudget only.
+            showNoBudget()
         } catch {
             errorMessage = error.userMessage(fallback: "Couldn't load safe-to-spend. Please try again.".localized)
         }
@@ -126,7 +136,7 @@ class DashboardViewModel: ObservableObject {
         safeToSpend = daily
         self.daysLeft = daysLeft
         remainingThisMonth = Money(amount: remaining, currency: daily.currency)
-        WidgetSnapshotStore.publish(WidgetSnapshot(
+        publishWidget(WidgetSnapshot(
             dailyAllowance: NSDecimalNumber(decimal: daily.amount).doubleValue,
             currency: daily.currency,
             daysLeft: daysLeft,
@@ -135,6 +145,14 @@ class DashboardViewModel: ObservableObject {
             goalProgress: goalProgress,
             updatedAt: Date()
         ))
+    }
+
+    /// No budget covers today: clear the figures here and in the widget.
+    private func showNoBudget() {
+        safeToSpend = Money.zero()
+        daysLeft = 0
+        remainingThisMonth = nil
+        clearWidget()
     }
 
     private func loadCurrentBudget() async {

@@ -1,10 +1,4 @@
-//
-//  AuthServiceProtocol.swift
-//  Pet-IOS-Project
-//
-//  Abstracts login/register/refresh so ViewModels don't depend on the
-//  concrete AuthEndpoint directly.
-//
+// Auth service abstraction.
 
 import Foundation
 

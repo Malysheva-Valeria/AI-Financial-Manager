@@ -1,11 +1,6 @@
-//
-//  Production.xcconfig
-//  Pet-IOS-Project
-//
-//  Release-configuration build settings. Keeps environment-specific
-//  values (like the production API URL) out of versioned Swift source.
-//
+// Release settings. Set API_BASE_URL to the deployed HTTPS backend before archiving,
+// e.g. API_BASE_URL = https:/$()/api.<your-domain>/api/v1
 
 // "//" inside a value starts a comment in xcconfig, so the scheme
-// separator below is split with an empty $() to avoid that.
-API_BASE_URL = https:/$()/api.financemanager.com/api/v1
+// separator is split with an empty $() — keep that when filling it in.
+API_BASE_URL =

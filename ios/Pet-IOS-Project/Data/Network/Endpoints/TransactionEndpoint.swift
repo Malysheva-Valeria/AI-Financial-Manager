@@ -1,14 +1,11 @@
-//
-//  TransactionEndpoint.swift
-//  Pet-IOS-Project
-//
-//  Transaction API Endpoints (maps to /api/v1/transactions/*)
-//
+// Transactions API (/api/v1/transactions).
 
 import Foundation
 
 protocol TransactionEndpointProtocol {
-    func getTransactions(page: Int, pageSize: Int, startDate: Date?, endDate: Date?) async throws -> TransactionListResponse
+    /// `category`: only this 50/30/20 group (NEEDS / WANTS / SAVINGS); nil for all.
+    func getTransactions(page: Int, pageSize: Int, startDate: Date?, endDate: Date?,
+                         category: BudgetCategory?) async throws -> TransactionListResponse
     /// `idempotencyKey`: the same key for every attempt to save one transaction (see AddTransactionViewModel).
     func createTransaction(_ transaction: Transaction, idempotencyKey: String?) async throws -> TransactionDTO
     func getTransaction(id: String) async throws -> TransactionDTO
@@ -27,11 +24,9 @@ class TransactionEndpoint: TransactionEndpointProtocol {
         self.client = client
     }
 
-    /// `start_date` / `end_date` are calendar days (YYYY-MM-DD, both inclusive) in the user's
-    /// calendar. ISO8601DateFormatter wrote a UTC instant ("2026-09-30T21:00:00Z" for 1 October
-    /// in Kyiv), which the API rejected and which named the wrong day anyway.
+    /// Dates are inclusive calendar days (YYYY-MM-DD) in the user's calendar.
     static func listPath(page: Int, pageSize: Int, startDate: Date?, endDate: Date?,
-                         calendar: Calendar = .current) -> String {
+                         category: BudgetCategory? = nil, calendar: Calendar = .current) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -40,6 +35,7 @@ class TransactionEndpoint: TransactionEndpointProtocol {
         var path = "/transactions/?page=\(page)&per_page=\(pageSize)"
         if let startDate { path += "&start_date=\(formatter.string(from: startDate))" }
         if let endDate { path += "&end_date=\(formatter.string(from: endDate))" }
+        if let category { path += "&category=\(category.rawValue)" }
         return path
     }
 
@@ -48,9 +44,11 @@ class TransactionEndpoint: TransactionEndpointProtocol {
         page: Int = 1,
         pageSize: Int = 50,
         startDate: Date? = nil,
-        endDate: Date? = nil
+        endDate: Date? = nil,
+        category: BudgetCategory? = nil
     ) async throws -> TransactionListResponse {
-        let endpoint = Self.listPath(page: page, pageSize: pageSize, startDate: startDate, endDate: endDate)
+        let endpoint = Self.listPath(page: page, pageSize: pageSize, startDate: startDate, endDate: endDate,
+                                     category: category)
         return try await client.request(endpoint)
     }
     
@@ -76,7 +74,7 @@ class TransactionEndpoint: TransactionEndpointProtocol {
         return try await client.request(
             "/transactions/\(transaction.id)",
             method: .put,
-            body: CreateTransactionRequest.from(transaction: transaction)
+            body: CreateTransactionRequest.from(transaction: transaction, forUpdate: true)
         )
     }
 

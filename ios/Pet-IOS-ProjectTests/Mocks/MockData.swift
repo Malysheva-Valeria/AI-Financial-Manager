@@ -1,9 +1,4 @@
-//
-//  MockData.swift
-//  Pet-IOS-ProjectTests
-//
-//  Shared fixture builders for tests.
-//
+// Shared test fixtures.
 
 import Foundation
 @testable import Pet_IOS_Project
@@ -17,7 +12,8 @@ enum MockData {
         currency: String = "UAH",
         source: TransactionSource = .manual,
         category: BudgetCategory = .wants,
-        description: String? = "Coffee"
+        description: String? = "Coffee",
+        subcategory: String? = nil
     ) -> Transaction {
         Transaction(
             id: id,
@@ -26,7 +22,8 @@ enum MockData {
             amount: Money(amount: amount, currency: currency),
             source: source,
             category: category,
-            description: description
+            description: description,
+            subcategory: subcategory
         )
     }
 
@@ -39,6 +36,7 @@ enum MockData {
         source: String = "MANUAL",
         category: String = "WANTS",
         description: String? = "Coffee",
+        subcategory: String? = nil,
         transactionDate: String = "2026-01-15T00:00:00Z",
         isAiCategorized: Bool = false
     ) -> TransactionDTO {
@@ -51,6 +49,7 @@ enum MockData {
             source: source,
             category: category,
             description: description,
+            subcategory: subcategory,
             transactionDate: transactionDate,
             monobankTransactionId: nil,
             isDeleted: false,

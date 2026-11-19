@@ -80,6 +80,29 @@ struct SettingsView: View {
                         }
                         
                         // Notifications
+                        // Advisor tone
+                        SettingsSection(title: "Advisor") {
+                            Picker("Advisor tone".localized, selection: Binding(
+                                get: { viewModel.advisorTone },
+                                set: { tone in Task { await viewModel.setAdvisorTone(tone) } }
+                            )) {
+                                ForEach(AdvisorTone.allCases) { tone in
+                                    Text(tone.title).tag(tone)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .disabled(!viewModel.profileLoaded || viewModel.isSavingTone)
+                            .accessibilityLabel("Advisor tone".localized)
+                            Text("How the advisor talks to you. Verdicts and numbers stay the same.".localized)
+                                .font(.caption)
+                                .foregroundColor(.appTextSecondary)
+                            if let toneError = viewModel.toneError {
+                                Text(toneError)
+                                    .font(.caption)
+                                    .foregroundColor(.appError)
+                            }
+                        }
+
                         SettingsSection(title: "Notifications") {
                             Toggle("Cash Reminder", isOn: Binding(
                                 get: { viewModel.cashReminder },

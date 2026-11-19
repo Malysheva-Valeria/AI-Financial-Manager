@@ -4,12 +4,22 @@ SCHEME = "Pet-IOS-Project"
 PROJECT = "Pet-IOS-Project.xcodeproj"
 
 platform :ios do
+  desc "Fail early when Production.xcconfig has no https API_BASE_URL"
+  private_lane :check_release_api_url do
+    xcconfig = "../Configuration/Production.xcconfig"   # lanes run inside ./fastlane
+    line = File.readlines(xcconfig).map(&:strip).find { |l| l.start_with?("API_BASE_URL") }
+    value = line.to_s.split("=", 2)[1].to_s.strip.gsub("$()", "")
+    unless value.match?(%r{\Ahttps://[^/\s]+})
+      UI.user_error!("API_BASE_URL in Configuration/Production.xcconfig must be https://<your-domain>/api/v1 (now: '#{value}')")
+    end
+  end
+
   desc "Run the unit test suite (single simulator, no parallelism — this project has seen flaky crashes under parallel test execution)"
   lane :test do
     run_tests(
       project: PROJECT,
       scheme: SCHEME,
-      devices: ["iPhone 16"],
+      devices: ["iPhone 17"],   # needs an iOS 26.2+ simulator runtime (Xcode 26.2+)
       parallel_testing: false,
       only_testing: ["Pet-IOS-ProjectTests"]
     )
@@ -36,6 +46,7 @@ platform :ios do
         not configured yet — see fastlane docs) before this lane can
         actually archive and export a signed .ipa."
   lane :beta do
+    check_release_api_url
     api_key = app_store_connect_api_key(
       key_id: ENV["ASC_KEY_ID"],
       issuer_id: ENV["ASC_ISSUER_ID"],

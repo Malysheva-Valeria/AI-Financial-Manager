@@ -1,0 +1,31 @@
+# Xcode — personal state (never commit)
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# Build output
+build/
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Personal build settings (e.g. your own Tailscale/ngrok API_BASE_URL)
+Configuration/*.local.xcconfig
+
+# Signing material / App Store Connect keys
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+
+# fastlane output
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/**/*.png
+fastlane/test_output/
+
+# macOS
+.DS_Store

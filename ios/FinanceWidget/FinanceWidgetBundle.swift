@@ -1,8 +1,3 @@
-//
-//  FinanceWidgetBundle.swift
-//  FinanceWidget
-//
-
 import WidgetKit
 import SwiftUI
 

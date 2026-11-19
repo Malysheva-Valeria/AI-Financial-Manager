@@ -1,8 +1,3 @@
-//
-//  PushRegistrationServiceTests.swift
-//  Pet-IOS-ProjectTests
-//
-
 import XCTest
 @testable import Pet_IOS_Project
 

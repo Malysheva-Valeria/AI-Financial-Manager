@@ -1,9 +1,4 @@
-//
-//  TrackingMode.swift
-//  Pet-IOS-Project
-//
-//  Domain Value Object - Tracking Mode
-//
+// Tracking mode.
 
 import Foundation
 

@@ -1,10 +1,4 @@
-//
-//  AuthDTO.swift
-//  Pet-IOS-Project
-//
-//  Auth Data Transfer Objects (matches backend Pydantic schemas exactly —
-//  /auth/register, /auth/login, and /auth/refresh all return TokenResponse)
-//
+// Auth DTOs; every auth endpoint returns TokenResponse.
 
 import Foundation
 

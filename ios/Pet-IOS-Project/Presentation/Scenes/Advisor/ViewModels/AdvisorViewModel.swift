@@ -1,9 +1,4 @@
-//
-//  AdvisorViewModel.swift
-//  Pet-IOS-Project
-//
-//  ViewModel for AI Advisor Screen
-//
+// Advisor chat view model.
 
 import Foundation
 import Combine
@@ -13,6 +8,44 @@ struct ChatMessage: Identifiable {
     let content: String
     let isUser: Bool
     let timestamp: Date
+}
+
+/// A command the budget coach understands, offered as a chip. Tapping one puts `text` into the
+/// input (it is not sent) with the cursor at `cursorOffset`, where the amount goes.
+struct ChatPrompt: Identifiable, Equatable {
+    let id: String
+    /// Chip text, with "…" where the user fills in.
+    let label: String
+    /// What goes into the field.
+    let text: String
+    /// Cursor position in `text`, in Characters.
+    let cursorOffset: Int
+
+    /// `template` holds "%@" where the cursor goes; it is removed from the inserted text.
+    init(id: String, label: String, template: String) {
+        self.id = id
+        self.label = label
+        let marker = template.range(of: "%@")
+        self.text = template.replacingOccurrences(of: "%@", with: "")
+        self.cursorOffset = marker.map { template.distance(from: template.startIndex, to: $0.lowerBound) } ?? text.count
+    }
+
+    /// Phrases the server's rule parser recognises (change income, add a bill/goal, log cash,
+    /// ask about a purchase), in the app language.
+    static var all: [ChatPrompt] {
+        [
+            ChatPrompt(id: "income", label: "Change monthly budget to …".localized,
+                       template: "Change monthly budget to %@".localized),
+            ChatPrompt(id: "bill", label: "Add a bill …".localized,
+                       template: "Add a bill %@".localized),
+            ChatPrompt(id: "goal", label: "Add a goal …".localized,
+                       template: "Add a goal %@".localized),
+            ChatPrompt(id: "cash", label: "Paid in cash …".localized,
+                       template: "Paid in cash %@".localized),
+            ChatPrompt(id: "buy", label: "Can I buy … for … UAH?".localized,
+                       template: "Can I buy something for %@".localized),
+        ]
+    }
 }
 
 @MainActor
@@ -31,13 +64,15 @@ class AdvisorViewModel: ObservableObject {
     // MARK: - Use Case
 
     private let getAIAdviceUseCase: GetAIAdviceUseCaseProtocol
+    private let notifications: NotificationCenter
 
     convenience init() {
         self.init(useCase: GetAIAdviceUseCase())
     }
 
-    init(useCase: GetAIAdviceUseCaseProtocol) {
+    init(useCase: GetAIAdviceUseCaseProtocol, notifications: NotificationCenter = .default) {
         self.getAIAdviceUseCase = useCase
+        self.notifications = notifications
         // Welcome message
         messages.append(ChatMessage(
             content: "Hi! I'm your AI financial advisor. Ask me about purchases or spending decisions!".localized,
@@ -53,6 +88,16 @@ class AdvisorViewModel: ObservableObject {
         if let fresh = try? await AIAdvisorService().getPlan() { plan = fresh }
     }
     
+    /// Puts a prompt into the input without sending it; returns where the cursor goes.
+    @discardableResult
+    func usePrompt(_ prompt: ChatPrompt) -> String.Index {
+        inputText = prompt.text
+        return inputText.index(inputText.startIndex, offsetBy: min(prompt.cursorOffset, inputText.count))
+    }
+
+    /// Only the greeting so far: the chips are shown under it.
+    var isEmptyChat: Bool { !messages.contains { $0.isUser } }
+
     func sendMessage() async {
         guard !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         
@@ -72,6 +117,10 @@ class AdvisorViewModel: ObservableObject {
             let response = try await getAIAdviceUseCase.execute(query: userMessage)
             
             if let plan = response.plan { self.plan = plan }
+            // Plan changes from chat reload the other screens.
+            if response.changedData {
+                notifications.post(name: .budgetDidChange, object: nil)
+            }
 
             // Add AI response
             messages.append(ChatMessage(
@@ -149,13 +198,16 @@ class PlanViewModel: ObservableObject {
     @Published var hasBudget = true
 
     private let service: AIAdvisorProtocol
+    /// Injected for tests (see TransactionListViewModel.notifications).
+    private let notifications: NotificationCenter
 
     convenience init() {
         self.init(service: AIAdvisorService())
     }
 
-    init(service: AIAdvisorProtocol) {
+    init(service: AIAdvisorProtocol, notifications: NotificationCenter = .default) {
         self.service = service
+        self.notifications = notifications
     }
 
     static func parseAmount(_ text: String) -> Decimal? {
@@ -163,7 +215,7 @@ class PlanViewModel: ObservableObject {
     }
 
     func load() async {
-        await perform { self.plan = try await self.service.getPlan() }
+        await perform(changesPlan: false) { self.plan = try await self.service.getPlan() }
     }
 
     func addObligation(name: String, amountText: String) async {
@@ -197,9 +249,8 @@ class PlanViewModel: ObservableObject {
         }
     }
 
-    /// Runs one plan request at a time: a second tap while one is in flight is ignored
-    /// (double taps used to add the same obligation/goal/contribution twice).
-    private func perform(_ work: () async throws -> Void) async {
+    /// Runs one plan request at a time; successful changes notify the Dashboard.
+    private func perform(changesPlan: Bool = true, _ work: () async throws -> Void) async {
         guard !isLoading else { return }
         isLoading = true
         errorMessage = nil
@@ -207,6 +258,9 @@ class PlanViewModel: ObservableObject {
         do {
             try await work()
             hasBudget = true
+            if changesPlan {
+                notifications.post(name: .budgetDidChange, object: nil)
+            }
         } catch NetworkError.httpError(404, _) {
             hasBudget = false
         } catch {

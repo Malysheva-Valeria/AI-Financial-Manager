@@ -1,10 +1,4 @@
-//
-//  DIContainer.swift
-//  Pet-IOS-Project
-//
-//  Minimal type-keyed service locator. Populated by
-//  AppAssembly.shared.registerServices(), called once at app launch.
-//
+// Minimal type-keyed service locator.
 
 import Foundation
 

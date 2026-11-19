@@ -43,7 +43,7 @@ Explicitly answer "No" for all of these in the questionnaire — none of the fol
 Declare these as data recipients where App Store Connect asks "third parties who receive this data":
 
 1. **Monobank** — receives the user's API token; this is the user's own bank, acting as the data source, not a service provider we're sending data to for our own purposes.
-2. **Google (Gemini API)** — receives transaction description/amount, advisor messages, and a plan summary (income, obligation/goal names and amounts, spending averages, largest expense descriptions), for AI processing. Declare as a service provider (data processed on our behalf, not used by Google for its own purposes per the API's terms).
+2. **AI processing** — transaction description/amount, advisor messages and a plan summary are processed by an open model that runs on our own server (Ollama). Nothing is sent to a third-party AI provider, so there is no AI recipient to declare.
 3. **Apple (APNs)** — push token and notification text, only to deliver notifications the user opted into (Apple's own service; confirm in App Store Connect whether a push token needs declaring — declaring it as Device ID is the conservative choice).
 4. **Sentry** — only if `SENTRY_DSN` is configured; receives error diagnostics only.
 

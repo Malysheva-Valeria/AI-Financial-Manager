@@ -128,7 +128,7 @@
 "Not recommended" = "Не рекомендовано";
 "This fits within today's safe-to-spend limit." = "Це вкладається в сьогоднішній безпечний ліміт.";
 "It fits this month's budget but lowers your daily limit." = "Це вкладається в бюджет місяця, але зменшує ваш денний ліміт.";
-"This is more than your remaining 'wants' budget for the month." = "Це більше за залишок бюджету «бажань» на місяць.";
+"This is more than you have left for the month after bills and goals." = "Це більше, ніж у вас лишилось на місяць після обов'язкових платежів і цілей.";
 "Daily limit now" = "Денний ліміт зараз";
 "Daily limit after" = "Денний ліміт після";
 "Days left" = "Днів залишилось";
@@ -298,10 +298,65 @@
 /* Run 4 */
 "The date cannot be in the future." = "Дата не може бути в майбутньому.";
 "Could not load statistics." = "Не вдалося завантажити статистику.";
-"The server didn't answer in time. The transaction may already be saved — save again, it won't be duplicated." = "Сервер не відповів вчасно. Транзакція могла вже зберегтися — збережіть ще раз, дубля не буде.";
+"The server didn't answer in time. The transaction may already be saved. Save again without changes and it won't be duplicated; if you change something, check the list for the earlier entry." = "Сервер не відповів вчасно. Транзакція могла вже зберегтися. Збережіть ще раз без змін — дубля не буде; якщо щось змінили, перевірте, чи немає в списку попереднього запису.";
 "Log in with password" = "Увійти з паролем";
 "After bills and goals" = "Після обов'язкових платежів і внесків у цілі";
 "Left for the month after" = "Залишок на місяць після";
 "Confirm with %@ to turn on the lock" = "Підтвердьте через %@, щоб увімкнути блокування";
 "%@ check failed. The lock stays off." = "Перевірка %@ не вдалася. Блокування не ввімкнено.";
 "Send message" = "Надіслати повідомлення";
+
+/* Run 7 */
+"Advisor tone" = "Тон радника";
+"Accountant" = "Бухгалтер";
+"Buddy" = "Кєнт";
+"How the advisor talks to you. Verdicts and numbers stay the same." = "Як радник з вами розмовляє. Вердикти й цифри не змінюються.";
+"Couldn't save the advisor tone: %@" = "Не вдалося зберегти тон радника: %@";
+"Subcategory" = "Підкатегорія";
+"None" = "Немає";
+
+/* Run 9 */
+"Change monthly income" = "Змінити місячний дохід";
+"The 50/30/20 split is recalculated automatically." = "Розподіл 50/30/20 перерахується автоматично.";
+"Income is too large" = "Занадто велика сума доходу";
+"Income must be greater than zero" = "Дохід має бути більшим за нуль";
+"Enter a positive amount with up to 2 decimals" = "Введіть додатну суму, до 2 знаків після коми";
+"Couldn't save the income. Please try again." = "Не вдалося зберегти дохід. Спробуйте ще раз.";
+"Check the amount and try again." = "Перевірте суму й спробуйте ще раз.";
+"What can I ask?" = "Що можна запитати?";
+"Try:" = "Спробуйте:";
+"Puts this text into the message field" = "Вставляє текст у поле повідомлення";
+"Change monthly budget to …" = "Змінити місячний бюджет на …";
+"Change monthly budget to %@" = "Змінити місячний бюджет на %@";
+"Add a bill …" = "Додати платіж …";
+"Add a bill %@" = "Додати платіж %@";
+"Add a goal …" = "Додати ціль …";
+"Add a goal %@" = "Додати ціль %@";
+"Paid in cash …" = "Витратив готівкою …";
+"Paid in cash %@" = "Витратив готівкою %@";
+"Can I buy … for … UAH?" = "Чи можу купити … за … грн?";
+"Can I buy something for %@" = "Чи можу купити щось за %@";
+
+/* Run 10 */
+"No spending in this category yet" = "У цій категорії ще немає витрат";
+"of_budget_format" = "з %@";
+
+/* Run 11 */
+"Categories" = "Категорії";
+"Edit limits" = "Змінити ліміти";
+"Category limits" = "Ліміти категорій";
+"limits_total_format" = "Разом: %@ з %@";
+"left_to_allocate_format" = "Лишилось розподілити %@";
+"over_allocated_format" = "Забагато на %@";
+"Fully allocated" = "Розподілено повністю";
+"Each limit: 0 or more, up to 2 decimals." = "Кожен ліміт — 0 або більше, до 2 знаків після коми.";
+"Reset to 50/30/20" = "Скинути до 50/30/20";
+"Couldn't save the limits. Please try again." = "Не вдалося зберегти ліміти. Спробуйте ще раз.";
+"The limits must add up to the monthly income." = "Ліміти мають разом дорівнювати місячному доходу.";
+"A limit can't be negative." = "Ліміт не може бути від'ємним.";
+"Use at most 2 decimals." = "Не більше 2 знаків після коми.";
+"One of the limits is too large." = "Один із лімітів завеликий.";
+"Fill in all three limits." = "Заповніть усі три ліміти.";
+"Check the limits and try again." = "Перевірте ліміти й спробуйте ще раз.";
+"Your limits keep their current shares of the income." = "Ваші ліміти збережуть свої частки доходу.";
+"Couldn't schedule the reminder. Please try again." = "Не вдалося запланувати нагадування. Спробуйте ще раз.";

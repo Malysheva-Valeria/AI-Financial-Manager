@@ -1,8 +1,3 @@
-//
-//  BiometricLockSettings.swift
-//  Pet-IOS-Project
-//
-
 import Foundation
 
 /// Persists whether the user has opted in to requiring Face ID / Touch ID on launch.

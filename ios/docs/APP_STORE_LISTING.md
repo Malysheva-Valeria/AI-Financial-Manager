@@ -74,7 +74,7 @@ UK: Перший реліз: ШІ-радник бюджету, цілі з пр�
 - **Demo account:** `[FILL IN email]` / `[FILL IN password]` — pre-filled with a budget, obligations, a goal and sample transactions (create it with `scripts/e2e/smoke.py`-style calls against production, or manually, and *do not delete it*).
 - **Sign in is required** (financial data is per-user). Account creation is in-app; **account deletion is in Settings → Delete Account** (Guideline 5.1.1(v)).
 - **Monobank** is an optional integration: the user pastes their own personal API token from api.monobank.ua. Reviewers don't need it — Manual mode covers every feature.
-- **AI features** use Google's Gemini API server-side. Financial information is for budgeting only, not advice; all amounts are computed by our server, the AI only edits obligations/goals the user states and writes the explanation.
+- **AI features** run on an open model hosted on our own server; no data goes to a third-party AI provider. Financial information is for budgeting only, not advice; all amounts are computed by our server, the AI only edits obligations/goals the user states and writes the explanation.
 - **Notifications** are optional and requested after sign-in; **Face ID** lock is optional (Settings).
 - No in-app purchases, no ads, no third-party analytics, no tracking.
 
@@ -100,7 +100,7 @@ Tip: overlay one short benefit line on each ("Know what you can spend today", "K
 ## Pre-submission checklist
 
 - [ ] Backend deployed on HTTPS; `Production.xcconfig` `API_BASE_URL` points to it; migrations applied (`alembic upgrade head`).
-- [ ] `GOOGLE_API_KEY`, `SECRET_KEY`, `ENCRYPTION_KEY` set from a secret store (never the dev values); `ENVIRONMENT=production`, `DEBUG=false`, real `CORS_ORIGINS`.
+- [ ] `SECRET_KEY`, `ENCRYPTION_KEY` set from a secret store (never the dev values); `ENVIRONMENT=production`, `DEBUG=false`, real `CORS_ORIGINS`.
 - [ ] APNs key configured (`APNS_*`, `APNS_USE_SANDBOX=false` for production) + Push Notifications capability in Xcode.
 - [ ] App Groups capability on both bundle ids; widget verified on a real device.
 - [ ] Monobank webhook registration for production URL.

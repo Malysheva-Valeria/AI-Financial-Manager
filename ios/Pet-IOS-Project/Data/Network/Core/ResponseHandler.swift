@@ -1,10 +1,4 @@
-//
-//  ResponseHandler.swift
-//  Pet-IOS-Project
-//
-//  Single place that turns an HTTP status code + body into either a
-//  decoded value or a NetworkError, shared by every request path.
-//
+// Maps an HTTP status and body to a decoded value or NetworkError.
 
 import Foundation
 
@@ -39,10 +33,7 @@ enum ResponseHandler {
         }
     }
 
-    /// Extracts a human-readable message from an API error body. Two shapes exist:
-    /// - FastAPI: `detail` is a string (`HTTPException`) or `[{loc, msg, type}]` (request validation);
-    /// - the app's own envelope: `{"error": "...", "details": {...}, "path": "..."}`
-    ///   (domain rule violations, rate limiting, unexpected errors).
+    /// Human-readable message from a FastAPI or app error body.
     static func errorDetail(from data: Data) -> String? {
         struct SimpleDetail: Decodable { let detail: String? }
         if let simple = try? JSONDecoder().decode(SimpleDetail.self, from: data), let detail = simple.detail {

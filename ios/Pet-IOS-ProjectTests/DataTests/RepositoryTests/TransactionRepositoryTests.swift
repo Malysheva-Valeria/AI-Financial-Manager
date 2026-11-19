@@ -1,8 +1,3 @@
-//
-//  TransactionRepositoryTests.swift
-//  Pet-IOS-ProjectTests
-//
-
 import XCTest
 @testable import Pet_IOS_Project
 
@@ -15,7 +10,8 @@ final class MockTransactionEndpoint: TransactionEndpointProtocol {
     var deletedId: String?
     var syncResponseToReturn = MonobankSyncResponse(synced: 0, skipped: 0)
 
-    func getTransactions(page: Int, pageSize: Int, startDate: Date?, endDate: Date?) async throws -> TransactionListResponse {
+    func getTransactions(page: Int, pageSize: Int, startDate: Date?, endDate: Date?,
+                         category: BudgetCategory?) async throws -> TransactionListResponse {
         if let errorToThrow { throw errorToThrow }
         return listResponseToReturn
     }

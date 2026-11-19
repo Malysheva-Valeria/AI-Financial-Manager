@@ -1,15 +1,10 @@
-//
-//  AdvisorEndpoint.swift
-//  Pet-IOS-Project
-//
-//  AI Advisor API Endpoints (maps to /api/v1/advisor/*)
-//
+// Advisor API (/api/v1/advisor).
 
 import Foundation
 
 protocol AdvisorEndpointProtocol {
     func getAdvice(question: String) async throws -> GeneralAdviceResponse
-    func validatePurchase(amount: Decimal) async throws -> ValidatePurchaseResponse
+    func validatePurchase(amount: Decimal, language: String) async throws -> ValidatePurchaseResponse
     func planChat(message: String) async throws -> PlanChatResponseDTO
     func getPlan() async throws -> PlanDTO
     func addObligation(name: String, amount: Decimal) async throws -> PlanDTO
@@ -73,16 +68,16 @@ class AdvisorEndpoint: AdvisorEndpointProtocol {
         let _: EmptyResponse = try await client.request("/plan/goals/\(id)", method: .delete)
     }
 
-    /// POST /api/v1/advisor/validate-purchase
-    /// Check whether a planned purchase fits the remaining WANTS budget
-    func validatePurchase(amount: Decimal) async throws -> ValidatePurchaseResponse {
+    /// POST /api/v1/advisor/validate-purchase; `language` sets the comment language.
+    func validatePurchase(amount: Decimal, language: String) async throws -> ValidatePurchaseResponse {
         struct Request: Codable {
             let amount: Decimal
+            let language: String
         }
         return try await client.request(
             "/advisor/validate-purchase",
             method: .post,
-            body: Request(amount: amount)
+            body: Request(amount: amount, language: language)
         )
     }
 
@@ -116,31 +111,57 @@ struct GeneralAdviceResponse: Codable {
 }
 
 // purchase check response — matches POST /advisor/validate-purchase
-struct ValidatePurchaseResponse: Codable {
+// remaining_month_before/after; remaining_wants_* are deprecated aliases, read only as a fallback.
+struct ValidatePurchaseResponse: Decodable {
     let verdict: String
     let amount: Decimal
     let currency: String
-    let remainingWantsBefore: Decimal
-    let remainingWantsAfter: Decimal
+    let remainingMonthBefore: Decimal
+    let remainingMonthAfter: Decimal
     let safeToSpendDailyBefore: Decimal
     let safeToSpendDailyAfter: Decimal
     let daysLeft: Int
+    /// The verdict as one sentence in the user's advisor tone ("" from an older API).
+    let comment: String
 
     enum CodingKeys: String, CodingKey {
-        case verdict, amount, currency
-        case remainingWantsBefore = "remaining_wants_before"
-        case remainingWantsAfter = "remaining_wants_after"
+        case verdict, amount, currency, comment
+        case remainingMonthBefore = "remaining_month_before"
+        case remainingMonthAfter = "remaining_month_after"
+        case remainingWantsBefore = "remaining_wants_before"   // deprecated alias
+        case remainingWantsAfter = "remaining_wants_after"     // deprecated alias
         case safeToSpendDailyBefore = "safe_to_spend_daily_before"
         case safeToSpendDailyAfter = "safe_to_spend_daily_after"
         case daysLeft = "days_left"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        verdict = try c.decode(String.self, forKey: .verdict)
+        amount = try c.decode(Decimal.self, forKey: .amount)
+        currency = try c.decode(String.self, forKey: .currency)
+        remainingMonthBefore = try c.decodeIfPresent(Decimal.self, forKey: .remainingMonthBefore)
+            ?? c.decode(Decimal.self, forKey: .remainingWantsBefore)
+        remainingMonthAfter = try c.decodeIfPresent(Decimal.self, forKey: .remainingMonthAfter)
+            ?? c.decode(Decimal.self, forKey: .remainingWantsAfter)
+        safeToSpendDailyBefore = try c.decode(Decimal.self, forKey: .safeToSpendDailyBefore)
+        safeToSpendDailyAfter = try c.decode(Decimal.self, forKey: .safeToSpendDailyAfter)
+        daysLeft = try c.decode(Int.self, forKey: .daysLeft)
+        comment = try c.decodeIfPresent(String.self, forKey: .comment) ?? ""
     }
 }
 
 // MARK: - Plan DTOs — match /api/v1/plan/*
 
 struct PlanChatResponseDTO: Codable {
+    struct AppliedAction: Codable {
+        /// "set_income", "add_obligation", "log_cash_expense", ...
+        let type: String
+    }
     let reply: String
     let plan: PlanDTO
+    /// What the coach changed on the server; optional for an older API.
+    let applied: [AppliedAction]?
 }
 
 struct PlanDTO: Codable {
