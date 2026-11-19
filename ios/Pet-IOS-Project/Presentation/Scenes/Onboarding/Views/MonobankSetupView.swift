@@ -1,8 +1,3 @@
-//
-//  MonobankSetupView.swift
-//  Pet-IOS-Project
-//
-
 import SwiftUI
 
 struct MonobankSetupView: View {
@@ -10,7 +5,7 @@ struct MonobankSetupView: View {
 
     var body: some View {
         ZStack {
-            Color.appBackground.ignoresSafeArea()
+            BurgundyGlowBackground()
 
             ScrollView {
                 VStack(spacing: 32) {
@@ -65,7 +60,7 @@ struct MonobankSetupView: View {
                             Task { await viewModel.saveMonobankToken() }
                         }) {
                             if viewModel.isLoading {
-                                ProgressView().tint(.appBackground)
+                                ProgressView().tint(.appOnAccent)
                             } else {
                                 Text("Connect").fontWeight(.semibold)
                             }

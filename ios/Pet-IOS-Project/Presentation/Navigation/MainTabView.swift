@@ -1,9 +1,4 @@
-//
-//  MainTabView.swift
-//  Pet-IOS-Project
-//
-//  Main App Navigation with TabView
-//
+// Main tab navigation.
 
 import SwiftUI
 
@@ -22,9 +17,7 @@ struct MainTabView: View {
     }
     
     var body: some View {
-        // The system tab bar is hidden (on iOS 26 its glass capsule showed above the custom bar on
-        // smaller iPhones). Each tab reserves the custom bar's measured height at the bottom, so
-        // the end of every list stays reachable above the bar.
+        // Custom tab bar; each tab reserves its height at the bottom.
         ZStack(alignment: .bottom) {
         TabView(selection: $selectedTab) {
             DashboardView()
@@ -87,17 +80,25 @@ struct MainTabView: View {
                     action: { selectedTab = 3 }
                 )
             }
-            .padding(.horizontal, 16)   // 32 truncated "Налаштування" on a 375pt-wide iPhone SE
-            .padding(.vertical, 12)
+            .padding(.horizontal, 8)   // fits "Налаштування" on a 375pt screen
+            .padding(.vertical, 8)
             .background(
-                Color.appSurface
-                    .ignoresSafeArea(edges: .bottom)
+                // Floating dark capsule over a fade, as in the burgundy design.
+                Capsule(style: .continuous)
+                    .fill(Color.appSurface.opacity(0.92))
+                    .background(.ultraThinMaterial, in: Capsule(style: .continuous))
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                    )
+                    .shadow(color: .black.opacity(0.5), radius: 16, x: 0, y: 8)
             )
-            .overlay(
-                Rectangle()
-                    .fill(Color.appBorder)
-                    .frame(height: 1),
-                    alignment: .top
+            .padding(.horizontal, 12)
+            .padding(.bottom, 4)
+            .background(
+                LinearGradient(colors: [Color.appBackground.opacity(0), Color.appBackground],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea(edges: .bottom)
             )
             .overlay(alignment: .top) {
                 // Floating Add Button. Hidden on the Advisor tab: it floats 32pt above the bar
@@ -109,11 +110,16 @@ struct MainTabView: View {
                         Image(systemName: "plus")
                         .font(.title2)
                         .fontWeight(.semibold)
-                        .foregroundColor(.appBackground)
+                        .foregroundColor(.appOnAccent)
                         .frame(width: 56, height: 56)
-                        .background(Color.appAccent)
-                        .clipShape(Circle())
-                        .shadow(color: Color.appAccent.opacity(0.3), radius: 10, x: 0, y: 5)
+                        .background(
+                            Circle().fill(
+                                LinearGradient(colors: [Color(hex: "#E8566F"), Color.appAccent],
+                                               startPoint: .top, endPoint: .bottom)
+                            )
+                        )
+                        .overlay(Circle().stroke(Color.white.opacity(0.2), lineWidth: 1))
+                        .shadow(color: Color.appAccent.opacity(0.5), radius: 14, x: 0, y: 6)
                     }
                     .offset(y: -32)
                     .accessibilityLabel("Add transaction".localized)
@@ -157,19 +163,24 @@ struct TabBarButton: View {
     
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 Image(systemName: icon)
-                    .font(.system(size: 20))
-                
+                    .font(.system(size: 19, weight: isSelected ? .semibold : .regular))
+
                 Text(title.localized)
-                    .font(.caption2)
+                    .font(.caption2.weight(isSelected ? .semibold : .regular))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
             .foregroundColor(isSelected ? .appAccent : .appTextSecondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(isSelected ? Color.appSurfaceElevated : Color.clear)
+            )
         }
-        // Like the system tab bar: text stops growing at xxLarge (labels broke into "Бю-джет"),
-        // and a long press shows the large-content viewer for bigger accessibility sizes.
+        // Cap text size like the system tab bar; long press shows large content.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityShowsLargeContentViewer()
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -187,9 +198,7 @@ private struct CustomTabBarSpace: ViewModifier {
     func body(content: Content) -> some View {
         content
             .toolbar(.hidden, for: .tabBar)
-            // A safe-area inset set out here does not reach into the tab's NavigationStack.
-            // Scroll views get a content margin (an environment value); views pinned to the
-            // bottom (the chat input, the sync toast) read `customTabBarInset` themselves.
+            // Scroll views get a bottom content margin; pinned views read customTabBarInset.
             .contentMargins(.bottom, height, for: .scrollContent)
             .environment(\.customTabBarInset, height)
     }

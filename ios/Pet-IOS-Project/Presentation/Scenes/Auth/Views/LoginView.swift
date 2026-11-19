@@ -1,8 +1,3 @@
-//
-//  LoginView.swift
-//  Pet-IOS-Project
-//
-
 import SwiftUI
 
 struct LoginView: View {
@@ -16,7 +11,7 @@ struct LoginView: View {
 
     var body: some View {
         ZStack {
-            Color.appBackground.ignoresSafeArea()
+            BurgundyGlowBackground()
 
             ScrollView {
                 VStack(spacing: 32) {
@@ -89,7 +84,7 @@ struct LoginView: View {
                             Task { await viewModel.login() }
                         }) {
                             if viewModel.isLoading {
-                                ProgressView().tint(.appBackground)
+                                ProgressView().tint(.appOnAccent)
                             } else {
                                 Text("Login").fontWeight(.semibold)
                             }

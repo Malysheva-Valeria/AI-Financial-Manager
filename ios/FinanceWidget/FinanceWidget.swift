@@ -1,9 +1,4 @@
-//
-//  FinanceWidget.swift
-//  FinanceWidget
-//
-//  Home/Lock Screen widget: how much you can spend today.
-//
+// Home and Lock Screen widget: safe to spend today.
 
 import WidgetKit
 import SwiftUI
@@ -11,7 +6,7 @@ import SwiftUI
 struct SnapshotEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot?
-    /// The snapshot is from an earlier day: its "today" figure is no longer true.
+    /// Snapshot is from an earlier day.
     var isOutdated: Bool = false
 }
 
@@ -81,22 +76,23 @@ struct FinanceWidgetEntryView: View {
     private var small: some View {
         if entry.snapshot != nil, entry.isOutdated {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Safe to spend today").font(.caption).foregroundStyle(.secondary)
-                Text("No up-to-date figures. Open the app to refresh.").font(.footnote).foregroundStyle(.secondary)
+                Text("Safe to spend today").font(.caption).foregroundStyle(.white.opacity(0.7))
+                Text("No up-to-date figures. Open the app to refresh.").font(.footnote).foregroundStyle(.white.opacity(0.7))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else if let s = entry.snapshot {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Safe to spend today").font(.caption).foregroundStyle(.secondary)
+                Text("Safe to spend today").font(.caption).foregroundStyle(.white.opacity(0.7))
                 Text(amountText).font(.system(size: 34, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
                     .minimumScaleFactor(0.5).lineLimit(1)
-                Text("After bills and goals").font(.caption2).foregroundStyle(.secondary)
+                Text("After bills and goals").font(.caption2).foregroundStyle(.white.opacity(0.7))
                 Spacer(minLength: 0)
-                Text("\(s.daysLeft) days left").font(.caption2).foregroundStyle(.secondary)
+                Text("\(s.daysLeft) days left").font(.caption2).foregroundStyle(.white.opacity(0.7))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            Text("Open the app to set up your budget").font(.footnote).foregroundStyle(.secondary)
+            Text("Open the app to set up your budget").font(.footnote).foregroundStyle(.white.opacity(0.7))
         }
     }
 
@@ -107,10 +103,12 @@ struct FinanceWidgetEntryView: View {
                 small
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Left this month: \(Self.money(s.remainingPool, s.currency))")
-                        .font(.footnote)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.white)
                     if let goal = s.goalName, let progress = s.goalProgress {
-                        Text(goal).font(.caption).foregroundStyle(.secondary)
+                        Text(goal).font(.caption).foregroundStyle(.white.opacity(0.7))
                         ProgressView(value: min(max(progress, 0), 1))
+                            .tint(.white)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -127,7 +125,15 @@ struct FinanceWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: SnapshotProvider()) { entry in
             FinanceWidgetEntryView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .containerBackground(for: .widget) {
+                    // Burgundy card, as the hero card on the Dashboard.
+                    LinearGradient(
+                        colors: [Color(red: 0x5C / 255, green: 0x12 / 255, blue: 0x22 / 255),
+                                 Color(red: 0x2A / 255, green: 0x0D / 255, blue: 0x14 / 255)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
         }
         .configurationDisplayName("Daily allowance")
         .description("How much you can safely spend today.")

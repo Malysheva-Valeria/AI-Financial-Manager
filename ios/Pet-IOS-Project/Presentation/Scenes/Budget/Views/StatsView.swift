@@ -1,9 +1,4 @@
-//
-//  StatsView.swift
-//  Pet-IOS-Project
-//
-//  Monthly spending statistics: totals, 50/30/20 breakdown, daily chart, budget history.
-//
+// Monthly statistics: totals, 50/30/20 breakdown, daily chart, budget history.
 
 import SwiftUI
 import Charts
@@ -15,7 +10,7 @@ struct StatsView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.appBackground.ignoresSafeArea()
+                BurgundyGlowBackground()
 
                 ScrollView {
                     VStack(spacing: 16) {
@@ -51,7 +46,7 @@ struct StatsView: View {
             }
             .navigationTitle("Statistics".localized)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.appSurface, for: .navigationBar)
+            .toolbarBackground(Color.appBackground, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -69,7 +64,7 @@ struct StatsView: View {
         Money(amount: Decimal(string: String(format: "%.2f", value)) ?? 0, currency: currency).formatted
     }
 
-    /// "Жовтень 2026 р." — the standalone month name is lowercase in Ukrainian formatting.
+    /// Localized month title, e.g. "Жовтень 2026 р.".
     static func monthTitle(_ date: Date) -> String {
         let text = date.formatted(.dateTime.month(.wide).year())
         return text.prefix(1).uppercased() + text.dropFirst()
@@ -150,7 +145,7 @@ struct StatsView: View {
                         .foregroundStyle(by: .value("Category", item.0))
                 }
                 .frame(height: 180)
-                .chartForegroundStyleScale(range: [Color(hex: "#909090"), Color(hex: "#C0C0C0"), Color(hex: "#E8E8E8")])
+                .chartForegroundStyleScale(range: [Color.needsColor, Color.wantsColor, Color.savingsColor])
             }
         }
     }

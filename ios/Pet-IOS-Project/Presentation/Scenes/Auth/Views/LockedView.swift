@@ -1,18 +1,11 @@
-//
-//  LockedView.swift
-//  Pet-IOS-Project
-//
-//  Shown when a valid session exists but biometric lock hasn't been
-//  cleared yet for this launch.
-//
+// Shown while a session exists but biometric unlock is pending.
 
 import SwiftUI
 
 struct LockedView: View {
     @EnvironmentObject var coordinator: AppCoordinator
     @State private var didFail = false
-    /// Signing out first calls the server (push token, refresh token) — up to the network timeout
-    /// on a bad connection. Show it and ignore repeated taps meanwhile (ARCH-15).
+    /// Sign-out hits the network; ignore repeated taps meanwhile.
     @State private var isSigningOut = false
 
     private var biometryName: String {
@@ -21,7 +14,7 @@ struct LockedView: View {
 
     var body: some View {
         ZStack {
-            Color.appBackground.ignoresSafeArea()
+            BurgundyGlowBackground()
 
             VStack(spacing: 24) {
                 Image(systemName: "lock.fill")

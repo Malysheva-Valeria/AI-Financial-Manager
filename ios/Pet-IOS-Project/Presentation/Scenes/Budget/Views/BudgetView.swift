@@ -1,8 +1,3 @@
-//
-//  BudgetView.swift
-//  Pet-IOS-Project
-//
-
 import SwiftUI
 
 struct BudgetView: View {
@@ -12,11 +7,11 @@ struct BudgetView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(hex: "#000000").ignoresSafeArea()
+                BurgundyGlowBackground()
 
                 if viewModel.isLoading && viewModel.budget == nil {
                     ProgressView()
-                        .tint(Color(hex: "#D0D0D0"))
+                        .tint(Color.appAccent)
                         .scaleEffect(1.5)
                 } else if let loadError = viewModel.loadError, viewModel.budget == nil {
                     ErrorStateView(message: loadError) { await viewModel.load() }
@@ -28,7 +23,7 @@ struct BudgetView: View {
             }
             .navigationTitle("Budget")
             .navigationBarTitleDisplayMode(.large)
-            .toolbarBackground(Color(hex: "#181818"), for: .navigationBar)
+            .toolbarBackground(Color.appBackground, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -98,7 +93,7 @@ private struct BudgetOverviewSection: View {
                                 category: .needs,
                                 allocated: budget.allocatedNeeds,
                                 spent: viewModel.needsSpent,
-                                color: Color(hex: "#909090")
+                                color: Color.needsColor
                             )
                         }
                         .buttonStyle(.plain)
@@ -107,7 +102,7 @@ private struct BudgetOverviewSection: View {
                                 category: .wants,
                                 allocated: budget.allocatedWants,
                                 spent: viewModel.wantsSpent,
-                                color: Color(hex: "#B0B0B0")
+                                color: Color.wantsColor
                             )
                         }
                         .buttonStyle(.plain)
@@ -116,7 +111,7 @@ private struct BudgetOverviewSection: View {
                                 category: .savings,
                                 allocated: budget.allocatedSavings,
                                 spent: viewModel.savingsSpent,
-                                color: Color(hex: "#D0D0D0")
+                                color: Color.appAccent
                             )
                         }
                         .buttonStyle(.plain)
@@ -148,7 +143,7 @@ private struct IncomeCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Monthly Income")
                         .font(.subheadline)
-                        .foregroundColor(Color(hex: "#A8A8A8"))
+                        .foregroundColor(Color.appTextSecondary)
                     Text(income.formatted)
                         .font(.title2)
                         .fontWeight(.bold)
@@ -158,21 +153,21 @@ private struct IncomeCard: View {
                 Spacer()
                 Image(systemName: "wallet.pass.fill")
                     .font(.system(size: 28))
-                    .foregroundColor(Color(hex: "#D0D0D0"))
+                    .foregroundColor(Color.appAccent)
                     .accessibilityHidden(true)
             }
             .padding(20)
-            .background(Color(hex: "#181818"))
+            .background(Color.appSurface)
             .cornerRadius(16)
             .overlay(
                 RoundedRectangle(cornerRadius: 16)
-                    .stroke(Color(hex: "#383838"), lineWidth: 1)
+                    .stroke(Color.appBorder, lineWidth: 1)
             )
             // Pencil on the top edge: the card can be tapped to change the income.
             .overlay(alignment: .topTrailing) {
                 Image(systemName: "pencil.circle.fill")
                     .font(.system(size: 22))
-                    .foregroundStyle(Color.black, Color(hex: "#D0D0D0"))
+                    .foregroundStyle(Color.black, Color.appAccent)
                     .offset(x: 6, y: -8)
                     .accessibilityHidden(true)
             }
@@ -200,7 +195,7 @@ private struct EditIncomeSheet: View {
                         .font(.title3.weight(.semibold))
                         .onChange(of: viewModel.incomeEditText) { _, _ in viewModel.incomeEditError = nil }
                 } header: {
-                    // The title lives here: between Cancel and Save the bar cut it to "Змінити міс…".
+                    // Title kept here so the toolbar does not truncate it.
                     Text("Change monthly income".localized)
                         .font(.title3.weight(.bold))
                         .foregroundColor(.white)
@@ -219,7 +214,7 @@ private struct EditIncomeSheet: View {
             .scrollContentBackground(.hidden)
             .background(Color.appBackground)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.appSurface, for: .navigationBar)
+            .toolbarBackground(Color.appBackground, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -272,26 +267,26 @@ private struct SpendingRow: View {
                 if isOverBudget {
                     Text("Over budget!")
                         .font(.caption)
-                        .foregroundColor(Color(hex: "#FF6B6B"))
+                        .foregroundColor(Color.appError)
                 } else {
                     Text(String(format: "percent_format".localized, Int(progress * 100)))
                         .font(.caption)
-                        .foregroundColor(Color(hex: "#A8A8A8"))
+                        .foregroundColor(Color.appTextSecondary)
                 }
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundColor(Color(hex: "#8E8E8E"))
+                    .foregroundColor(Color.appTextTertiary)
                     .accessibilityHidden(true)
             }
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Rectangle()
-                        .fill(Color(hex: "#383838"))
+                        .fill(Color.appBorder)
                         .frame(height: 8)
                         .cornerRadius(4)
                     Rectangle()
-                        .fill(isOverBudget ? Color(hex: "#FF6B6B") : color)
+                        .fill(isOverBudget ? Color.appError : color)
                         .frame(width: geo.size.width * progress, height: 8)
                         .cornerRadius(4)
                 }
@@ -305,14 +300,14 @@ private struct SpendingRow: View {
                 Text(String(format: "budget_format".localized, allocated.formatted))
                     .font(.caption2)
             }
-            .foregroundColor(Color(hex: "#8E8E8E"))
+            .foregroundColor(Color.appTextTertiary)
         }
         .padding(16)
-        .background(Color(hex: "#181818"))
+        .background(Color.appSurface)
         .cornerRadius(12)
         .overlay(
             RoundedRectangle(cornerRadius: 12)
-                .stroke(Color(hex: "#383838"), lineWidth: 1)
+                .stroke(Color.appBorder, lineWidth: 1)
         )
     }
 }
@@ -329,7 +324,7 @@ private struct BudgetSetupSection: View {
                 VStack(spacing: 12) {
                     Image(systemName: "chart.pie.fill")
                         .font(.system(size: 56))
-                        .foregroundColor(Color(hex: "#505050"))
+                        .foregroundColor(Color.appIconMuted)
 
                     Text("Set Up Your Budget")
                         .font(.title2)
@@ -338,7 +333,7 @@ private struct BudgetSetupSection: View {
 
                     Text("Enter your monthly income and we'll apply the 50/30/20 rule automatically.")
                         .font(.subheadline)
-                        .foregroundColor(Color(hex: "#A8A8A8"))
+                        .foregroundColor(Color.appTextSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
                 }
@@ -347,7 +342,7 @@ private struct BudgetSetupSection: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Monthly Income (UAH)")
                         .font(.subheadline)
-                        .foregroundColor(Color(hex: "#A8A8A8"))
+                        .foregroundColor(Color.appTextSecondary)
 
                     TextField("e.g. 25000", text: $viewModel.incomeText)
                         .keyboardType(.decimalPad)
@@ -355,11 +350,11 @@ private struct BudgetSetupSection: View {
                         .foregroundColor(.white)
                         .focused($focused)
                         .padding()
-                        .background(Color(hex: "#181818"))
+                        .background(Color.appSurface)
                         .cornerRadius(10)
                         .overlay(
                             RoundedRectangle(cornerRadius: 10)
-                                .stroke(Color(hex: "#383838"), lineWidth: 1)
+                                .stroke(Color.appBorder, lineWidth: 1)
                         )
                 }
                 .padding(.horizontal)
@@ -367,7 +362,7 @@ private struct BudgetSetupSection: View {
                 if let error = viewModel.createError {
                     Text(error)
                         .font(.caption)
-                        .foregroundColor(Color(hex: "#FF6B6B"))
+                        .foregroundColor(Color.appError)
                         .padding(.horizontal)
                 }
 
@@ -385,7 +380,7 @@ private struct BudgetSetupSection: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(Color(hex: "#D0D0D0"))
+                .background(Color.appAccent)
                 .foregroundColor(.black)
                 .cornerRadius(12)
                 .padding(.horizontal)
@@ -416,22 +411,22 @@ private struct RulePreviewCard: View {
             Text("50/30/20 Preview")
                 .font(.subheadline)
                 .fontWeight(.semibold)
-                .foregroundColor(Color(hex: "#A8A8A8"))
+                .foregroundColor(Color.appTextSecondary)
 
             HStack {
-                RuleItem(label: "Needs 50%", amount: needs, color: Color(hex: "#909090"))
+                RuleItem(label: "Needs 50%", amount: needs, color: Color.needsColor)
                 Spacer()
-                RuleItem(label: "Wants 30%", amount: wants, color: Color(hex: "#B0B0B0"))
+                RuleItem(label: "Wants 30%", amount: wants, color: Color.wantsColor)
                 Spacer()
-                RuleItem(label: "Savings 20%", amount: savings, color: Color(hex: "#D0D0D0"))
+                RuleItem(label: "Savings 20%", amount: savings, color: Color.appAccent)
             }
         }
         .padding(16)
-        .background(Color(hex: "#181818"))
+        .background(Color.appSurface)
         .cornerRadius(12)
         .overlay(
             RoundedRectangle(cornerRadius: 12)
-                .stroke(Color(hex: "#383838"), lineWidth: 1)
+                .stroke(Color.appBorder, lineWidth: 1)
         )
     }
 }
@@ -446,7 +441,7 @@ private struct RuleItem: View {
             // `label` is a String, so Text would not look it up: localize explicitly.
             Text(label.localized)
                 .font(.caption2)
-                .foregroundColor(Color(hex: "#8E8E8E"))
+                .foregroundColor(Color.appTextTertiary)
             Text(String(format: "currency_amount_format".localized, amount.formatted()))
                 .font(.caption)
                 .fontWeight(.semibold)
@@ -535,7 +530,7 @@ private struct CategoryTransactionsView: View {
         }
         .navigationTitle(category.displayName)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Color.appSurface, for: .navigationBar)
+        .toolbarBackground(Color.appBackground, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task { if !viewModel.hasLoaded { await viewModel.load() } }
         // Edited here or anywhere else: the list follows.
@@ -569,12 +564,12 @@ private struct CategoryTransactionsView: View {
                 Spacer()
                 Text(String(format: "percent_format".localized, Int((share * 100).rounded())))
                     .font(.caption)
-                    .foregroundColor(share > 1 ? Color(hex: "#FF6B6B") : .appTextSecondary)
+                    .foregroundColor(share > 1 ? Color.appError : .appTextSecondary)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color(hex: "#383838"))
-                    Capsule().fill(share > 1 ? Color(hex: "#FF6B6B") : Color.appAccent)
+                    Capsule().fill(Color.appBorder)
+                    Capsule().fill(share > 1 ? Color.appError : Color.appAccent)
                         .frame(width: geo.size.width * min(share, 1))
                 }
             }
@@ -617,7 +612,7 @@ private struct EditLimitsSheet: View {
                         }
                         balanceLine
                         if let error = viewModel.limitsError {
-                            Text(error).foregroundColor(Color(hex: "#FF6B6B"))
+                            Text(error).foregroundColor(Color.appError)
                         }
                     }
                     .font(.footnote)
@@ -636,7 +631,7 @@ private struct EditLimitsSheet: View {
             .background(Color.appBackground)
             .scrollDismissesKeyboard(.interactively)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.appSurface, for: .navigationBar)
+            .toolbarBackground(Color.appBackground, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -690,7 +685,7 @@ private struct EditLimitsSheet: View {
                 .foregroundColor(.white)
         case .over(let excess):
             Text(String(format: "over_allocated_format".localized, money(excess)))
-                .foregroundColor(Color(hex: "#FF6B6B"))
+                .foregroundColor(Color.appError)
         case .invalid:
             Text("Each limit: 0 or more, up to 2 decimals.".localized)
                 .foregroundColor(.appTextSecondary)

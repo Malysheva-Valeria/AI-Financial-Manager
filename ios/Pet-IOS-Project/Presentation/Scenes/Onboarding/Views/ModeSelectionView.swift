@@ -1,8 +1,3 @@
-//
-//  ModeSelectionView.swift
-//  Pet-IOS-Project
-//
-
 import SwiftUI
 
 struct ModeSelectionView: View {
@@ -10,7 +5,7 @@ struct ModeSelectionView: View {
 
     var body: some View {
         ZStack {
-            Color.appBackground.ignoresSafeArea()
+            BurgundyGlowBackground()
 
             VStack(spacing: 32) {
                 Spacer()
@@ -59,7 +54,7 @@ struct ModeSelectionView: View {
                     Task { await viewModel.confirmMode() }
                 }) {
                     if viewModel.isLoading {
-                        ProgressView().tint(.appBackground)
+                        ProgressView().tint(.appOnAccent)
                     } else {
                         Text("Continue").fontWeight(.semibold)
                     }
@@ -94,11 +89,11 @@ struct TrackingModeOptionButton: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(mode.displayName)
                         .font(.headline)
-                        .foregroundColor(isSelected ? .appBackground : .appTextPrimary)
+                        .foregroundColor(isSelected ? .appOnAccent : .appTextPrimary)
 
                     Text(mode.description)
                         .font(.caption)
-                        .foregroundColor(isSelected ? .appBackground.opacity(0.8) : .appTextSecondary)
+                        .foregroundColor(isSelected ? .appOnAccent.opacity(0.8) : .appTextSecondary)
                         .multilineTextAlignment(.leading)
                 }
 
@@ -106,7 +101,7 @@ struct TrackingModeOptionButton: View {
 
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(isSelected ? .appBackground : .appAccent)
+                        .foregroundColor(isSelected ? .appOnAccent : .appAccent)
                 }
             }
             .padding(16)
@@ -117,7 +112,7 @@ struct TrackingModeOptionButton: View {
                     .stroke(isSelected ? Color.appAccent : Color.appBorder, lineWidth: isSelected ? 0 : 1)
             )
         }
-        .foregroundColor(isSelected ? .appBackground : .appTextPrimary)
+        .foregroundColor(isSelected ? .appOnAccent : .appTextPrimary)
     }
 }
 

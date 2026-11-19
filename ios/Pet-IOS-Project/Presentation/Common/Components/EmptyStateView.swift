@@ -1,9 +1,4 @@
-//
-//  EmptyStateView.swift
-//  Pet-IOS-Project
-//
-//  Empty State Component
-//
+// Empty state component.
 
 import SwiftUI
 
@@ -19,7 +14,7 @@ struct EmptyStateView: View {
                 .foregroundColor(.appTextSecondary)
                 .accessibilityHidden(true)
 
-            // Explicit colours: the system default was black on the app's black background.
+            // explicit colours for the dark background
             Text(title.localized)
                 .font(.headline)
                 .foregroundColor(.appTextPrimary)
@@ -58,7 +53,7 @@ struct ErrorStateView: View {
                     isRetrying = false
                 }
             } label: {
-                if isRetrying { ProgressView().tint(.appBackground) } else { Text("Retry".localized).fontWeight(.semibold) }
+                if isRetrying { ProgressView().tint(.appOnAccent) } else { Text("Retry".localized).fontWeight(.semibold) }
             }
             .buttonStyle(PrimaryButtonStyle())
             .frame(maxWidth: 220)

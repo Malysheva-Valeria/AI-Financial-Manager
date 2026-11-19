@@ -1,9 +1,4 @@
-//
-//  SettingsView.swift
-//  Pet-IOS-Project
-//
-//  Settings Screen with Dark Theme
-//
+// Settings screen.
 
 import SwiftUI
 
@@ -15,8 +10,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color.appBackground
-                    .ignoresSafeArea()
+                BurgundyGlowBackground()
                 
                 ScrollView {
                     VStack(spacing: 24) {
@@ -158,7 +152,7 @@ struct SettingsView: View {
                             viewModel.saveSettings()
                         }) {
                             if viewModel.isLoading {
-                                ProgressView().tint(.appBackground)
+                                ProgressView().tint(.appOnAccent)
                             } else {
                                 Text("Save Settings").fontWeight(.semibold)
                             }
@@ -227,7 +221,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.appSurface, for: .navigationBar)
+            .toolbarBackground(Color.appBackground, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .alert("Delete Account", isPresented: $showDeleteConfirmation) {
                 Button("Cancel", role: .cancel) {}

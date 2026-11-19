@@ -1,8 +1,3 @@
-//
-//  RegisterView.swift
-//  Pet-IOS-Project
-//
-
 import SwiftUI
 
 struct RegisterView: View {
@@ -15,7 +10,7 @@ struct RegisterView: View {
 
     var body: some View {
         ZStack {
-            Color.appBackground.ignoresSafeArea()
+            BurgundyGlowBackground()
 
             ScrollView {
                 VStack(spacing: 32) {
@@ -91,7 +86,7 @@ struct RegisterView: View {
                             Task { await viewModel.register() }
                         }) {
                             if viewModel.isLoading {
-                                ProgressView().tint(.appBackground)
+                                ProgressView().tint(.appOnAccent)
                             } else {
                                 Text("Sign Up").fontWeight(.semibold)
                             }

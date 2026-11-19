@@ -1,9 +1,4 @@
-//
-//  AddTransactionSheet.swift
-//  Pet-IOS-Project
-//
-//  Add Transaction Screen with Category Picker
-//
+// Add transaction sheet.
 
 import SwiftUI
 
@@ -149,7 +144,7 @@ struct AddTransactionView: View {
                         }) {
                             if viewModel.isLoading {
                                 ProgressView()
-                                    .tint(.appBackground)
+                                    .tint(.appOnAccent)
                             } else {
                                 Text("Save Transaction")
                                     .fontWeight(.semibold)
@@ -173,7 +168,7 @@ struct AddTransactionView: View {
                     .accessibilityLabel("Close".localized)
                 }
             }
-            .toolbarBackground(Color.appSurface, for: .navigationBar)
+            .toolbarBackground(Color.appBackground, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -202,7 +197,7 @@ struct TypeButton: View {
             .frame(maxWidth: .infinity)
             .padding()
             .background(isSelected ? Color.appAccent : Color.appInputBackground)
-            .foregroundColor(isSelected ? .appBackground : .appTextSecondary)
+            .foregroundColor(isSelected ? .appOnAccent : .appTextSecondary)
             .cornerRadius(8)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
@@ -233,7 +228,7 @@ struct CategoryButton: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .background(isSelected ? Color.appAccent : Color.appInputBackground)
-            .foregroundColor(isSelected ? .appBackground : .appTextSecondary)
+            .foregroundColor(isSelected ? .appOnAccent : .appTextSecondary)
             .cornerRadius(8)
             .overlay(
                 RoundedRectangle(cornerRadius: 8)

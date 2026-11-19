@@ -1,8 +1,3 @@
-//
-//  TransactionListView.swift
-//  Pet-IOS-Project
-//
-
 import SwiftUI
 
 struct TransactionListView: View {
@@ -11,7 +6,7 @@ struct TransactionListView: View {
 
     var body: some View {
         ZStack {
-            Color(hex: "#000000").ignoresSafeArea()
+            Color.appBackground.ignoresSafeArea()
 
             VStack(spacing: 0) {
                 // Filter bar
@@ -27,17 +22,17 @@ struct TransactionListView: View {
                 // Search field
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
-                        .foregroundColor(Color(hex: "#8E8E8E"))
+                        .foregroundColor(Color.appTextTertiary)
                     TextField("Search transactions", text: $viewModel.searchText)
                         .foregroundColor(.white)
                         .autocorrectionDisabled()
                 }
                 .padding(10)
-                .background(Color(hex: "#181818"))
+                .background(Color.appSurface)
                 .cornerRadius(10)
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
-                        .stroke(Color(hex: "#383838"), lineWidth: 1)
+                        .stroke(Color.appBorder, lineWidth: 1)
                 )
                 .padding(.horizontal)
                 .padding(.bottom, 8)
@@ -45,7 +40,7 @@ struct TransactionListView: View {
                 if viewModel.isLoading {
                     Spacer()
                     ProgressView()
-                        .tint(Color(hex: "#D0D0D0"))
+                        .tint(Color.appAccent)
                         .scaleEffect(1.3)
                     Spacer()
                 } else if let loadError = viewModel.loadError {
@@ -58,7 +53,7 @@ struct TransactionListView: View {
                     VStack(spacing: 12) {
                         Image(systemName: "tray")
                             .font(.system(size: 40))
-                            .foregroundColor(Color(hex: "#505050"))
+                            .foregroundColor(Color.appIconMuted)
                         Text(viewModel.searchText.isEmpty ? "No Transactions" : "No Results")
                             .font(.headline)
                             .foregroundColor(.white)
@@ -66,7 +61,7 @@ struct TransactionListView: View {
                              ? "Start by adding a transaction"
                              : "Try a different search")
                             .font(.subheadline)
-                            .foregroundColor(Color(hex: "#A8A8A8"))
+                            .foregroundColor(Color.appTextSecondary)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.top, 120)
@@ -79,15 +74,15 @@ struct TransactionListView: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture { editing = tx }
                                 .task { await viewModel.loadMoreIfNeeded(current: tx) }
-                                .listRowBackground(Color(hex: "#111111"))
-                                .listRowSeparatorTint(Color(hex: "#2A2A2A"))
+                                .listRowBackground(Color.appSurface)
+                                .listRowSeparatorTint(Color.appBorder)
                                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                         }
                         .onDelete { offsets in
                             viewModel.requestDelete(at: offsets)   // confirm first
                         }
                         if viewModel.isLoadingMore {
-                            HStack { Spacer(); ProgressView().tint(Color(hex: "#D0D0D0")); Spacer() }
+                            HStack { Spacer(); ProgressView().tint(Color.appAccent); Spacer() }
                                 .listRowBackground(Color.clear)
                         }
                     }
@@ -99,11 +94,11 @@ struct TransactionListView: View {
         }
         .navigationTitle("Transactions")
         .navigationBarTitleDisplayMode(.large)
-        .toolbarBackground(Color(hex: "#181818"), for: .navigationBar)
+        .toolbarBackground(Color.appBackground, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
             EditButton()
-                .foregroundColor(Color(hex: "#D0D0D0"))
+                .foregroundColor(Color.appAccent)
         }
         .alert("Error", isPresented: Binding(
             get: { viewModel.errorMessage != nil },

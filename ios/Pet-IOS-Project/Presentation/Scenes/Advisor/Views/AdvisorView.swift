@@ -1,9 +1,4 @@
-//
-//  AdvisorView.swift
-//  Pet-IOS-Project
-//
-//  AI Advisor Chat Screen - Monochrome
-//
+// Advisor chat screen.
 
 import SwiftUI
 
@@ -17,9 +12,7 @@ struct AdvisorView: View {
     @State private var showingPrompts = false
     @Environment(\.customTabBarInset) private var tabBarInset
 
-    /// Every template ends where the amount goes, so focusing the field (cursor at the end)
-    /// puts the cursor in the right place. A cursor set inside the text was ignored by the
-    /// multi-line field.
+    /// Templates end at the amount slot, so focusing puts the cursor there.
     private func use(_ prompt: ChatPrompt) {
         viewModel.usePrompt(prompt)
         showingPrompts = false
@@ -37,8 +30,7 @@ struct AdvisorView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Color(hex: "#000000")
-                    .ignoresSafeArea()
+                BurgundyGlowBackground()
                 
                 VStack(spacing: 0) {
                     if let plan = viewModel.plan {
@@ -75,10 +67,10 @@ struct AdvisorView: View {
                                 if viewModel.isLoading {
                                     HStack {
                                         ProgressView()
-                                            .tint(Color(hex: "#A8A8A8"))
+                                            .tint(Color.appTextSecondary)
                                         Text("Thinking...")
                                             .font(.caption)
-                                            .foregroundColor(Color(hex: "#A8A8A8"))
+                                            .foregroundColor(Color.appTextSecondary)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal)
@@ -113,7 +105,7 @@ struct AdvisorView: View {
                             .padding(.horizontal)
                         }
                         .padding(.vertical, 8)
-                        .background(Color(hex: "#181818"))
+                        .background(Color.appSurface)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
 
@@ -122,12 +114,12 @@ struct AdvisorView: View {
                         TextField("Ask me anything...", text: $viewModel.inputText, axis: .vertical)
                             .lineLimit(1...4)
                             .padding(12)
-                            .background(Color(hex: "#202020"))
+                            .background(Color.appInputBackground)
                             .foregroundColor(.white)
                             .cornerRadius(20)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 20)
-                                    .stroke(Color(hex: "#383838"), lineWidth: 1)
+                                    .stroke(Color.appBorder, lineWidth: 1)
                             )
                             .focused($inputFocused)
                         
@@ -138,19 +130,19 @@ struct AdvisorView: View {
                         }) {
                             Image(systemName: "arrow.up.circle.fill")
                                 .font(.title2)
-                                .foregroundColor(viewModel.inputText.isEmpty ? Color(hex: "#606060") : Color(hex: "#D0D0D0"))
+                                .foregroundColor(viewModel.inputText.isEmpty ? Color.appTextTertiary : Color.appAccent)
                         }
                         .disabled(viewModel.inputText.isEmpty || viewModel.isLoading)
                         .accessibilityLabel("Send message".localized)
                     }
                     .padding()
                     .padding(.bottom, tabBarInset)   // stays above the app's tab bar
-                    .background(Color(hex: "#181818"))
+                    .background(Color.appSurface)
                 }
             }
             .navigationTitle("AI Advisor")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color(hex: "#181818"), for: .navigationBar)
+            .toolbarBackground(Color.appBackground, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -250,7 +242,7 @@ private struct PlanView: View {
                         .padding()
                     }
                 } else if let error = viewModel.errorMessage {
-                    // First load failed: was an endless spinner.
+                    // First load failed.
                     ErrorStateView(message: error) { await viewModel.load() }
                 } else {
                     ProgressView().tint(.appAccent)
@@ -276,7 +268,7 @@ private struct PlanView: View {
             }
             .navigationTitle("My plan".localized)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.appSurface, for: .navigationBar)
+            .toolbarBackground(Color.appBackground, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -476,7 +468,7 @@ private struct PlanView: View {
 }
 
 private extension PlanView {
-    /// The API sends plain "yyyy-MM-dd" dates; show them in the app language (e.g. "24 січ. 2027 р.").
+    /// API "yyyy-MM-dd" date in the app language.
     static func displayDate(_ iso: String) -> String {
         let parser = DateFormatter()
         parser.locale = Locale(identifier: "en_US_POSIX")
@@ -555,7 +547,7 @@ private struct PurchaseCheckView: View {
                             Task { await viewModel.check() }
                         } label: {
                             if viewModel.isLoading {
-                                ProgressView().tint(.appBackground)
+                                ProgressView().tint(.appOnAccent)
                             } else {
                                 Text("Check".localized)
                             }
@@ -563,7 +555,7 @@ private struct PurchaseCheckView: View {
                         .frame(maxWidth: .infinity)
                         .padding(14)
                         .background(Color.appAccent.opacity(viewModel.parsedAmount == nil ? 0.4 : 1))
-                        .foregroundColor(.appBackground)
+                        .foregroundColor(.appOnAccent)
                         .cornerRadius(12)
                         .disabled(viewModel.parsedAmount == nil || viewModel.isLoading)
 
@@ -583,7 +575,7 @@ private struct PurchaseCheckView: View {
             }
             .navigationTitle("Can I afford it?".localized)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.appSurface, for: .navigationBar)
+            .toolbarBackground(Color.appBackground, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -714,9 +706,9 @@ private struct PromptChip: View {
                 .lineLimit(1)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(Color(hex: "#202020"))
+                .background(Color.appInputBackground)
                 .clipShape(Capsule())
-                .overlay(Capsule().stroke(Color(hex: "#383838"), lineWidth: 1))
+                .overlay(Capsule().stroke(Color.appBorder, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityHint("Puts this text into the message field".localized)
