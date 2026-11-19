@@ -1,10 +1,4 @@
-"""
-JWT Token Management Manual Check
-
-Exercises token generation, validation, and expiration handling against
-the real security module (not mocked) for a human to eyeball.
-Run: python scripts/manual/jwt_manual_check.py
-"""
+"""Manual JWT check against the real security module."""
 import sys
 import os
 from datetime import timedelta

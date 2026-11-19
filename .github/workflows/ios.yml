@@ -1,0 +1,53 @@
+name: iOS
+
+# Manual and PR-only: macOS runners are slow and the image must provide Xcode 26.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  ios-test:
+    # Requires Xcode 26.2+ and an iOS 26.2+ simulator.
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # Pinned action SHA and Xcode version for reproducible builds.
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        with:
+          xcode-version: '26.6'
+
+      - name: Show toolchain and simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep -E "iPhone|-- iOS" || true
+
+      - name: Check localization
+        run: python3 scripts/check_localization.py
+
+      - name: Build
+        run: |
+          xcodebuild build \
+            -project Pet-IOS-Project.xcodeproj \
+            -scheme Pet-IOS-Project \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Test
+        # Serial: StubURLProtocol keeps static state.
+        run: |
+          xcodebuild test \
+            -project Pet-IOS-Project.xcodeproj \
+            -scheme Pet-IOS-Project \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
+            -only-testing:Pet-IOS-ProjectTests \
+            -parallel-testing-enabled NO

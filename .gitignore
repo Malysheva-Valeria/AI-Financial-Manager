@@ -58,13 +58,13 @@ docker-compose.override.yml
 logs/
 
 # iOS
-ios-app/*.xcodeproj/xcuserdata/
-ios-app/*.xcworkspace/xcuserdata/
-ios-app/DerivedData/
-ios-app/build/
-ios-app/.DS_Store
-ios-app/*.ipa
-ios-app/*.dSYM.zip
+ios/*.xcodeproj/xcuserdata/
+ios/*.xcworkspace/xcuserdata/
+ios/DerivedData/
+ios/build/
+ios/.DS_Store
+ios/*.ipa
+ios/*.dSYM.zip
 
 # macOS
 .DS_Store
@@ -88,6 +88,7 @@ xcuserdata/
 
 # Secrets
 *.pem
+*.p8
 *.key
 secrets/
 # Local-only

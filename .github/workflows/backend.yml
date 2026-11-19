@@ -1,10 +1,14 @@
-name: CI
+name: Backend
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
+    paths: ["backend/**", "scripts/**", ".github/workflows/backend.yml"]
   pull_request:
-    branches: [main, develop]
+    paths: ["backend/**", "scripts/**", ".github/workflows/backend.yml"]
+
+permissions:
+  contents: read
 
 jobs:
   backend:
@@ -13,7 +17,7 @@ jobs:
       run:
         working-directory: backend
     services:
-      # A real PostgreSQL for the repository and migration tests (the default tests use in-memory SQLite).
+      # PostgreSQL for repository and migration tests; the rest use in-memory SQLite.
       postgres:
         image: postgres:16
         env:
@@ -28,8 +32,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # Dummy values — the unit tests touch no external API and decrypt nothing with this key;
-      # Settings() just needs something syntactically present to instantiate at import time.
+      # Dummy values: Settings() only needs them to be present.
       TEST_DATABASE_URL: postgresql://ci_user:ci_pass@localhost:5432/finance_test
       DB_USER: ci_user
       DB_PASS: ci_pass
@@ -38,6 +41,8 @@ jobs:
       DB_PORT: "5432"
       SECRET_KEY: ci-only-secret-key-not-used-in-production
       ENCRYPTION_KEY: "zdkBmr5BlOBWRQH07sYgXMi-vmcYyr8xAe0oQbzdkyg="
+      # Production refuses these public keys at startup.
+      ENVIRONMENT: ci
       AI_PROVIDER: none
     steps:
       - uses: actions/checkout@v4
@@ -57,19 +62,13 @@ jobs:
         run: ruff check .
 
       - name: Security audit (pip-audit)
-        # Informational, not blocking: as of the last manual review, the
-        # only open findings are cryptography CVEs fixed only in a major
-        # version bump (49.x/50.x, not yet vetted for breaking changes)
-        # and an ecdsa CVE with no upstream fix at all. Re-run without
-        # continue-on-error once those are addressed or accepted long-term.
         run: pip-audit -r requirements.txt
-        continue-on-error: true
 
       - name: Run tests
         run: pytest tests/ -v
 
   e2e:
-    # The whole product flow over HTTP against a real server and a real PostgreSQL, migrated by Alembic.
+    # Full product flow over HTTP against a migrated PostgreSQL.
     runs-on: ubuntu-latest
     needs: backend
     services:
@@ -92,9 +91,8 @@ jobs:
       DB_NAME: ci_db
       DB_HOST: localhost
       DB_PORT: "5432"
-      SECRET_KEY: ci-only-secret-key-not-used-in-production
-      ENCRYPTION_KEY: "zdkBmr5BlOBWRQH07sYgXMi-vmcYyr8xAe0oQbzdkyg="
-      AI_PROVIDER: none   # no model: the rule-based fallbacks answer
+      # SECRET_KEY / ENCRYPTION_KEY are generated below.
+      AI_PROVIDER: none   # rule-based fallbacks
       RATE_LIMIT_ENABLED: "false"
     steps:
       - uses: actions/checkout@v4
@@ -109,6 +107,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r backend/requirements-dev.txt
+
+      - name: Fresh secrets for this run
+        run: |
+          echo "SECRET_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "ENCRYPTION_KEY=$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" >> "$GITHUB_ENV"
 
       - name: Migrate
         working-directory: backend

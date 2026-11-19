@@ -1,7 +1,4 @@
-"""
-Manual login flow check against a locally running backend.
-Run: python scripts/manual/login_flow_check.py (with `uvicorn` running on :8000)
-"""
+"""Manual login check against a local backend on :8000."""
 import requests
 
 url = "http://localhost:8000/api/v1/auth/login/access-token"

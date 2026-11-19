@@ -1,8 +1,4 @@
-"""
-Manual check of TransactionService wiring with hand-rolled mocks
-(not a pytest-collected test — no assertions, just prints the result).
-Run: python scripts/manual/transaction_service_check.py
-"""
+"""Manual TransactionService wiring check (prints the result)."""
 import asyncio
 import sys
 import os

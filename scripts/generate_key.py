@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""
-Script to generate a secure Fernet encryption key.
-Run this script and copy the output to your .env file as ENCRYPTION_KEY.
-"""
+"""Generate a Fernet key for ENCRYPTION_KEY."""
 from cryptography.fernet import Fernet
 
 def generate_key():

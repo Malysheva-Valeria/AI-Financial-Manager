@@ -1,85 +1,127 @@
 # AI Financial Manager
 
-[![CI](https://github.com/Malysheva-Valeria/AI-Financial-Manager/actions/workflows/ci.yml/badge.svg)](https://github.com/Malysheva-Valeria/AI-Financial-Manager/actions/workflows/ci.yml)
+[![Backend](https://github.com/Malysheva-Valeria/AI-Financial-Manager/actions/workflows/backend.yml/badge.svg)](https://github.com/Malysheva-Valeria/AI-Financial-Manager/actions/workflows/backend.yml)
+![Swift](https://img.shields.io/badge/Swift-SwiftUI-F05138)
+![iOS](https://img.shields.io/badge/iOS-26.2%2B-black)
 ![Python](https://img.shields.io/badge/python-3.11-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.141-009688)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)
 
-Backend for a personal-finance app that answers one question: **"can I afford this right now?"**
+A personal-finance iOS app with a FastAPI backend that answers one question: **"can I afford this right now?"**
 
-Most banking apps show where money went. This one shows what is left to spend today, after fixed
-payments and savings goals are set aside, and gives a verdict on a planned purchase. The numbers are always
-computed by deterministic code; the AI (a local open model served by Ollama, no cloud account) only classifies transactions, parses chat messages
-into plan edits and phrases the answer, and every AI path has a rule-based fallback.
+Banking apps show where money went. This one shows what is left to spend **today**, after fixed payments and
+savings goals are set aside, and gives a verdict on a planned purchase. Every number is computed by deterministic,
+tested code. The AI (a local open model served by Ollama, no cloud account) only classifies transactions, turns chat
+messages into plan edits and phrases the answer, and every AI path has a rule-based fallback.
 
-An iOS client (SwiftUI) consumes this API and is developed separately.
+## Features
 
-## Highlights
-
-- **Daily allowance engine.** Income minus obligations minus goal contributions, spread over the days left in the
-  month, with a forecast of when each goal is really reachable from the user's bank history.
-- **Purchase verdicts.** `OK` / `CAUTION` / `NOT_RECOMMENDED` from a pure function of the plan, free to call and
-  testable without a model.
-- **Advisor with a personality.** Users pick *Accountant* (formal, dry) or *Buddy* (casual, teasing). Tone changes
-  the wording only; verdicts and figures stay identical. Works offline through phrase templates.
-- **Bank import.** Monobank webhook and sync, tokens encrypted at rest (Fernet); manual and cash tracking
+- **Daily allowance.** Income minus obligations minus goal contributions, spread over the days left in the month,
+  with a forecast of when each goal is really reachable from the user's history.
+- **Purchase verdicts.** `OK` / `CAUTION` / `NOT_RECOMMENDED` from a pure function of the plan.
+- **Budget coach chat.** "Rent 8000 and save 15000 for a trip" becomes plan edits, each validated against the
+  user's own words before it is applied. Two tones: *Accountant* and *Buddy*.
+- **Bank import.** Monobank webhook and statement sync, tokens encrypted at rest; manual and cash tracking
   (ATM withdrawals become a cash wallet) for people who do not connect a bank.
-- **AI categorisation** into the 50/30/20 buckets with Redis caching, a circuit breaker and keyword fallback.
-- **Safe retries.** `Idempotency-Key` on `POST /transactions/`: a retried request returns the first result.
-- **Push notifications** (APNs over HTTP/2): spending thresholds and goal milestones, per-device language.
-- **Hardening.** bcrypt passwords, short-lived JWT + refresh tokens, per-user rate limiting (per IP on `/auth`),
-  soft deletes, account deletion endpoint, request ids and structured logs.
+- **50/30/20 budgeting** with AI categorisation, Redis caching, a circuit breaker and a keyword fallback.
+- **iOS app.** SwiftUI, MVVM + Clean Architecture, home-screen widget, Face ID lock, push notifications,
+  Ukrainian and English localisation, dark burgundy design.
+- **Security.** bcrypt, short-lived JWTs, rotating refresh tokens with reuse detection, rate limiting,
+  idempotent writes, account deletion.
 
 ## Architecture
 
-Clean Architecture; source dependencies point inwards only, and `tests/test_architecture.py` fails the build if a
-layer imports something it should not.
-
 ```mermaid
 flowchart LR
-    C[iOS client] -->|HTTPS / JSON| P
+    subgraph iPhone
+        APP[iOS app<br/>SwiftUI · MVVM] --- W[Widget]
+    end
+    APP -->|HTTPS / JSON| P
     subgraph Backend
-        P[presentation<br/>FastAPI, schemas, middleware] --> A[application<br/>use cases, services, DTOs]
+        P[presentation<br/>FastAPI, schemas, middleware] --> A[application<br/>use cases, services]
         A --> D[domain<br/>entities, value objects, ports]
-        I[infrastructure<br/>SQLAlchemy, Ollama, Monobank, APNs, Fernet] -.implements.-> D
+        I[infrastructure<br/>SQLAlchemy, Ollama, Monobank, APNs] -.implements.-> D
     end
     I --> DB[(PostgreSQL)]
-    I --> R[(Redis, optional)]
-    I --> G[Ollama<br/>local model]
+    I --> R[(Redis)]
+    I --> G[Ollama<br/>local LLM]
     I --> M[Monobank API]
 ```
 
-Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Deployment checklist: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-Migrations: [docs/alembic-guide.md](docs/alembic-guide.md).
+Backend dependencies point inwards only; `tests/test_architecture.py` fails the build if a layer imports something
+it should not. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Tech stack
 
 | Area | Choice |
 |---|---|
-| API | FastAPI, Pydantic v2, Uvicorn |
+| iOS | Swift, SwiftUI, WidgetKit, LocalAuthentication, Keychain, XCTest |
+| API | Python 3.11, FastAPI, Pydantic v2, Uvicorn |
 | Data | PostgreSQL 16, SQLModel / SQLAlchemy, Alembic |
-| AI | Local LLM via Ollama (e.g. `gemma3:4b`) behind a port, rule-based fallbacks |
-| Security | bcrypt, python-jose (JWT), cryptography (Fernet) |
-| Infra | Docker Compose, Caddy (TLS), optional Redis |
-| Quality | pytest (370+ tests), ruff, pip-audit, GitHub Actions with a real PostgreSQL and an HTTP e2e job |
+| AI | Local LLM via Ollama (`gemma3:4b`) behind a port, rule-based fallbacks |
+| Security | bcrypt, PyJWT, Fernet; rotating refresh tokens with reuse detection |
+| Infra | Docker Compose, Caddy (TLS), Redis, GitHub Actions |
+| Quality | 615 backend tests (91% coverage), HTTP end-to-end test, 240+ iOS tests, ruff, pip-audit |
 
-## Quick start
+## Repository layout
+
+```
+backend/        FastAPI service (domain, application, infrastructure, presentation), migrations, tests
+ios/            Xcode project: app, widget extension, tests, fastlane
+deploy/         Caddyfile for TLS termination
+docs/           architecture, deployment, migrations
+scripts/e2e/    HTTP smoke test of the whole product flow
+```
+
+## Getting started
+
+### Backend
 
 ```bash
-cp backend/.env.example .env     # then fill in SECRET_KEY, ENCRYPTION_KEY, DB_*
-make up                          # API on :8000 with hot reload, PostgreSQL on the compose network
+cp backend/.env.example .env     # fill in SECRET_KEY, ENCRYPTION_KEY, DB_*
+make up                          # API on :8000 with hot reload + PostgreSQL
 curl localhost:8000/health
 ```
 
-Migrations run when the container starts. Interactive API docs are served at `/docs` when `DEBUG=true`.
-The advisor talks through a local model: `brew install ollama && ollama pull gemma3:4b` (see `AI_PROVIDER`,
-`OLLAMA_URL`, `OLLAMA_MODEL` in `.env.example`). Without it, or with `AI_PROVIDER=none`, categorisation, advice and
-chat use the rule-based fallbacks.
+Migrations run when the container starts; interactive docs are at `/docs` when `DEBUG=true`.
+For the AI advisor: `brew install ollama && ollama pull gemma3:4b`. Without it (or with `AI_PROVIDER=none`) the
+rule-based fallbacks answer.
 
 ```bash
-make test    # unit + API tests, in-memory SQLite, no external services
+make test    # unit + API tests (in-memory SQLite)
 make lint    # ruff
 make e2e     # full product flow over HTTP against a running stack
+```
+
+<details>
+<summary>Without Docker</summary>
+
+```bash
+python3.11 -m venv .venv && . .venv/bin/activate
+pip install -r backend/requirements-dev.txt
+cp backend/.env.example .env     # set DB_HOST=localhost for a local PostgreSQL 16
+cd backend
+pytest tests/                    # TEST_DATABASE_URL=postgresql://... adds the PostgreSQL tests
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+</details>
+
+### iOS
+
+Requires Xcode 26.2+.
+
+```bash
+open ios/Pet-IOS-Project.xcodeproj
+```
+
+Debug builds talk to `http://localhost:8000/api/v1`. To use another backend (a tunnel or LAN address), put
+`API_BASE_URL = https:/$()/<host>/api/v1` into the git-ignored `ios/Configuration/Development.local.xcconfig`.
+Run the tests with ⌘U or:
+
+```bash
+cd ios && xcodebuild test -project Pet-IOS-Project.xcodeproj -scheme Pet-IOS-Project \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:Pet-IOS-ProjectTests
 ```
 
 ## API overview
@@ -88,33 +130,19 @@ All routes are under `/api/v1`.
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `/auth/login`, `/auth/token`, `/auth/refresh` |
-| Users | `GET /users/me`, `PUT /users/me/settings` (tracking mode, advisor tone), `POST/DELETE /users/me/device-token`, `DELETE /users/me` |
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/token`, `/auth/refresh`, `/auth/logout` |
+| Users | `GET /users/me`, `PUT /users/me/settings`, `POST/DELETE /users/me/device-token`, `DELETE /users/me` |
 | Transactions | `POST/GET /transactions/`, `GET /transactions/summary`, `POST /transactions/sync`, `GET/PUT/DELETE /transactions/{id}` |
 | Budgets | `POST/GET /budgets/`, `GET /budgets/current`, `GET /budgets/safe-to-spend`, `PATCH /budgets/{id}` |
-| Plan | `GET /plan/`, obligations and goals (`POST`/`DELETE`), `POST /plan/goals/{id}/contribute`, `POST /plan/chat` |
+| Plan | `GET /plan/`, obligations and goals, `POST /plan/goals/{id}/contribute`, `POST /plan/chat` |
 | Advisor | `POST /advisor/advice`, `POST /advisor/validate-purchase` |
 | Webhooks | `POST /webhooks/monobank/{hash}` |
 
-## Project layout
+## Deployment
 
-```
-backend/
-  app/
-    domain/          entities, value objects, ports (no framework imports)
-    application/     use cases, services, DTOs
-    infrastructure/  persistence, repositories, local LLM, Monobank, APNs, security, rate limiting
-    presentation/    FastAPI endpoints, schemas, middleware, dependency wiring
-  alembic/           migrations
-  tests/             unit, API, architecture and Postgres-backed tests
-deploy/              Caddyfile for TLS termination
-docs/                architecture, deployment, migrations
-scripts/e2e/         HTTP smoke test of the whole product flow
-```
+A single-server setup with Docker Compose, Caddy and automatic pre-migration backups is described in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-## Status
+## Author
 
-The backend is feature-complete for the MVP and covered by CI. It has not been deployed to production yet;
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) is the checklist for a single-server setup.
-
-Not done yet: a subscription/billing flow, push credentials (APNs key). Redis is part of the production compose file only; the dev stack falls back to in-memory limits and no AI cache.
+**Valeria Malysheva** · [GitHub](https://github.com/Malysheva-Valeria)

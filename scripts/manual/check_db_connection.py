@@ -9,7 +9,7 @@ db_user = os.getenv('DB_USER', 'postgres')
 db_pass = os.getenv('DB_PASS', 'finance_dev_pass_2024')
 db_name = os.getenv('DB_NAME', 'finance_db')
 db_host = os.getenv('DB_HOST', 'localhost')
-db_port = os.getenv('DB_PORT', '5433')  # ← Тепер читає з .env!
+db_port = os.getenv('DB_PORT', '5433')  # from .env
 
 conn_string = f"postgresql://{db_user}:{db_pass}@{db_host}:{db_port}/{db_name}"
 

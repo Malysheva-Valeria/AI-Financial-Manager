@@ -61,8 +61,12 @@ git pull
 docker compose -f docker-compose.prod.yml --env-file .env up -d --build api
 ```
 
-The dump is taken before the migration. To roll back a bad migration: stop `api`, restore the newest
-`pre-migration-*.sql.gz` (command in `backend/docker-entrypoint.sh`), start the previous image.
+The dump is taken before the migration. To roll back a bad migration:
+
+1. Stop `api` so nothing writes to the half-migrated schema.
+2. Restore the newest dump:
+   `gunzip -c "$BACKUP_DIR/pre-migration-<timestamp>.sql.gz" | psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" "$DB_NAME"`
+3. Start the previous image. `alembic downgrade` is not run automatically: some downgrades lose data.
 
 ## 6. Backups and restore
 
@@ -80,7 +84,7 @@ The dump is taken before the migration. To roll back a bad migration: stop `api`
   The client address comes from the proxy's `X-Forwarded-For`, which uvicorn trusts because the API port is never published.
 - **Connections**: workers x (pool 5 + overflow 10) = 30 of Postgres' 100 with the default 2 workers. Raise `WEB_CONCURRENCY`
   only together with a lower pool or a higher `max_connections`.
-- **CI**: `.github/workflows/ci.yml` runs lint, the tests (SQLite and PostgreSQL), applies the migrations and runs the
+- **CI**: `.github/workflows/backend.yml` runs lint, the tests (SQLite and PostgreSQL), applies the migrations and runs the
   end-to-end smoke test against a real server.
 
 ## Not covered yet

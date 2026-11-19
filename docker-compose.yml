@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:15-alpine
+    image: postgres:16-alpine   # the same major version as production (docker-compose.prod.yml) and CI
     container_name: finance_db
     restart: always
     environment:
@@ -8,7 +8,8 @@ services:
       POSTGRES_PASSWORD: ${DB_PASS}
       POSTGRES_DB: ${DB_NAME}
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      # PostgreSQL 16 data volume.
+      - pg16_data:/var/lib/postgresql/data
     ports:
       - "127.0.0.1:5433:5432"   # this machine only
     healthcheck:
@@ -26,9 +27,8 @@ services:
       target: development  # Use development stage for local dev
     container_name: finance_api
     restart: always
-    # --no-access-log: the raw access line would print the secret Monobank webhook address; our JSON log masks it.
-    # Behind a tunnel every request reaches the container from the Docker gateway (172.20.0.1 on this machine; see
-    # `docker network inspect`). Only that address may set X-Forwarded-For, so a client cannot fake its IP.
+    # No raw access log: it would expose webhook URLs (the JSON log masks them).
+    # Only the Docker gateway may set X-Forwarded-For.
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --no-access-log --proxy-headers --forwarded-allow-ips ${TRUSTED_PROXY_IPS:-172.20.0.1}
     env_file: .env
     environment:
@@ -51,7 +51,7 @@ services:
       start_period: 40s
 
 volumes:
-  pg_data:
+  pg16_data:
     driver: local
   db_backups:
     driver: local

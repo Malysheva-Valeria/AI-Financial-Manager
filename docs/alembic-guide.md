@@ -19,12 +19,12 @@ Alembic has been initialized and configured for Docker environment with:
 
 ### 1. After Merging Model Changes
 
-Once PR #7, #8, #9 are merged to `develop`:
+Once PR #7, #8, #9 are merged to `main`:
 
 ```bash
-# Update develop branch
-git checkout develop
-git pull origin develop
+# Update main
+git checkout main
+git pull origin main
 
 # Navigate to backend directory
 cd backend
