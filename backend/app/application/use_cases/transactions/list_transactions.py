@@ -10,7 +10,7 @@ class ListTransactionsUseCase:
     def __init__(self, transaction_repo: ITransactionRepository):
         self.transaction_repo = transaction_repo
 
-    async def execute(
+    def execute(
         self, user_id: int, page: int, per_page: int,
         start: Optional[date] = None, end: Optional[date] = None,
         category: Optional[BudgetCategory] = None,

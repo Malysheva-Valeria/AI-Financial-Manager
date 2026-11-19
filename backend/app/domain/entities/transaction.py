@@ -1,11 +1,11 @@
 """Transaction entity: one income or expense of a user."""
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Optional
 
 from app.domain.entities._common import to_decimal, utcnow
-from app.domain.value_objects.money import MAX_AMOUNT
+from app.domain.value_objects.money import MAX_AMOUNT, round_money
 from app.domain.value_objects.budget_category import BudgetCategory
 from app.domain.value_objects.payment_method import PaymentMethod
 from app.domain.value_objects.transaction_source import TransactionSource
@@ -39,10 +39,18 @@ class Transaction:
         self.validate()
 
     def validate(self) -> None:
-        self.amount = to_decimal(self.amount)
+        # One sign for everything: the amount is a size, the direction is transaction_type (the bank sends
+        # expenses as negative numbers, clients may send either; both are stored the same way).
+        try:
+            amount = abs(to_decimal(self.amount))
+            if not amount.is_finite():
+                raise ValueError("not finite")
+            self.amount = round_money(amount)   # the column holds cents
+        except (InvalidOperation, ValueError) as exc:
+            raise DomainValidationError("Amount must be a finite number") from exc
         if self.amount == 0:
-            raise DomainValidationError("Amount cannot be zero")
-        if abs(self.amount) > MAX_AMOUNT:
+            raise DomainValidationError("Amount cannot be zero (it must be at least 0.01)")
+        if self.amount > MAX_AMOUNT:
             raise DomainValidationError(f"Amount must not exceed {MAX_AMOUNT:,.2f}")
         self.description = (self.description or "").strip()
         self.currency = (self.currency or "").strip().upper()
@@ -64,10 +72,7 @@ class Transaction:
         transaction_date: Optional[date] = None,
         subcategory: Optional[str] = None,
     ) -> None:
-        """
-        Apply the changes a user may make; None means "leave as is".
-        Bank-imported rows mirror the statement, so their amount and date stay as imported.
-        """
+        """Apply user edits; None keeps a field. Bank imports keep amount, date and method."""
         if amount is not None and not self.is_bank_import:
             self.amount = amount
         if description is not None:
@@ -76,7 +81,9 @@ class Transaction:
             self.category = category
         if subcategory is not None:
             self.subcategory = subcategory
-        if payment_method in (PaymentMethod.CARD, PaymentMethod.CASH):
+        # A bank row's payment method comes from the statement (an ATM withdrawal stays CASH_WITHDRAWAL even if the
+        # client sends CARD back with an edited description).
+        if payment_method in (PaymentMethod.CARD, PaymentMethod.CASH) and not self.is_bank_import:
             self.payment_method = PaymentMethod(payment_method).value
         if transaction_date is not None and not self.is_bank_import:
             self.transaction_date = transaction_date

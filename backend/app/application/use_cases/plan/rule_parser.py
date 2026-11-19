@@ -1,16 +1,14 @@
-"""
-Offline fallback for the plan chat: a deliberately conservative phrase parser used only
-when no AI is available (AI_PROVIDER=none, or the local model is down). It recognises a few unambiguous patterns in
-Ukrainian/English and returns the same action dicts the AI extractor produces; anything
-unclear yields no action (the user can always use the Plan screen). A message with several
-intents ("rent 8000 and save 15000 for a trip") is split into clauses that are read one by one.
-"""
+"""Offline rule-based parser for the plan chat, used when no model is available.
+Recognises unambiguous patterns only; unclear messages yield no action."""
 import re
 from datetime import date, timedelta
 from typing import Optional
+
+from app.application.use_cases.plan.amounts import NUMBER, amounts_in, to_amount
 from app.shared.helpers import today as local_today
 
-_AMOUNT = re.compile(r"(\d[\d\s]*(?:[.,]\d{1,2})?)\s*(?:грн|uah|₴|гривень|гривні)?", re.IGNORECASE)
+_AMOUNT = re.compile(NUMBER + r"\s*(?:грн|uah|₴|гривень|гривні)?", re.IGNORECASE)
+_CURRENCY_WORD = r"(?:\s*(?:грн|uah|₴|гривень|гривні|hrn)\.?)?"
 
 _OBLIGATION_WORDS = (
     "обов'язков", "обовʼязков", "обов’язков", "комуналк", "оренд", "кредит", "іпотек", "підписк", "інтернет",
@@ -19,16 +17,19 @@ _OBLIGATION_WORDS = (
 _GOAL_WORDS = ("ціль", "цілі", "накопич", "відкласти на", "goal", "save for", "saving for")
 _SAVE_FOR = re.compile(
     r"(?:відкласти|відкладати|накопичити|накопичувати|save|set aside)\s+"
-    r"(?P<amount>\d[\d\s]*(?:[.,]\d{1,2})?)\s*(?:грн|uah|₴)?\s+(?:на|for)\s+(?P<name>.+)",
+    r"(?P<amount>" + NUMBER + r")\s*(?:грн|uah|₴)?\s+(?:на|for)\s+(?P<name>.+)",
     re.IGNORECASE,
 )
 _CLAUSE_SPLIT = re.compile(r"\s*(?:;|\n|,\s|\s(?:і|та|а ще|ще|and|also)\s)\s*", re.IGNORECASE)
+# Income changes need an explicit command followed by the amount.
+_INCOME_KEYWORD = r"(?:(?:місячн\w*|monthly)\s+)?(?:бюджет\w*|дох[оі]д\w*|зарплат\w*|income|budget|salary)"
 _INCOME_CHANGE = re.compile(
-    r"(?:змін|постав|зроби|оновит|встанов|change|set|update|make)\w*.*?"
-    r"(?:місячн\w*\s+(?:бюджет|дохід|доход)|бюджет|дохід|monthly\s+(?:budget|income)|income|budget)",
+    r"(?:(?:змін\w*|постав\w*|встанов\w*|онов\w*|зроби\w*|change|set|update|make)\s+(?:[^\W\d]+\s+){0,3}?"
+    + _INCOME_KEYWORD + r"|(?:мій|моя|my)\s+" + _INCOME_KEYWORD + r")"
+    r"\s*(?:(?:з|from)\s+(?:" + NUMBER + r")" + _CURRENCY_WORD + r"[\s,]*)?"
+    r"(?:на|до|to|=|:|—|-|is|тепер|становить|now)?\s*(?P<amount>" + NUMBER + r")",
     re.IGNORECASE,
 )
-_TARGET_AMOUNT = re.compile(r"(?:на|до|to|=)\s*(\d[\d\s]*(?:[.,]\d{1,2})?)", re.IGNORECASE)
 _CASH_WORDS = ("готівк", "cash")
 _SPEND_WORDS = ("витрат", "купив", "купила", "заплатив", "заплатила", "записав", "записала", "віддав", "віддала",
                 "spent", "paid", "bought", "logged")
@@ -36,16 +37,9 @@ _NEEDS_WORDS = ("продукт", "ринок", "ринк", "аптек", "пр�
 
 
 def _number(text: str) -> Optional[float]:
-    best = None
-    for m in _AMOUNT.finditer(text):
-        raw = re.sub(r"\s", "", m.group(1)).replace(",", ".")
-        try:
-            value = float(raw)
-        except ValueError:
-            continue
-        if value > 0 and (best is None or value > best):
-            best = value
-    return best
+    """Largest amount in the text."""
+    values = [v for v in amounts_in(text) if v > 0]
+    return float(max(values)) if values else None
 
 
 def _clean_name(text: str, drop: tuple[str, ...]) -> str:
@@ -54,6 +48,9 @@ def _clean_name(text: str, drop: tuple[str, ...]) -> str:
     text = _AMOUNT.sub(" ", text)
     for w in drop:
         text = re.sub(w + r"\w*", " ", text, flags=re.IGNORECASE)
+    # strip command verbs and calendar words from names
+    text = re.sub(r"\b(?:встанов|постав|зроб|змін|онов|створ|запиш|нагадуванн)\w*|\b(?:числа|числі|рази|разів)\b",
+                  " ", text, flags=re.IGNORECASE)
     text = re.sub(r"\b(додай|додати|add|a|an|the|на|for|per|в|у|місяць|month|щомісяця|грн|uah|до|by|за|мені|я|та|і|bill|payment)\b", " ", text,
                   flags=re.IGNORECASE)
     return " ".join(text.replace("'", "").split()).strip(" .,:;-")[:100]
@@ -85,21 +82,15 @@ def parse_message(message: str, goal_names: list[str], today: Optional[date] = N
 
 
 def _parse_income_change(message: str) -> Optional[dict]:
-    """"змінити суму місячного бюджету з 10 000 на 17 000" -> set_income 17000 (the number after на/to, else the last)."""
-    if not _INCOME_CHANGE.search(message):
+    """Explicit income change command, ignored when the message is about something else."""
+    low = message.lower()
+    if any(w in low for w in _GOAL_WORDS + _OBLIGATION_WORDS + _CASH_WORDS) or "платіж" in low:
         return None
-    targets = _TARGET_AMOUNT.findall(message)
-    raw = targets[-1] if targets else None
-    if raw is None:
-        numbers = _AMOUNT.findall(message)
-        raw = numbers[-1] if numbers else None
-    if raw is None:
+    m = _INCOME_CHANGE.search(message)
+    if not m:
         return None
-    try:
-        amount = float(re.sub(r"\s", "", raw).replace(",", "."))
-    except ValueError:
-        return None
-    return {"type": "set_income", "amount": amount} if amount > 0 else None
+    amount = to_amount(m.group("amount"))
+    return {"type": "set_income", "amount": float(amount)} if amount and amount > 0 else None
 
 
 def _parse_clause(message: str, goal_names: list[str], today: date) -> list[dict]:
@@ -110,20 +101,20 @@ def _parse_clause(message: str, goal_names: list[str], today: date) -> list[dict
 
     has = lambda words: any(w in low for w in words)  # noqa: E731
 
-    # Cash purchase: "купив на ринку за 250 готівкою"
+    # Cash purchase
     if has(_CASH_WORDS) and has(_SPEND_WORDS):
         desc = _clean_name(low, _CASH_WORDS + _SPEND_WORDS) or "Cash"
         return [{"type": "log_cash_expense", "description": desc, "amount": amount,
                  "category": "NEEDS" if has(_NEEDS_WORDS) else "WANTS"}]
 
-    # Money put toward an existing goal: "відклав 2000 на відпустку"
-    if has(("відклав", "поклав", "put aside", "saved ", "contributed")):
+    # Contribution to an existing goal
+    if has(("відклав", "відклал", "поклав", "поклал", "put aside", "saved ", "contributed")):
         for name in goal_names:
-            # compare on a stem so Ukrainian case endings match ("відпустка" ~ "відпустку")
+            # stem match to tolerate case endings
             if name.lower()[: max(len(name) - 1, 4)] in low:
                 return [{"type": "contribute_goal", "name": name, "amount": amount}]
 
-    # New goal from a sentence: "хочу відкласти 15000 на відпустку за 150 днів"
+    # New goal from a savings sentence
     saving = _SAVE_FOR.search(low)
     if saving:
         name = _clean_name(saving.group("name"), ())
@@ -132,14 +123,14 @@ def _parse_clause(message: str, goal_names: list[str], today: date) -> list[dict
             return [{"type": "add_goal", "name": name.capitalize(), "target_amount": target,
                      "deadline": _deadline(low, today)}]
 
-    # New goal: "ціль відпустка 30000 за 5 місяців"
+    # New goal
     if has(_GOAL_WORDS):
         name = _clean_name(low, _GOAL_WORDS)
         if name:
             return [{"type": "add_goal", "name": name.capitalize(), "target_amount": amount,
                      "deadline": _deadline(low, today)}]
 
-    # Fixed obligation: "додай платіж інтернет 300", "оренда 10000"
+    # Fixed obligation
     if has(_OBLIGATION_WORDS) or "платіж" in low or "payment" in low:
         name = _clean_name(low, ("платіж", "payment") + tuple(w for w in ("обов'язков", "обовʼязков", "обов’язков", "obligation")))
         if name:

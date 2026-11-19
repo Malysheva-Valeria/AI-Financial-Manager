@@ -6,10 +6,7 @@ from app.domain.interfaces.password_hasher import IPasswordHasher
 from app.domain.interfaces.unit_of_work import IUnitOfWork
 
 class RegisterUserUseCase:
-    """
-    Use Case for registering a new user.
-    Coordinator of business logic.
-    """
+    """Register a new user."""
     
     def __init__(self, user_repo: IUserRepository, password_hasher: IPasswordHasher, uow: IUnitOfWork):
         self.user_repo = user_repo
@@ -17,18 +14,7 @@ class RegisterUserUseCase:
         self.password_hasher = password_hasher
 
     def execute(self, dto: RegisterUserDTO) -> User:
-        """
-        Register a new user.
-        
-        Args:
-            dto: Registration data (email, password)
-            
-        Returns:
-            User: The creating user entity
-            
-        Raises:
-            ValueError: If user with email already exists
-        """
+        """Create the user; raises ValueError if the email is taken."""
         # 1. Check if user already exists
         existing_user = self.user_repo.get_by_email(dto.email)
         if existing_user:

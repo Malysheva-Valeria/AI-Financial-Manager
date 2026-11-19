@@ -1,9 +1,4 @@
-"""Translation between domain entities and SQLModel rows.
-
-Entity fields mirror the table columns one to one, so the mapping is generic:
-entity -> row for inserts, row -> entity for reads, and a copy of the persisted
-state back onto the caller's entity so its id / defaults stay in sync.
-"""
+"""Generic mapping between domain entities and SQLModel rows."""
 from dataclasses import fields
 from typing import Type, TypeVar
 

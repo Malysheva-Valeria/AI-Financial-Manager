@@ -5,7 +5,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
-from jose import jwt
+import jwt
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -71,7 +71,7 @@ def test_delivers_to_sandbox_with_valid_es256_provider_token():
     jwt_token = headers["authorization"].removeprefix("bearer ")
     header = jwt.get_unverified_header(jwt_token)
     assert header["alg"] == "ES256" and header["kid"] == "KEY123"
-    assert jwt.get_unverified_claims(jwt_token)["iss"] == "TEAM123"
+    assert jwt.decode(jwt_token, options={"verify_signature": False})["iss"] == "TEAM123"
 
 
 def test_production_host_and_token_reuse():

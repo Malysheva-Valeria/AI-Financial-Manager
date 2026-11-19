@@ -1,7 +1,4 @@
-"""
-Forecasting from real transaction history (manual entries + synced Monobank statements).
-Pure functions — no I/O.
-"""
+"""Forecasts from transaction history (pure functions)."""
 import re
 from collections import defaultdict
 from datetime import date, timedelta
@@ -32,11 +29,7 @@ def normalize(description: str) -> str:
 
 
 def analyze_history(transactions: list, today: date) -> Optional[dict]:
-    """
-    Aggregates the last full months. Returns None when there is no usable history.
-    Savings-category expenses are transfers to savings, not consumption, so they
-    do not reduce the surplus.
-    """
+    """Monthly averages over the last full months; None without history."""
     months: dict[tuple[int, int], dict[str, Decimal]] = defaultdict(
         lambda: {"income": Decimal("0"), "expense": Decimal("0"),
                  "cash_logged": Decimal("0"), "withdrawn": Decimal("0")}
@@ -74,10 +67,7 @@ def analyze_history(transactions: list, today: date) -> Optional[dict]:
 
 
 def detect_recurring(transactions: list, known_names: list[str]) -> list[dict]:
-    """
-    Expenses that repeat in 2+ different months with a similar amount (±15%) look like
-    fixed obligations (rent, subscriptions, loan payments). Skips ones already tracked.
-    """
+    """Expenses repeating monthly with a similar amount (±15%)."""
     groups: dict[str, list] = defaultdict(list)
     for t in transactions:
         if t.transaction_type != TransactionType.EXPENSE or t.transaction_date is None:
@@ -106,13 +96,7 @@ def detect_recurring(transactions: list, known_names: list[str]) -> list[dict]:
 
 
 def forecast_goals(goal_rows: list[dict], history: Optional[dict], today: date) -> None:
-    """
-    Adds `forecast` to each goal row (in place):
-      planned_date    — when the goal is reached if the planned monthly contribution is kept
-      realistic_date  — when it is reached at the user's *actual* historical saving pace
-                        (average monthly surplus, shared between goals pro rata)
-      on_pace         — realistic date is not later than the deadline (None without deadline/history)
-    """
+    """Add planned and realistic goal dates to each goal row."""
     surplus = Decimal(str(history["avg_monthly_surplus"])) if history else None
     total_plan = sum((Decimal(str(g["monthly_contribution"])) for g in goal_rows), Decimal("0"))
     active = [g for g in goal_rows if g["remaining"] > 0]

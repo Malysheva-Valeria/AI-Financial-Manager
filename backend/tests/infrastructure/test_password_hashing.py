@@ -1,6 +1,4 @@
-"""
-Unit tests for password hashing and verification.
-"""
+"""Password hashing and verification."""
 from app.infrastructure.security.password_hasher import BcryptPasswordHasher
 
 _hasher = BcryptPasswordHasher()
@@ -114,17 +112,9 @@ class TestPasswordSecurity:
         
         assert verify_password(unicode_password, hashed) is True
     
-    def test_hashing_performance(self):
-        """Hashing should complete in reasonable time."""
-        import time
-        
-        password = "TestPassword123"
-        start = time.time()
-        hash_password(password)
-        duration = time.time() - start
-        
-        # With rounds=12, should complete in under 0.5 seconds
-        assert duration < 0.5
+    def test_hashing_cost_is_bcrypt_12(self):
+        """The cost is fixed by the rounds in the hash, not by a wall-clock limit (that failed on a busy runner)."""
+        assert hash_password("TestPassword123").startswith("$2b$12$")
 
 
 class TestBcryptRounds:

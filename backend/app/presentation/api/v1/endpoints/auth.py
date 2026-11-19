@@ -1,5 +1,7 @@
+"""Sign-up, sign-in, token refresh and sign-out.
+Sync endpoints so bcrypt and DB calls run in the thread pool."""
 from typing import Annotated, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import ValidationError
 from fastapi.security import OAuth2PasswordRequestForm
 
@@ -9,16 +11,15 @@ from app.presentation.api.v1.schemas.auth_schema import (
 from app.application.dto.auth_dto import RegisterUserDTO, LoginUserDTO
 from app.application.use_cases.auth.register_user import RegisterUserUseCase
 from app.application.use_cases.auth.login_user import LoginUserUseCase
-from app.application.use_cases.auth.refresh_token import RefreshTokenUseCase
+from app.application.use_cases.auth.session_tokens import SessionTokens, TokenPair
 from app.core.config import settings
 from app.domain.errors import InvalidTokenError
 from app.domain.interfaces.password_hasher import IPasswordHasher
 from app.domain.interfaces.rate_limiter import IRateLimiter
 from app.domain.interfaces.repositories import IUserRepository
-from app.domain.interfaces.token_service import ITokenService
 from app.domain.interfaces.unit_of_work import IUnitOfWork
 from app.presentation.api.dependencies import (
-    get_login_limiter, get_password_hasher, get_token_service, get_unit_of_work, get_user_repository,
+    get_login_limiter, get_password_hasher, get_session_tokens, get_unit_of_work, get_user_repository,
 )
 
 router = APIRouter()
@@ -49,28 +50,25 @@ def _login_dto(email: str, password: str) -> Optional[LoginUserDTO]:
         return None
 
 
+def _response(pair: TokenPair) -> TokenResponse:
+    return TokenResponse(access_token=pair.access_token, refresh_token=pair.refresh_token, token_type="bearer")
+
+
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-async def register(
+def register(
     request: UserRegisterRequest,
     repo: IUserRepository = Depends(get_user_repository),
     hasher: IPasswordHasher = Depends(get_password_hasher),
-    tokens: ITokenService = Depends(get_token_service),
+    sessions: SessionTokens = Depends(get_session_tokens),
     uow: IUnitOfWork = Depends(get_unit_of_work),
 ) -> TokenResponse:
-    """
-    Register a new user.
-    
-    - Returns 403 when registration is closed (REGISTRATION_ENABLED=false)
-    - Checks if email exists
-    - Creates user with MANUAL tracking mode
-    - Returns access token (immediate login)
-    """
+    """Register a user and return a token pair."""
     if not settings.registration_enabled:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Registration is closed")
     use_case = RegisterUserUseCase(repo, hasher, uow)
-    
+
     dto = RegisterUserDTO(email=request.email, password=request.password)
-    
+
     try:
         user = use_case.execute(dto)
     except ValueError as e:
@@ -86,87 +84,52 @@ async def register(
             detail="Internal server error"
         )
 
-    # Convert to TokenResponse (Immediate Login)
-    return TokenResponse(
-        access_token=tokens.create_access_token(email=user.email),
-        refresh_token=tokens.create_refresh_token(email=user.email),
-        token_type="bearer"
-    )
+    return _response(sessions.issue(user))   # immediate login
+
+
+def _sign_in(email: str, password: str, repo, hasher, sessions: SessionTokens, limiter) -> TokenResponse:
+    _throttle_login(limiter, email)
+    dto = _login_dto(email, password)
+    if dto is None:
+        raise _BAD_CREDENTIALS
+    user = LoginUserUseCase(repo, hasher).execute(dto)
+    if not user:
+        raise _BAD_CREDENTIALS
+    return _response(sessions.issue(user))
+
 
 @router.post("/token", response_model=TokenResponse)
-async def login_form(
+def login_form(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     repo: IUserRepository = Depends(get_user_repository),
     hasher: IPasswordHasher = Depends(get_password_hasher),
-    tokens: ITokenService = Depends(get_token_service),
+    sessions: SessionTokens = Depends(get_session_tokens),
     limiter: IRateLimiter = Depends(get_login_limiter),
 ) -> TokenResponse:
-    """
-    OAuth2 form login — required for Swagger UI auth and iOS URLSession form encoding.
-    Accepts: application/x-www-form-urlencoded  (username + password).
-    """
-    _throttle_login(limiter, form_data.username)
-    use_case = LoginUserUseCase(repo, hasher)
-    dto = _login_dto(form_data.username, form_data.password)
-    if dto is None:
-        raise _BAD_CREDENTIALS
-    user = use_case.execute(dto)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    return TokenResponse(
-        access_token=tokens.create_access_token(email=user.email),
-        refresh_token=tokens.create_refresh_token(email=user.email),
-    )
+    """OAuth2 form login (Swagger UI)."""
+    return _sign_in(form_data.username, form_data.password, repo, hasher, sessions, limiter)
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login_json(
+def login_json(
     request: UserLoginRequest,
     repo: IUserRepository = Depends(get_user_repository),
     hasher: IPasswordHasher = Depends(get_password_hasher),
-    tokens: ITokenService = Depends(get_token_service),
+    sessions: SessionTokens = Depends(get_session_tokens),
     limiter: IRateLimiter = Depends(get_login_limiter),
 ) -> TokenResponse:
-    """
-    JSON login — preferred endpoint for mobile clients.
-    Accepts: application/json  { "email": "...", "password": "..." }
-    """
-    _throttle_login(limiter, request.email)
-    use_case = LoginUserUseCase(repo, hasher)
-    dto = _login_dto(request.email, request.password)
-    if dto is None:
-        raise _BAD_CREDENTIALS
-    user = use_case.execute(dto)
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    return TokenResponse(
-        access_token=tokens.create_access_token(email=user.email),
-        refresh_token=tokens.create_refresh_token(email=user.email),
-    )
+    """JSON login for mobile clients."""
+    return _sign_in(request.email, request.password, repo, hasher, sessions, limiter)
 
 
 @router.post("/refresh", response_model=TokenResponse)
-async def refresh_access_token(
+def refresh_access_token(
     request: RefreshTokenRequest,
-    repo: IUserRepository = Depends(get_user_repository),
-    hasher: IPasswordHasher = Depends(get_password_hasher),
-    tokens: ITokenService = Depends(get_token_service),
+    sessions: SessionTokens = Depends(get_session_tokens),
 ) -> TokenResponse:
-    """
-    Exchange a valid refresh token for a new access/refresh token pair
-    (refresh tokens rotate on every use).
-    """
-    use_case = RefreshTokenUseCase(repo, tokens)
+    """Rotate a refresh token; reusing a spent token ends all sessions."""
     try:
-        user = use_case.execute(request.refresh_token)
+        return _response(sessions.refresh(request.refresh_token))
     except InvalidTokenError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -174,14 +137,12 @@ async def refresh_access_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
 
-    return TokenResponse(
-        access_token=tokens.create_access_token(email=user.email),
-        refresh_token=tokens.create_refresh_token(email=user.email),
-    )
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
+def logout(
+    request: RefreshTokenRequest,
+    sessions: SessionTokens = Depends(get_session_tokens),
+) -> Response:
+    """Sign out this device: its refresh token is revoked on the server. Always 204 (safe to repeat)."""
+    sessions.revoke(request.refresh_token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

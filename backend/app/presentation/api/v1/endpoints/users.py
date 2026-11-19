@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from app.application.dto.auth_dto import TrackingModeUpdateDTO
@@ -11,15 +12,10 @@ router = APIRouter()
 
 
 @router.get("/me", response_model=UserResponse)
-async def get_current_user_profile(
+def get_current_user_profile(
     current_user: User = Depends(get_current_user)
 ) -> User:
-    """
-    Get current user profile.
-
-    Requires valid JWT token.
-    Returns user details (excluding sensitive data).
-    """
+    """Current user profile."""
     return current_user
 
 
@@ -29,16 +25,12 @@ async def update_settings(
     current_user: User = Depends(get_current_user),
     service: UserService = Depends(get_user_service),
 ) -> User:
-    """
-    Update tracking mode (AUTO/MANUAL).
-
-    - **AUTO**: Requires valid 'mono_token'.
-    - **MANUAL**: Clears stored token.
-    """
+    """Switch tracking mode: AUTO requires a Monobank token, MANUAL clears it."""
     try:
-        return await service.update_tracking_mode(current_user, dto)
+        user = await service.prepare_settings(current_user, dto)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    return await run_in_threadpool(service.save_settings, user)
 
 
 class DeviceTokenBody(BaseModel):
@@ -72,10 +64,6 @@ async def delete_account(
     current_user: User = Depends(get_current_user),
     service: UserService = Depends(get_user_service),
 ) -> None:
-    """
-    Permanently delete the current user's account.
-
-    Removes the user row along with all of their transactions and budgets
-    (cascaded at the database level). This action cannot be undone.
-    """
-    service.delete_account(current_user)
+    """Permanently delete the account and all of its data."""
+    await service.disconnect_bank(current_user)
+    await run_in_threadpool(service.delete_account, current_user)

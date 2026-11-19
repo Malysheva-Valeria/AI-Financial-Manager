@@ -2,8 +2,7 @@
 
 
 class DomainValidationError(ValueError):
-    """A business rule was broken (e.g. a zero amount). It is a ValueError so existing handlers still catch it;
-    the API turns it into HTTP 422."""
+    """Broken business rule; mapped to HTTP 422."""
 
 
 class DuplicateError(Exception):
@@ -12,3 +11,8 @@ class DuplicateError(Exception):
 
 class InvalidTokenError(Exception):
     """A token is malformed, expired, signed with another key, or of the wrong kind."""
+
+
+class ConflictError(Exception):
+    """The request conflicts with stored data (e.g. a budget period that overlaps another one): HTTP 409.
+    The message is meant for the client."""

@@ -1,9 +1,5 @@
 """Per-client request throttling.
-
-The counting lives behind IRateLimiter (in memory for one process, Redis when several workers or instances
-must share a count; see infrastructure/rate_limit). The client is request.client.host; behind a reverse proxy
-run uvicorn with --proxy-headers so that is the real caller, not the proxy.
-"""
+Counting is delegated to IRateLimiter (in-memory or Redis)."""
 
 from typing import Callable, Optional
 

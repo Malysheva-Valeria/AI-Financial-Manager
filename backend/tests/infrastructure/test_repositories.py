@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
-from postgres_support import reset_schema, test_database_url
+from postgres_support import reset_schema, pg_test_url
 from app.domain.entities import Budget, Goal, Obligation, Transaction, User
 from app.domain.value_objects import BudgetCategory, TrackingMode, TransactionType
 from app.infrastructure.repositories.sqlalchemy_budget_repo import SQLAlchemyBudgetRepository
@@ -24,7 +24,7 @@ def session(request):
     if request.param == "sqlite":
         engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     else:
-        url = test_database_url()
+        url = pg_test_url()
         if not url:
             pytest.skip("TEST_DATABASE_URL not set")
         engine = create_engine(url)
@@ -181,3 +181,47 @@ class TestIdempotency:
         assert repo.get_by_idempotency_key(user.id + 1, "key-12345678") is None
         with pytest.raises(DuplicateError):
             repo.add(_tx(user.id, idempotency_key="key-12345678"))
+
+
+class TestRefreshTokenRepository:
+    """Revocation is a single conditional UPDATE: only one refresh wins."""
+
+    def test_a_token_is_revoked_only_once(self, session, user):
+        from datetime import timedelta
+        from app.domain.entities import RefreshToken
+        from app.infrastructure.repositories.sqlalchemy_refresh_token_repo import SQLAlchemyRefreshTokenRepository
+        repo = SQLAlchemyRefreshTokenRepository(session)
+        now = datetime.now(timezone.utc)
+        repo.add(RefreshToken(jti="j1", user_id=user.id, expires_at=now + timedelta(days=30)))
+        session.commit()
+        assert repo.revoke("j1", now, replaced_by="j2") is True
+        assert repo.revoke("j1", now, replaced_by="j3") is False
+        session.commit()
+        session.expire_all()
+        assert repo.get("j1").replaced_by == "j2"
+
+    def test_a_superseded_token_points_at_itself_and_is_read_fresh_under_a_lock(self, session, user):
+        """supersede() and get_for_update() read committed state."""
+        from datetime import timedelta
+        from sqlalchemy import update
+        from app.domain.entities import RefreshToken
+        from app.infrastructure.persistence.refresh_token_model import RefreshTokenModel
+        from app.infrastructure.repositories.sqlalchemy_refresh_token_repo import SQLAlchemyRefreshTokenRepository
+        repo = SQLAlchemyRefreshTokenRepository(session)
+        now = datetime.now(timezone.utc)
+        repo.add(RefreshToken(jti="s1", user_id=user.id, expires_at=now + timedelta(days=30)))
+        session.commit()
+        assert repo.get("s1").is_revoked is False                     # loaded into the identity map
+        session.execute(update(RefreshTokenModel).where(RefreshTokenModel.jti == "s1")
+                        .values(revoked_at=now, replaced_by="s2").execution_options(synchronize_session=False))
+        fresh = repo.get_for_update("s1")
+        assert fresh.is_rotated and fresh.replaced_by == "s2"
+        session.commit()
+        repo.add(RefreshToken(jti="s3", user_id=user.id, expires_at=now + timedelta(days=30)))
+        session.commit()
+        assert repo.supersede("s3", now) is True
+        assert repo.supersede("s3", now) is False
+        session.commit()
+        token = repo.get_for_update("s3")
+        assert token.is_superseded and not token.is_rotated and token.replaced_by == "s3"
+        session.commit()

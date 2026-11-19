@@ -7,16 +7,8 @@ VERDICT_NOT_RECOMMENDED = "NOT_RECOMMENDED"
 
 
 class ValidatePurchaseUseCase:
-    """
-    Decides whether a planned WANTS purchase fits the user's budget.
-
-    Pure function of the safe-to-spend snapshot (see CalculateSafeSpendUseCase) —
-    deterministic and free to call, no AI involved.
-
-    - OK:               fits inside today's daily limit
-    - CAUTION:          fits the month's remaining wants budget but squeezes the days that follow
-    - NOT_RECOMMENDED:  exceeds the remaining wants budget for the month
-    """
+    """Purchase verdict from the safe-to-spend snapshot (deterministic, no AI).
+    OK within today's limit, CAUTION within the month, else NOT_RECOMMENDED."""
 
     def execute(self, amount: Decimal, safe_to_spend: Optional[dict]) -> Optional[dict]:
         """Returns None when there is no active budget (safe_to_spend is None)."""

@@ -1,9 +1,4 @@
-"""
-Tests for the Advisor feature:
-  - POST /api/v1/advisor/advice endpoint
-  - AdvisorService
-  - RulesOnlyAdvisor.get_financial_advice (fallback path)
-"""
+"""Advisor endpoint, service and rule-based fallback."""
 import pytest
 from unittest.mock import MagicMock
 from fastapi.testclient import TestClient
@@ -21,9 +16,7 @@ from app.presentation.api.v1.schemas.advisor_schema import AdviceRequest, Advice
 client = TestClient(app)
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 def _make_user(user_id: int = 1, email: str = "test@example.com") -> UserModel:
     return UserModel(id=user_id, email=email, password_hash="x" * 60, tracking_mode="MANUAL")
@@ -35,9 +28,7 @@ def _auth_override(user: UserModel):
     return _override
 
 
-# ---------------------------------------------------------------------------
-# Schema tests
-# ---------------------------------------------------------------------------
+# Schema
 
 class TestAdviceSchema:
     def test_advice_request_valid(self):
@@ -63,9 +54,7 @@ class TestAdviceSchema:
         assert resp.safe_to_spend_daily == 150.0
 
 
-# ---------------------------------------------------------------------------
-# RulesOnlyAdvisor unit tests (no model → rule-based path)
-# ---------------------------------------------------------------------------
+# RulesOnlyAdvisor (no model)
 
 class TestRulesOnlyFinancialAdvice:
     def setup_method(self):
@@ -96,9 +85,7 @@ class TestRulesOnlyFinancialAdvice:
         assert "UAH" in result
 
 
-# ---------------------------------------------------------------------------
-# AdvisorService unit tests
-# ---------------------------------------------------------------------------
+# AdvisorService
 
 class TestAdvisorService:
     def _make_service(self, budget_ctx, advice_text="Great advice"):
@@ -141,9 +128,7 @@ class TestAdvisorService:
         assert call_args[0][1] == ctx
 
 
-# ---------------------------------------------------------------------------
-# Endpoint integration tests (mocked deps)
-# ---------------------------------------------------------------------------
+# Endpoint
 
 class TestAdvisorEndpoint:
     def setup_method(self):

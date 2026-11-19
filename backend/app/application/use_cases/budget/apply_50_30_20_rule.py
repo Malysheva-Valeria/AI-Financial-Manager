@@ -4,10 +4,8 @@ from app.domain.value_objects.money import round_money
 
 
 def apply_50_30_20(income: Decimal) -> tuple[Decimal, Decimal, Decimal]:
-    """
-    Split income into (needs, wants, savings) using the 50/30/20 rule.
-    Rounding remainder is added to needs to ensure the sum equals income exactly.
-    """
+    """Split income into (needs, wants, savings) by 50/30/20.
+    Rounding remainder goes to needs so the parts sum to the income."""
     if income < 0:
         raise ValueError("income cannot be negative")
 

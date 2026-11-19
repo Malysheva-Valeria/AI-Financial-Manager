@@ -3,12 +3,8 @@ from typing import Optional
 
 
 class IAIAdvisor(abc.ABC):
-    """
-    AI port: categorisation, advice, and the conversational budget plan.
-
-    The AI never computes money: it only classifies, extracts structured edits
-    from a message, and narrates facts that were computed deterministically.
-    """
+    """AI port: categorisation, advice and plan chat.
+    The model never computes money."""
 
     @property
     def is_available(self) -> bool:

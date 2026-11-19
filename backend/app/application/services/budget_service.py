@@ -7,7 +7,7 @@ from app.domain.entities import Budget
 from app.application.dto.budget_dto import CreateBudgetDTO, UpdateBudgetDTO
 from app.application.use_cases.budget.create_budget import CreateBudgetUseCase
 from app.application.use_cases.budget.calculate_safe_spend import CalculateSafeSpendUseCase
-from app.application.use_cases.budget.apply_50_30_20_rule import apply_50_30_20
+from app.application.use_cases.budget.follow_income import follow_income
 
 logger = structlog.get_logger()
 
@@ -42,17 +42,23 @@ class BudgetService:
     def get_budget_by_id(self, budget_id: int, user_id: int) -> Optional[Budget]:
         return self.budget_repo.get_by_id(budget_id, user_id)
 
-    def update_income(self, budget_id: int, user_id: int, dto: UpdateBudgetDTO) -> Optional[Budget]:
+    def update_budget(self, budget_id: int, user_id: int, dto: UpdateBudgetDTO) -> Optional[Budget]:
+        """Update income and/or category limits; custom limits must sum to the income."""
         budget = self.budget_repo.get_by_id(budget_id, user_id)
         if not budget:
             return None
+        income = dto.monthly_income if dto.monthly_income is not None else budget.monthly_income
+        if dto.needs is not None:
+            needs, wants, savings = dto.needs, dto.wants, dto.savings
+        else:
+            needs, wants, savings = self._follow_income(budget, income)
         with self.uow.transaction():
-            budget.reallocate(dto.monthly_income, *apply_50_30_20(dto.monthly_income))
+            budget.reallocate(income, needs, wants, savings)
             return self.budget_repo.update(budget)
+
+    @staticmethod
+    def _follow_income(budget: Budget, income):
+        return follow_income(budget, income)
 
     def get_safe_to_spend(self, user_id: int) -> Optional[dict]:
         return self._safe_spend_uc.execute(user_id)
-
-    async def update_budget_calculations(self, user_id: int, amount: float, category: str) -> None:
-        """Called by TransactionService after each transaction — no-op here, calculations are dynamic."""
-        logger.debug("budget_recalc_triggered", user_id=user_id, category=category, amount=amount)

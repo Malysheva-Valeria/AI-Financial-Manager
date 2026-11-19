@@ -18,6 +18,12 @@ def today() -> date:
     return datetime.now(_timezone).date()
 
 
+def local_date(unix_seconds: int | float) -> date:
+    """The calendar day of a moment in the app's timezone (a bank time of 00:30 in Kyiv is that day, not
+    the previous one as in UTC)."""
+    return datetime.fromtimestamp(unix_seconds, tz=_timezone).date()
+
+
 _CYRILLIC = re.compile(r"[а-яіїєґА-ЯІЇЄҐ]")
 
 
@@ -32,7 +38,7 @@ def clip(text, limit: int) -> str:
 
 
 def is_cyrillic(text) -> bool:
-    """True if the text contains Ukrainian/Russian letters: used to answer in the user's language."""
+    """True if the text has Cyrillic letters, so replies match the user's language."""
     return bool(_CYRILLIC.search(str(text or "")))
 
 

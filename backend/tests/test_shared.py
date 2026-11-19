@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 from app.application.use_cases.plan.forecast import history_window
-from app.shared.helpers import clip, fold, is_cyrillic, last_day_of_previous_month, shift_months
+from app.shared.helpers import clip, fold, is_cyrillic, last_day_of_previous_month, shift_months, today
 from app.shared.validators import currency_code, not_in_future, within_limit
 
 
@@ -44,9 +44,9 @@ class TestValidators:
 
     def test_not_in_future(self):
         assert not_in_future(None) is None
-        assert not_in_future(date.today()) == date.today()
+        assert not_in_future(today()) == today()
         with pytest.raises(ValueError, match="transaction_date"):
-            not_in_future(date.today() + timedelta(days=1), "transaction_date")
+            not_in_future(today() + timedelta(days=1), "transaction_date")
 
     def test_within_limit(self):
         assert within_limit(-99.5, Decimal("100")) == -99.5

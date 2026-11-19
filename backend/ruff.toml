@@ -2,9 +2,6 @@ line-length = 120
 target-version = "py311"
 
 [lint]
-# Ruff's own default rule set (pyflakes + a small slice of pycodestyle).
-# Deliberately not opting into bugbear/pyupgrade/etc: this codebase uses
-# FastAPI's `Depends(...)` default-argument pattern extensively, which
-# bugbear's B008 flags as a bug even though it's the correct idiom.
+# Ruff defaults; bugbear is off because B008 flags FastAPI's Depends() idiom.
 select = ["E4", "E7", "E9", "F"]
 ignore = []

@@ -1,4 +1,5 @@
 import structlog
+from copy import copy
 from dataclasses import replace
 from datetime import date
 from typing import Optional
@@ -17,16 +18,14 @@ from app.application.use_cases.transactions.update_transaction import UpdateTran
 from app.application.use_cases.transactions.list_transactions import ListTransactionsUseCase
 from app.application.use_cases.transactions.spending_summary import SpendingSummaryUseCase
 from app.domain.entities import Transaction
-from app.domain.errors import DuplicateError
+from app.domain.errors import ConflictError, DuplicateError
 from app.domain.value_objects.budget_category import BudgetCategory
 
 logger = structlog.get_logger()
 
-_LARGE_EXPENSE_THRESHOLD = 1000.0
-
 
 class TransactionService:
-    """Orchestrates transaction use cases, AI categorization, and notifications."""
+    """Transaction use cases, AI categorisation and alerts."""
 
     def __init__(
         self,
@@ -50,89 +49,97 @@ class TransactionService:
         self._bank_sync = SyncBankTransactionsUseCase(transaction_repo, self.create_transaction)
         self.list_use_case = ListTransactionsUseCase(transaction_repo)
 
-    async def create_transaction(self, user_id: int, dto: CreateTransactionDTO) -> Transaction:
-        """Create a transaction. A repeated Idempotency-Key returns the stored one (a retry after a timeout)."""
+    def create_transaction(self, user_id: int, dto: CreateTransactionDTO, notify: bool = True) -> Transaction:
+        """Create a transaction; a repeated Idempotency-Key returns the stored one (409 if deleted)."""
         if dto.idempotency_key:
             existing = self.transaction_repo.get_by_idempotency_key(user_id, dto.idempotency_key)
             if existing:
-                return existing
+                return self._replayed(existing)
             try:
-                return await self._create(user_id, dto)
+                return self._create(user_id, dto, notify)
             except DuplicateError:  # a concurrent request with the same key won the race
                 existing = self.transaction_repo.get_by_idempotency_key(user_id, dto.idempotency_key)
                 if existing:
-                    return existing
+                    return self._replayed(existing)
                 raise
-        return await self._create(user_id, dto)
+        return self._create(user_id, dto, notify)
 
-    async def _create(self, user_id: int, dto: CreateTransactionDTO) -> Transaction:
+    @staticmethod
+    def _replayed(existing: Transaction) -> Transaction:
+        if existing.is_deleted:
+            raise ConflictError("The transaction created with this Idempotency-Key has been deleted")
+        return existing
+
+    def _create(self, user_id: int, dto: CreateTransactionDTO, notify: bool = True) -> Transaction:
         if not dto.category:
+            self.uow.release()   # the model may think for up to a minute: do not hold a pooled connection meanwhile
             category, by_ai = self.categorize_use_case.execute(dto.description or "", dto.amount)
             dto = replace(dto, category=category.value, is_ai_categorized=by_ai)
 
         with self.uow.transaction():
-            saved = await self.create_use_case.execute(user_id, dto)
-            await self.budget_service.update_budget_calculations(
-                user_id=user_id,
-                amount=float(saved.amount),
-                category=saved.category.value,
-            )
+            saved = self.create_use_case.execute(user_id, dto)
             # Pushes describe committed data: they run only once the transaction has been committed.
-            self.uow.after_commit(lambda: self._notify_created(user_id, saved))
+            if notify:
+                self.uow.after_commit(lambda: self._notify(user_id, saved))
 
         return saved
 
-    def _notify_created(self, user_id: int, saved) -> None:
+    def _notify(self, user_id: int, saved: Transaction, previous: Optional[Transaction] = None) -> None:
         if self.spending_alert:
             try:
-                self.spending_alert(user_id, saved)
+                if previous is None:
+                    self.spending_alert(user_id, saved)
+                else:
+                    self.spending_alert(user_id, saved, previous=previous)
             except Exception as exc:
                 logger.error("spending_alert_failed", error=str(exc))
 
-        if float(saved.amount) > _LARGE_EXPENSE_THRESHOLD:
-            self.notification_service.send_push_notification(
-                user_id=str(user_id),
-                title="Large Expense Detected",
-                body=f"You spent {saved.amount} on {saved.category.value}.",
-            )
+    def import_bank_item(self, user_id: int, statement_item: dict) -> Optional[Transaction]:
+        """Save one bank statement item; None if already imported."""
+        return self._bank_sync.execute(user_id, statement_item)
 
-    async def import_bank_item(self, user_id: int, statement_item: dict) -> Optional[Transaction]:
-        """Save one bank statement item (webhook); None if it was already imported."""
-        return await self._bank_sync.execute(user_id, statement_item)
-
-    async def import_bank_items(self, user_id: int, statement_items: list[dict]) -> dict:
+    def import_bank_items(self, user_id: int, statement_items: list[dict]) -> dict:
         """Save a batch from a statement pull. Every item is its own transaction, so one bad item
-        does not undo the others."""
+        does not undo the others. A batch covers up to 30 days back: no push per item."""
         synced = skipped = 0
         for item in statement_items:
-            if await self.import_bank_item(user_id, item) is None:
+            if self._bank_sync.execute(user_id, item, notify=False) is None:
                 skipped += 1
             else:
                 synced += 1
         return {"synced": synced, "skipped": skipped}
 
-    async def get_user_transactions(
+    def get_user_transactions(
         self, user_id: int, page: int = 1, per_page: int = 20,
         start: Optional[date] = None, end: Optional[date] = None,
         category: Optional[BudgetCategory] = None,
     ) -> Page[Transaction]:
-        transactions, total = await self.list_use_case.execute(
+        transactions, total = self.list_use_case.execute(
             user_id=user_id, page=page, per_page=per_page, start=start, end=end, category=category
         )
         return Page(items=transactions, total=total, page=page, per_page=per_page)
 
-    async def get_transaction_by_id(self, transaction_id: int, user_id: int) -> Optional[Transaction]:
+    def get_transaction_by_id(self, transaction_id: int, user_id: int) -> Optional[Transaction]:
         return self.transaction_repo.get_by_id(transaction_id, user_id)
 
-    async def update_transaction(
+    def update_transaction(
         self, transaction_id: int, user_id: int, dto: UpdateTransactionDTO
     ) -> Optional[Transaction]:
+        # Pre-edit version, so alerts fire only on a real threshold crossing.
+        current = self.transaction_repo.get_by_id(transaction_id, user_id)
+        previous = copy(current) if current is not None else None
         with self.uow.transaction():
-            return self.update_use_case.execute(transaction_id, user_id, dto)
+            updated = self.update_use_case.execute(transaction_id, user_id, dto)
+            if updated is not None:
+                self.uow.after_commit(lambda: self._notify(user_id, updated, previous))
+            return updated
 
-    async def delete_transaction(self, transaction_id: int, user_id: int) -> bool:
+    def delete_transaction(self, transaction_id: int, user_id: int) -> bool:
         with self.uow.transaction():
             return self.transaction_repo.delete(transaction_id, user_id)
 
     def get_summary(self, user_id: int, start: date, end: date) -> dict:
-        return SpendingSummaryUseCase(self.transaction_repo).execute(user_id, start, end)
+        """Totals in the currency of the current budget (UAH without one): other currencies are not added up."""
+        budget = self.budget_service.get_current_budget(user_id)
+        currency = budget.currency if budget else "UAH"
+        return SpendingSummaryUseCase(self.transaction_repo).execute(user_id, start, end, currency)

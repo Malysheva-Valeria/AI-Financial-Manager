@@ -1,9 +1,7 @@
 import abc
 
 class INotificationService(abc.ABC):
-    """
-    Notification Service Interface for sending push notifications.
-    """
+    """Push notification port."""
 
     @abc.abstractmethod
     def send_push_notification(self, user_id: str, title: str, body: str) -> None:

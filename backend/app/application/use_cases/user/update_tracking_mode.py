@@ -25,25 +25,37 @@ def webhook_url_for(webhook_hash: str) -> Optional[str]:
     return f"{base}{settings.api_v1_str}/webhooks/monobank/{webhook_hash}"
 
 
+_UAH = 980
+
+
 def _pick_main_account(accounts: list[dict]) -> Optional[str]:
-    """Return account ID of the primary card (black > white > first available)."""
-    for preferred_type in ("black", "white"):
-        for account in accounts:
-            if account.get("type") == preferred_type:
-                return account.get("id")
-    return accounts[0].get("id") if accounts else None
+    """Return account ID of the primary card: a hryvnia card first (budgets are kept in UAH and bank amounts come in
+    the account's currency), then black > white > first available."""
+    uah = [a for a in accounts if a.get("currencyCode", _UAH) == _UAH]
+    for candidates in (uah, accounts):
+        for preferred_type in ("black", "white"):
+            for account in candidates:
+                if account.get("type") == preferred_type:
+                    return account.get("id")
+    return (uah or accounts)[0].get("id") if accounts else None
+
+
+async def unregister_bank_webhook(user: User, encryption: IEncryptionService, gateway: IPaymentGateway) -> None:
+    """Ask the bank to stop pushing this user's card transactions to us (account deleted / back to MANUAL).
+    Best effort: a failure is logged and never blocks the user's action."""
+    if not user.mono_token or not user.webhook_hash or not webhook_url_for(user.webhook_hash):
+        return   # no public URL, so no webhook was registered
+    try:
+        ok = await gateway.register_webhook(encryption.decrypt(user.mono_token), "")
+    except Exception as exc:   # an undecryptable token or a network error
+        logger.warning("monobank_webhook_not_removed", user_id=user.id, error=type(exc).__name__)
+        return
+    if not ok:
+        logger.warning("monobank_webhook_not_removed", user_id=user.id)
 
 
 class UpdateTrackingModeUseCase:
-    """
-    Use Case for updating user tracking mode (AUTO/MANUAL).
-
-    When switching to AUTO:
-    - Validates the Monobank token
-    - Fetches account info to store mono_account_id
-    - Generates a unique webhook_hash for per-user webhook URL
-    - Encrypts and stores the token
-    """
+    """Switch tracking mode; AUTO validates and stores the Monobank token and webhook."""
 
     def __init__(
         self,
@@ -56,12 +68,15 @@ class UpdateTrackingModeUseCase:
         self.monobank_gateway = monobank_gateway
 
     async def execute(self, user: User, dto: TrackingModeUpdateDTO) -> User:
-        """
-        Execute mode update.
+        """Apply the settings and save the user. Raises ValueError (missing or invalid token for AUTO mode)."""
+        return self.save(await self.apply(user, dto))
 
-        Raises:
-            ValueError: If token is missing or invalid for AUTO mode.
-        """
+    def save(self, user: User) -> User:
+        """The blocking part (database): the endpoint runs it in the thread pool, off the event loop."""
+        return self.user_repo.update(user)
+
+    async def apply(self, user: User, dto: TrackingModeUpdateDTO) -> User:
+        """Apply settings to the entity without saving."""
         if dto.cash_reminder_enabled is not None:
             user.cash_reminder_enabled = dto.cash_reminder_enabled
 
@@ -103,6 +118,7 @@ class UpdateTrackingModeUseCase:
                 logger.warning("monobank_webhook_not_registered", user_id=user.id)
 
         elif dto.tracking_mode == TrackingMode.MANUAL:
+            await unregister_bank_webhook(user, self.encryption_handler, self.monobank_gateway)
             user.mono_token = None
             user.mono_account_id = None
             user.webhook_hash = None   # the address the bank holds becomes dead; AUTO again issues a new one
@@ -111,4 +127,4 @@ class UpdateTrackingModeUseCase:
         else:
             raise ValueError(f"Invalid tracking mode: {dto.tracking_mode}")
 
-        return self.user_repo.update(user)
+        return user

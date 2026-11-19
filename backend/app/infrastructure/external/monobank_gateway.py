@@ -8,9 +8,7 @@ logger = structlog.get_logger()
 
 
 class MonobankGateway(IPaymentGateway):
-    """
-    Gateway for interacting with Monobank Public API.
-    """
+    """Monobank public API client."""
 
     BASE_URL = settings.monobank_api_url
     REQUEST_TIMEOUT = 10.0
@@ -27,9 +25,7 @@ class MonobankGateway(IPaymentGateway):
             )
 
     async def validate_token(self, token: str) -> bool:
-        """
-        Validates the Monobank API token by fetching client info.
-        """
+        """Validate a token by fetching client info."""
         if not token:
             return False
 
@@ -52,11 +48,7 @@ class MonobankGateway(IPaymentGateway):
             return False
 
     async def get_client_info(self, token: str) -> dict | None:
-        """
-        Fetches full client info including accounts list from Monobank API.
-
-        Returns the parsed JSON dict, or None on failure.
-        """
+        """Client info with accounts, or None on failure."""
         if not token:
             return None
 
@@ -81,11 +73,7 @@ class MonobankGateway(IPaymentGateway):
     async def get_statement(
         self, token: str, account: str, from_ts: int, to_ts: int
     ) -> list[dict]:
-        """
-        Fetches statement items from Monobank for the given account and time range.
-
-        Returns an empty list on error or rate-limit (HTTP 429).
-        """
+        """Statement items for an account and time range; [] on error."""
         if not token or not account:
             return []
 
@@ -108,12 +96,8 @@ class MonobankGateway(IPaymentGateway):
             return []
 
     async def register_webhook(self, token: str, webhook_url: str) -> bool:
-        """
-        Registers a webhook URL with Monobank for the given token.
-
-        Returns True on success.
-        """
-        if not token or not webhook_url:
+        """Register a webhook URL; an empty URL removes it."""
+        if not token:
             return False
 
         url = f"{self.BASE_URL}/personal/webhook"

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.application.dto.budget_dto import CreateBudgetDTO, UpdateBudgetDTO
 from app.domain.entities import User
-from app.domain.errors import DomainValidationError
+from app.domain.errors import DuplicateError
 from app.application.services.budget_service import BudgetService
 from app.presentation.api.dependencies import get_current_user, get_budget_service
 from app.presentation.api.v1.schemas.budget_schema import (
@@ -23,11 +23,8 @@ def create_budget(
     current_user: User = Depends(get_current_user),
     service: BudgetService = Depends(get_budget_service),
 ) -> Any:
-    """
-    Create a monthly budget.
-    50/30/20 allocations are calculated automatically from monthly_income.
-    Only one budget per period per user (unique constraint on DB level).
-    """
+    """Create a monthly budget split by the 50/30/20 rule.
+    409 on an overlapping period, 422 if longer than a month."""
     try:
         return BudgetResponse.from_entity(service.create_budget(
             user_id=current_user.id,
@@ -38,10 +35,8 @@ def create_budget(
                 period_end_date=body.period_end_date,
             ),
         ))
-    except DomainValidationError:
-        raise  # a 422 from the global handler, not a conflict
-    except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except DuplicateError:   # two requests for the same period at once (UNIQUE user + period start)
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A budget for this period already exists")
 
 
 @router.get("/", response_model=list[BudgetResponse])
@@ -73,10 +68,7 @@ def get_safe_to_spend(
     current_user: User = Depends(get_current_user),
     service: BudgetService = Depends(get_budget_service),
 ) -> Any:
-    """
-    Calculate how much money is safe to spend today.
-    Based on remaining WANTS budget divided by days left in the month.
-    """
+    """Today's safe-to-spend amount from the plan."""
     result = service.get_safe_to_spend(current_user.id)
     if not result:
         raise HTTPException(
@@ -106,8 +98,12 @@ def update_budget(
     current_user: User = Depends(get_current_user),
     service: BudgetService = Depends(get_budget_service),
 ) -> Any:
-    """Update monthly income — 50/30/20 allocations are recalculated automatically."""
-    budget = service.update_income(budget_id, current_user.id, UpdateBudgetDTO(monthly_income=body.monthly_income))
+    """Change the monthly income and/or the category limits (they must add up to the income)."""
+    budget = service.update_budget(
+        budget_id, current_user.id,
+        UpdateBudgetDTO(monthly_income=body.monthly_income, needs=body.allocated_needs,
+                        wants=body.allocated_wants, savings=body.allocated_savings),
+    )
     if not budget:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Budget not found")
     return BudgetResponse.from_entity(budget)

@@ -1,7 +1,4 @@
-"""
-SQLModel Transaction - ORM model for database.
-Separate from domain entity (Dependency Inversion Principle).
-"""
+"""Transaction ORM model."""
 from decimal import Decimal
 from datetime import datetime, timezone, date
 from typing import Optional, TYPE_CHECKING
@@ -18,17 +15,12 @@ if TYPE_CHECKING:
 
 
 class TransactionModel(SQLModel, table=True):
-    """
-    Transaction database model with Pydantic validation.
-    
-    Represents financial transactions (income/expense) for users.
-    Supports manual entry and Monobank API sync.
-    """
+    """Transactions table."""
     __tablename__ = "transactions"
     
     # Add constraint at table level
     __table_args__ = (
-        CheckConstraint('amount != 0', name='check_amount_not_zero'),
+        CheckConstraint('amount > 0', name='check_amount_positive'),
         UniqueConstraint('user_id', 'idempotency_key', name='uq_transaction_idempotency'),
     )
 
@@ -48,7 +40,7 @@ class TransactionModel(SQLModel, table=True):
     # Transaction Details
     amount: Decimal = Field(
         sa_column=Column(Numeric(precision=10, scale=2), nullable=False),
-        description="Amount (positive for income, negative for expense)"
+        description="Amount as a positive size; transaction_type gives the direction"
     )
     
     currency: str = Field(

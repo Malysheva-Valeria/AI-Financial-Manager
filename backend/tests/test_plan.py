@@ -171,7 +171,7 @@ class TestPlanService:
         today = date.today()
         for desc, amt in (("Rent for September", -10000), ("Coffee", -100)):
             session.add(TransactionModel(
-                user_id=1, amount=D(amt), description=desc, category=BudgetCategory.NEEDS,
+                user_id=1, amount=abs(D(amt)), description=desc, category=BudgetCategory.NEEDS,
                 transaction_type=TransactionType.EXPENSE, transaction_date=today))
         session.commit()
         plan = svc.get_plan(1)
@@ -244,7 +244,7 @@ from app.application.use_cases.plan.forecast import (  # noqa: E402
 
 
 def _t(amount, ttype, desc, day, cat=BudgetCategory.WANTS):
-    return TransactionModel(user_id=1, amount=D(amount), description=desc, category=cat,
+    return TransactionModel(user_id=1, amount=abs(D(amount)), description=desc, category=cat,
                             transaction_type=ttype, transaction_date=day)
 
 
@@ -416,7 +416,6 @@ def test_chat_can_log_cash_expense(session):
     assert out["plan"]["cash"]["logged_this_period"] == 250.0
 
 
-import asyncio  # noqa: E402
 from app.application.services.transaction_service import TransactionService  # noqa: E402
 
 
@@ -427,10 +426,10 @@ def test_bank_imported_transaction_keeps_amount_and_date(session):
     session.add(t)
     session.commit()
     svc = TransactionService(repo, MagicMock(), MagicMock(), MagicMock(), uow=SQLAlchemyUnitOfWork(session))
-    out = asyncio.run(svc.update_transaction(
+    out = svc.update_transaction(
         t.id, 1, UpdateTransactionDTO(amount=5, description="Renamed", category="NEEDS",
-                                      transaction_date=date(2026, 9, 9))))
-    assert out.amount == Decimal("-100") and out.transaction_date == date(2026, 9, 1)
+                                      transaction_date=date(2026, 9, 9)))
+    assert out.amount == Decimal("100") and out.transaction_date == date(2026, 9, 1)
     assert out.description == "Renamed" and out.category == BudgetCategory.NEEDS
 
 
@@ -559,11 +558,13 @@ def test_expense_that_crosses_80_percent_sends_one_push(session):
     session.add(first)
     session.commit()
     svc.check_spending_alert(1, first)
-    assert notifier.sent == []                                    # 67% of 30000: nothing yet
+    assert [n[1] for n in notifier.sent] == ["Large expense"]     # 67% of 30000: no budget alert yet
+    notifier.sent.clear()
     second = _c(-5000, E, today, "CARD", "More")
     session.add(second)
     session.commit()
     svc.check_spending_alert(1, second)
+    notifier.sent = [n for n in notifier.sent if n[1] != "Large expense"]
     assert len(notifier.sent) == 1 and "80%" in notifier.sent[0][1]
     third = _c(-100, E, today, "CARD", "Tiny")
     session.add(third)

@@ -39,15 +39,12 @@ def tone_style(tone: Optional[str]) -> str:
 
 
 class AIUnavailableError(Exception):
-    """The model was failing a moment ago; callers fall back without waiting for it again."""
+    """Raised when the model failed recently; callers use the fallback."""
 
 
 class LLMAdvisor(IAIAdvisor):
-    """
-    The advisor's logic on top of any text model: prompts, answer validation, caching, the rule-based fallbacks and
-    the rule that the model never computes money. Subclasses provide `_generate` (and set `client` to None when no
-    model is configured, which switches every method to its fallback).
-    """
+    """Model-agnostic advisor: prompts, validation, caching and rule-based fallbacks.
+    Subclasses implement _generate; the model never computes money."""
 
     client = None
     model_name = ""
@@ -77,10 +74,7 @@ class LLMAdvisor(IAIAdvisor):
         raise NotImplementedError
 
     def _check_rate_limit(self) -> bool:
-        """
-        Simple Redis-based token bucket / counter.
-        Returns True if allowed, False if limit exceeded.
-        """
+        """Redis counter; True if the call is allowed."""
         if not self._redis_available:
             return True # If no Redis, ignore rate limiting
             
@@ -133,10 +127,7 @@ SAVINGS: заощадження, інвестиції
         return response.text.strip()
 
     def predict_category(self, description: str, amount: float) -> Optional[str]:
-        """
-        Predict the category of a transaction.
-        Cached, rate limited, one model attempt; falls back to keyword rules.
-        """
+        """Predict a transaction category (cached, rate limited, keyword fallback)."""
         # 1. Check Cache
         cache_key = f"cat_cache_{self._get_cache_key(description, amount)}"
         if self._redis_available:
@@ -213,9 +204,7 @@ SAVINGS: заощадження, інвестиції
         )
 
     def validate_purchase(self, amount: float, category: str, budget: float) -> bool:
-        """
-        Validate if a purchase logic aligns with the user's budget and goals using AI.
-        """
+        """Ask the model whether a purchase fits the budget."""
         if not self.client:
             # Fallback simple logic
             return amount <= budget
@@ -236,16 +225,10 @@ Should they make this purchase? Reply ONLY 'True' for yes, or 'False' for no."""
             logger.error("ai_purchase_validation_failed", error=str(e))
             return amount <= budget
 
-    # ------------------------------------------------------------------
-    # Personal plan conversation
-    # ------------------------------------------------------------------
+    # Plan chat
 
     def extract_plan_actions(self, message: str, plan: dict) -> dict:
-        """
-        Turn a chat message into structured plan edits. Returns {"actions": [...]}.
-        The model only *edits inputs* (obligations/goals); it never computes the budget.
-        Without an API key no edits are extracted.
-        """
+        """Extract plan edits from a chat message as {"actions": [...]}."""
         if not self.client or not self._check_rate_limit():
             return {"actions": []}
 
@@ -282,11 +265,7 @@ User message: {message}"""
             return {"actions": []}
 
     def narrate_plan(self, message: str, plan: dict, applied: list, rejected: list) -> Optional[str]:
-        """
-        One short sentence of personality for the reply. The facts (every number, the purchase verdict, the
-        confirmation of changes) are written by the app itself; a small model that invents figures is not trusted
-        with them. A sentence containing a digit, an amount or a currency is discarded. None -> caller uses facts only.
-        """
+        """One sentence of tone for the reply; dropped if it contains numbers."""
         if not self.client or not self._check_rate_limit():
             return None
 

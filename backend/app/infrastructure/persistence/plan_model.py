@@ -1,8 +1,4 @@
-"""
-SQLModel models for the personalised budget plan:
-  - ObligationModel: fixed monthly payments (rent, utilities, loans...)
-  - GoalModel: savings goals with a target amount and an optional deadline
-"""
+"""SQLModel tables for obligations and goals."""
 from decimal import Decimal
 from datetime import datetime, timezone, date
 from typing import Optional
@@ -39,6 +35,13 @@ class GoalModel(SQLModel, table=True):
         sa_column=Column(Numeric(precision=12, scale=2), nullable=False, server_default="0"),
     )
     deadline: Optional[date] = Field(default=None, sa_column=Column(Date, nullable=True))
+    # Money put toward the goal during the budget period that starts on contribution_period_start
+    # (the plan must not hand it back as spendable money).
+    contributed_this_period: Decimal = Field(
+        default=Decimal("0"),
+        sa_column=Column(Numeric(precision=12, scale=2), nullable=False, server_default="0"),
+    )
+    contribution_period_start: Optional[date] = Field(default=None, sa_column=Column(Date, nullable=True))
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(DateTime(timezone=True), nullable=False),

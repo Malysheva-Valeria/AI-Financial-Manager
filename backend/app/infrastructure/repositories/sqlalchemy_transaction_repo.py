@@ -110,14 +110,18 @@ class SQLAlchemyTransactionRepository(SQLAlchemyRepository, ITransactionReposito
         return True
 
     def get_by_idempotency_key(self, user_id: int, key: str) -> Optional[Transaction]:
+        """Deleted rows included: the key stays taken (UNIQUE), so a retry gets the original, not a 500."""
         statement = (
             select(TransactionModel)
             .where(TransactionModel.user_id == user_id)
             .where(TransactionModel.idempotency_key == key)
-            .where(TransactionModel.deleted_at.is_(None))
         )
         row = self.session.exec(statement).first()
         return to_entity(row, Transaction) if row else None
+
+    def mono_transaction_exists(self, mono_id: str) -> bool:
+        statement = select(TransactionModel.id).where(TransactionModel.mono_transaction_id == mono_id)
+        return self.session.exec(statement).first() is not None
 
     def get_by_mono_transaction_id(self, mono_id: str) -> Optional[Transaction]:
         """Find a non-deleted transaction by Monobank transaction ID."""

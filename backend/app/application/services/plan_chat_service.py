@@ -7,7 +7,7 @@ from datetime import date
 import structlog
 
 from app.application.services.plan_service import PlanService, _money
-from app.application.use_cases.plan.action_guard import evidenced
+from app.application.use_cases.plan.action_guard import evidenced, item_named, target_mentioned
 from app.application.use_cases.plan.replies import fallback_reply, message_language, purchase_amount
 from app.application.use_cases.plan.rule_parser import parse_message
 from app.domain.interfaces.ai_service import IAIAdvisor
@@ -42,11 +42,8 @@ _MAY_EDIT = re.compile(r"\d|видал|прибер|скасу|remove|delete|can
 
 
 class PlanChatService:
-    """
-    The conversation with the budget coach. The model never computes money: it extracts edits from the
-    message, PlanService validates and applies them and recomputes the plan, and the reply is written
-    from the new numbers (by the model, or by the deterministic fallback).
-    """
+    """Budget coach chat: the model extracts edits, PlanService applies them,
+    and the reply is built from the recomputed plan."""
 
     def __init__(self, plans: PlanService, ai_service: IAIAdvisor, uow: IUnitOfWork):
         self.plans = plans
@@ -54,13 +51,10 @@ class PlanChatService:
         self.uow = uow
 
     def chat(self, user_id: int, message: str, tone: str = "ACCOUNTANT") -> dict:
-        """
-        1) the AI extracts structured edits from the message  2) we validate + apply them
-        3) the plan is recomputed  4) the reply is written from the *new* numbers.
-        """
+        """Extract edits, apply them, recompute the plan and reply."""
         before = self.plans.get_plan(user_id)   # raises NoActiveBudget without a budget
         actions = self._extract_actions(message, before)
-        applied, rejected = self._apply_actions(user_id, actions)
+        applied, rejected = self._apply_actions(user_id, actions, message)
         plan = self.plans.get_plan(user_id) if applied else before
 
         reply = self._write_reply(
@@ -76,6 +70,7 @@ class PlanChatService:
         # No model available (none configured, or it is cooling down after a failure): fall back to the conservative phrase parser.
         if not self.ai.is_available:
             return parse_message(message, [g["name"] for g in plan.get("goals", [])])
+        self.uow.release()   # do not hold a DB connection during the model call
         try:
             raw = self.ai.extract_plan_actions(message, plan)
         except Exception as exc:
@@ -93,15 +88,30 @@ class PlanChatService:
             logger.warning("plan_actions_without_evidence_dropped", dropped=len(proposed) - len(kept))
         return kept
 
-    def _apply_actions(self, user_id: int, actions: list[dict]) -> tuple[list[dict], list[dict]]:
+    def _apply_actions(self, user_id: int, actions: list[dict], message: str) -> tuple[list[dict], list[dict]]:
         """Apply the validated edits as one unit: they are all saved, or (on a storage failure) none is.
         An edit that breaks a rule is rejected on its own and does not stop the others."""
         with self.uow.transaction():
-            return self._apply_each(user_id, actions)
+            return self._apply_each(user_id, actions, message)
 
-    def _apply_each(self, user_id: int, actions: list[dict]) -> tuple[list[dict], list[dict]]:
+    def _target(self, items, action: dict, message: str, named_items=()):
+        """Resolve the existing item an action targets; the user must name it in full."""
+        target = self._find(items, action.get("name"))
+        if target is None or not target_mentioned(target.name, message):
+            return None
+        known = {(type(i), i.id): i for i in named_items}
+        known.update({(type(i), i.id): i for i in items})
+        named = item_named(target, list(known.values()), message)
+        if named is None:
+            return None
+        return next((i for i in items if type(i) is type(named) and i.id == named.id), None)
+
+    def _apply_each(self, user_id: int, actions: list[dict], message: str) -> tuple[list[dict], list[dict]]:
         applied: list[dict] = []
         rejected: list[dict] = []
+        before: list = []
+        if any(a.get("type") in ("remove_obligation", "remove_goal", "contribute_goal") for a in actions):
+            before = [*self.plans.list_goals(user_id), *self.plans.list_obligations(user_id)]
         for a in actions:
             kind = a.get("type")
             try:
@@ -109,7 +119,7 @@ class PlanChatService:
                     o = self.plans.add_obligation(user_id, str(a["name"]), a["amount"])
                     applied.append({"type": kind, "name": o.name, "amount": float(o.amount)})
                 elif kind == "remove_obligation":
-                    target = self._find(self.plans.list_obligations(user_id), a.get("name"))
+                    target = self._target(self.plans.list_obligations(user_id), a, message, before)
                     if not target or not self.plans.remove_obligation(user_id, target.id):
                         raise ValueError("obligation not found")
                     applied.append({"type": kind, "name": target.name})
@@ -120,12 +130,12 @@ class PlanChatService:
                     applied.append({"type": kind, "name": g.name, "target_amount": float(g.target_amount),
                                     "deadline": g.deadline.isoformat() if g.deadline else None})
                 elif kind == "remove_goal":
-                    target = self._find(self.plans.list_goals(user_id), a.get("name"))
+                    target = self._target(self.plans.list_goals(user_id), a, message, before)
                     if not target or not self.plans.remove_goal(user_id, target.id):
                         raise ValueError("goal not found")
                     applied.append({"type": kind, "name": target.name})
                 elif kind == "contribute_goal":
-                    target = self._find(self.plans.list_goals(user_id), a.get("name"))
+                    target = self._target(self.plans.list_goals(user_id), a, message, before)
                     if not target:
                         raise ValueError("goal not found")
                     g = self.plans.contribute(user_id, target.id, a["amount"])
@@ -145,16 +155,17 @@ class PlanChatService:
 
     @staticmethod
     def _find(items, name):
+        """Exact name match first, else the single item containing the given name."""
         needle = fold(name)
         if not needle:
             return None
-        for item in items:
-            if item.name.lower() == needle:
-                return item
-        for item in items:
-            if needle in item.name.lower() or item.name.lower() in needle:
-                return item
-        return None
+        exact = [i for i in items if fold(i.name) == needle]
+        if exact:
+            return exact[0]
+        if len(needle) < 3:
+            return None
+        partial = [i for i in items if needle in fold(i.name)]
+        return partial[0] if len(partial) == 1 else None
 
     def _write_reply(self, message: str, plan: dict, applied: list[dict], rejected: list[dict]) -> str:
         """The facts are always ours (numbers, verdict, confirmations); the model only adds a line of personality."""
@@ -163,6 +174,8 @@ class PlanChatService:
         # latency. It speaks (briefly) when the user is just chatting; the buddy always adds a line of personality.
         factual = bool(plan.get("purchase_question") or applied or rejected)
         wants_line = plan.get("tone") == "BUDDY" or not factual
+        if wants_line:
+            self.uow.release()
         try:
             flavor = self.ai.narrate_plan(message, plan, applied, rejected) if wants_line else None
         except Exception as exc:

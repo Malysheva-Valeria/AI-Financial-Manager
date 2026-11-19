@@ -29,7 +29,7 @@ def mock_encryption_key():
 
 @pytest.fixture
 def db():
-    """In-memory database wired into the API; tests assert on what was persisted."""
+    """In-memory database wired into the API."""
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
@@ -53,7 +53,7 @@ def _stored_user(db) -> UserModel:
 def test_update_to_auto_valid_token(db):
     _seed_user(db, tracking_mode="MANUAL")
     
-    token = security.create_access_token(email="test@test.com")
+    token = security.create_access_token(1)
     headers = {"Authorization": f"Bearer {token}"}
     
     payload = {
@@ -83,7 +83,7 @@ def test_update_to_auto_valid_token(db):
 def test_update_to_auto_invalid_token(db):
     _seed_user(db, tracking_mode="MANUAL")
 
-    token = security.create_access_token(email="test@test.com")
+    token = security.create_access_token(1)
     headers = {"Authorization": f"Bearer {token}"}
     
     payload = {
@@ -105,7 +105,7 @@ def test_update_to_auto_invalid_token(db):
 def test_update_to_manual_clears_token(db):
     _seed_user(db, tracking_mode="AUTO_MONO", mono_token="encrypted_blob")
     
-    token = security.create_access_token(email="test@test.com")
+    token = security.create_access_token(1)
     headers = {"Authorization": f"Bearer {token}"}
     
     payload = {
@@ -127,7 +127,7 @@ def test_update_to_manual_clears_token(db):
 
 def test_cash_reminder_is_saved_and_returned(db):
     _seed_user(db, tracking_mode="MANUAL")
-    headers = {"Authorization": f"Bearer {security.create_access_token(email='test@test.com')}"}
+    headers = {"Authorization": f"Bearer {security.create_access_token(1)}"}
 
     response = client.put("/api/v1/users/me/settings", json={"cash_reminder_enabled": True}, headers=headers)
 
@@ -140,7 +140,7 @@ def test_cash_reminder_is_saved_and_returned(db):
 
 def test_tracking_mode_update_keeps_cash_reminder(db):
     _seed_user(db, tracking_mode="MANUAL", cash_reminder_enabled=True)
-    headers = {"Authorization": f"Bearer {security.create_access_token(email='test@test.com')}"}
+    headers = {"Authorization": f"Bearer {security.create_access_token(1)}"}
 
     response = client.put("/api/v1/users/me/settings", json={"tracking_mode": "MANUAL"}, headers=headers)
 
@@ -151,7 +151,7 @@ def test_tracking_mode_update_keeps_cash_reminder(db):
 def test_switching_to_auto_registers_the_webhook_with_the_bank(db, monkeypatch):
     monkeypatch.setattr(settings, "public_base_url", "https://api.example.com/")
     _seed_user(db, tracking_mode="MANUAL")
-    headers = {"Authorization": f"Bearer {security.create_access_token(email='test@test.com')}"}
+    headers = {"Authorization": f"Bearer {security.create_access_token(1)}"}
     with unittest.mock.patch.object(MonobankGateway, "validate_token", new_callable=AsyncMock, return_value=True), \
             unittest.mock.patch.object(MonobankGateway, "get_client_info", new_callable=AsyncMock, return_value=None), \
             unittest.mock.patch.object(MonobankGateway, "register_webhook", new_callable=AsyncMock,
@@ -167,7 +167,7 @@ def test_switching_to_auto_registers_the_webhook_with_the_bank(db, monkeypatch):
 def test_a_failed_webhook_registration_does_not_block_auto_mode(db, monkeypatch):
     monkeypatch.setattr(settings, "public_base_url", "https://api.example.com")
     _seed_user(db, tracking_mode="MANUAL")
-    headers = {"Authorization": f"Bearer {security.create_access_token(email='test@test.com')}"}
+    headers = {"Authorization": f"Bearer {security.create_access_token(1)}"}
     with unittest.mock.patch.object(MonobankGateway, "validate_token", new_callable=AsyncMock, return_value=True), \
             unittest.mock.patch.object(MonobankGateway, "get_client_info", new_callable=AsyncMock, return_value=None), \
             unittest.mock.patch.object(MonobankGateway, "register_webhook", new_callable=AsyncMock,
@@ -180,7 +180,7 @@ def test_a_failed_webhook_registration_does_not_block_auto_mode(db, monkeypatch)
 def test_no_public_https_address_means_no_registration(db, monkeypatch):
     monkeypatch.setattr(settings, "public_base_url", "http://insecure.example.com")
     _seed_user(db, tracking_mode="MANUAL")
-    headers = {"Authorization": f"Bearer {security.create_access_token(email='test@test.com')}"}
+    headers = {"Authorization": f"Bearer {security.create_access_token(1)}"}
     with unittest.mock.patch.object(MonobankGateway, "validate_token", new_callable=AsyncMock, return_value=True), \
             unittest.mock.patch.object(MonobankGateway, "get_client_info", new_callable=AsyncMock, return_value=None), \
             unittest.mock.patch.object(MonobankGateway, "register_webhook", new_callable=AsyncMock) as register:

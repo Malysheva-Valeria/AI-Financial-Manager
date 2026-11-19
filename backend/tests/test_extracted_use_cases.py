@@ -19,6 +19,7 @@ from app.application.use_cases.transactions.update_transaction import UpdateTran
 from app.domain.entities import User
 from app.domain.interfaces.repositories import IBudgetRepository, ITransactionRepository
 from app.domain.value_objects import BudgetCategory, TrackingMode
+from app.shared.helpers import today
 
 
 class MemoryTransactions(ITransactionRepository):
@@ -45,6 +46,7 @@ class MemoryTransactions(ITransactionRepository):
     def delete(self, transaction_id, user_id): ...
     def get_by_idempotency_key(self, user_id, key): ...
     def get_by_mono_transaction_id(self, mono_id): ...
+    def mono_transaction_exists(self, mono_id): ...
 
 
 class MemoryBudgets(IBudgetRepository):
@@ -55,7 +57,8 @@ class MemoryBudgets(IBudgetRepository):
     def get_current(self, user_id): ...
     def get_by_id(self, budget_id, user_id): ...
     def update(self, budget): ...
-    def list_by_user(self, user_id): ...
+    def list_by_user(self, user_id):
+        return []
 
 
 class AI(FakeAI):
@@ -82,23 +85,23 @@ class TestCreateAndUpdateTransaction:
     def test_create_builds_a_valid_entity_from_the_dto(self):
         repo = MemoryTransactions()
         dto = CreateTransactionDTO(amount=-250.5, description="Market", category="wants", source="CASH_MANUAL")
-        tx = asyncio.run(CreateTransactionUseCase(repo).execute(7, dto))
-        assert (tx.user_id, tx.amount, tx.category) == (7, Decimal("-250.5"), BudgetCategory.WANTS)
-        assert tx.payment_method == "CASH" and tx.transaction_date == date.today() and tx.id == 1
+        tx = CreateTransactionUseCase(repo).execute(7, dto)
+        assert (tx.user_id, tx.amount, tx.category) == (7, Decimal("250.5"), BudgetCategory.WANTS)
+        assert tx.payment_method == "CASH" and tx.transaction_date == today() and tx.id == 1
 
     def test_create_rejects_a_zero_amount(self):
         with pytest.raises(ValueError):
-            asyncio.run(CreateTransactionUseCase(MemoryTransactions()).execute(1, CreateTransactionDTO(amount=0, description="x")))
+            CreateTransactionUseCase(MemoryTransactions()).execute(1, CreateTransactionDTO(amount=0, description="x"))
 
     def test_update_applies_edits_and_keeps_unknown_category_unchanged(self):
         repo = MemoryTransactions()
-        tx = asyncio.run(CreateTransactionUseCase(repo).execute(1, CreateTransactionDTO(amount=-10, description="Tea")))
+        tx = CreateTransactionUseCase(repo).execute(1, CreateTransactionDTO(amount=-10, description="Tea"))
         saved = UpdateTransactionUseCase(repo).execute(tx.id, 1, UpdateTransactionDTO(description="Green tea", category="???"))
         assert saved.description == "Green tea" and saved.category == BudgetCategory.NEEDS
 
     def test_update_of_someone_elses_transaction_returns_none(self):
         repo = MemoryTransactions()
-        tx = asyncio.run(CreateTransactionUseCase(repo).execute(1, CreateTransactionDTO(amount=-10, description="Tea")))
+        tx = CreateTransactionUseCase(repo).execute(1, CreateTransactionDTO(amount=-10, description="Tea"))
         assert UpdateTransactionUseCase(repo).execute(tx.id, 2, UpdateTransactionDTO(description="x")) is None
 
 

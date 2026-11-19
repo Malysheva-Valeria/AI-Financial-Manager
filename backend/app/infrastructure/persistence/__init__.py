@@ -5,6 +5,7 @@ from app.infrastructure.persistence.transaction_model import TransactionModel
 from app.infrastructure.persistence.budget_model import BudgetModel
 from app.infrastructure.persistence.plan_model import ObligationModel, GoalModel
 from app.infrastructure.persistence.device_token_model import DeviceTokenModel
+from app.infrastructure.persistence.refresh_token_model import RefreshTokenModel
 
 __all__ = [
     "UserModel",
@@ -13,4 +14,5 @@ __all__ = [
     "ObligationModel",
     "GoalModel",
     "DeviceTokenModel",
+    "RefreshTokenModel",
 ]

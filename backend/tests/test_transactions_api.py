@@ -2,17 +2,10 @@ from datetime import date, timedelta
 from decimal import Decimal
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-import os
-from dotenv import load_dotenv
-
-# Load env vars from repo root
-load_dotenv(os.path.join(os.path.dirname(__file__), '..', '..', '.env'))
-
 # Create a test app instance
 app = FastAPI()
 
-# Import our router (must come after load_dotenv above, since app.core.config
-# reads env vars at import time)
+# The suite never reads the developer's .env (tests/conftest.py sets what it needs).
 from app.presentation.api.v1.endpoints.transactions import router as transactions_router  # noqa: E402
 app.include_router(transactions_router, prefix="/transactions")
 
@@ -26,7 +19,7 @@ from app.domain.value_objects import BudgetCategory, TransactionSource, Transact
 # Mock user for dependency injection
 test_user = UserModel(id=1, email="test@example.com", password_hash="x" * 60)
 
-async def mock_get_current_user() -> UserModel:
+def mock_get_current_user() -> UserModel:
     return test_user
 
 def _make_transaction(**overrides) -> Transaction:
@@ -40,7 +33,7 @@ def _make_transaction(**overrides) -> Transaction:
 
 
 class MockService:
-    async def create_transaction(self, user_id, dto):
+    def create_transaction(self, user_id, dto):
         return _make_transaction(
             user_id=user_id,
             transaction_type=TransactionType.parse(dto.transaction_type),
@@ -51,7 +44,7 @@ class MockService:
             is_ai_categorized=not bool(dto.category),
         )
 
-    async def get_user_transactions(self, user_id, page=1, per_page=20, start=None, end=None, category=None):
+    def get_user_transactions(self, user_id, page=1, per_page=20, start=None, end=None, category=None):
         all_items = [
             _make_transaction(id=1, user_id=user_id),
             _make_transaction(id=2, user_id=999, description="Secret"),
@@ -59,12 +52,12 @@ class MockService:
         start = (page - 1) * per_page
         return Page(items=all_items[start:start + per_page], total=len(all_items), page=page, per_page=per_page)
 
-    async def get_transaction_by_id(self, transaction_id, user_id):
+    def get_transaction_by_id(self, transaction_id, user_id):
         if transaction_id == 1:
             return _make_transaction(id=1, user_id=user_id)
         return None
 
-    async def update_transaction(self, transaction_id, user_id, dto):
+    def update_transaction(self, transaction_id, user_id, dto):
         return _make_transaction(
             id=transaction_id,
             user_id=user_id,
@@ -73,10 +66,10 @@ class MockService:
             category=BudgetCategory.parse(dto.category, default=BudgetCategory.NEEDS),
         )
 
-    async def delete_transaction(self, transaction_id, user_id):
+    def delete_transaction(self, transaction_id, user_id):
         return True
 
-async def mock_get_transaction_service() -> MockService:
+def mock_get_transaction_service() -> MockService:
     return MockService()
 
 # Override dependencies
@@ -113,7 +106,7 @@ def test_create_transaction_no_category_triggers_ai_flag():
     )
     assert response.status_code == 201
     data = response.json()
-    # The flag should be true because category was omitted
+    # category was omitted
     assert data["is_ai_categorized"]
 
 def test_create_transaction_zero_amount_fails():
@@ -130,7 +123,7 @@ def test_create_transaction_zero_amount_fails():
     assert response.status_code == 422 # Unprocessable Entity due to Pydantic
 
 def test_create_transaction_amount_over_column_limit_is_422_not_500():
-    # NUMERIC(10, 2) holds at most 99,999,999.99; larger values used to overflow in Postgres.
+    # NUMERIC(10, 2) upper bound
     response = client.post(
         "/transactions/",
         json={
@@ -169,9 +162,7 @@ def test_get_transactions_pagination():
     assert len(data["items"]) == 1
 
 def test_get_transaction_not_found_for_other_user():
-    # The mocked service only recognizes id 1; anything else is a miss
-    # (the real service filters by user_id in the query, so another user's
-    # transaction looks identical to a nonexistent one — 404, not 403).
+    # Another user's transaction looks like a missing one (404).
     response = client.get("/transactions/2")
     assert response.status_code == 404
 
@@ -204,9 +195,9 @@ def test_create_transaction_passes_idempotency_key():
     captured = {}
 
     class Spy(MockService):
-        async def create_transaction(self, user_id, dto):
+        def create_transaction(self, user_id, dto):
             captured["key"] = dto.idempotency_key
-            return await super().create_transaction(user_id, dto)
+            return super().create_transaction(user_id, dto)
 
     app.dependency_overrides[get_transaction_service] = lambda: Spy()
     try:
@@ -238,9 +229,9 @@ def test_list_transactions_passes_the_category_filter_through():
     seen = {}
 
     class Spy(MockService):
-        async def get_user_transactions(self, user_id, page=1, per_page=20, start=None, end=None, category=None):
+        def get_user_transactions(self, user_id, page=1, per_page=20, start=None, end=None, category=None):
             seen["category"] = category
-            return await super().get_user_transactions(user_id, page, per_page, start, end)
+            return super().get_user_transactions(user_id, page, per_page, start, end)
 
     app.dependency_overrides[get_transaction_service] = lambda: Spy()
     try:
@@ -248,3 +239,20 @@ def test_list_transactions_passes_the_category_filter_through():
     finally:
         app.dependency_overrides.pop(get_transaction_service, None)
     assert seen["category"].value == "WANTS"
+
+
+def test_create_transaction_with_a_negative_amount_is_stored_as_a_size():
+    captured = {}
+
+    class Spy(MockService):
+        def create_transaction(self, user_id, dto):
+            captured["dto"] = dto
+            return _make_transaction(amount=Decimal("-1500"), transaction_type=TransactionType.EXPENSE)
+
+    app.dependency_overrides[get_transaction_service] = lambda: Spy()
+    try:
+        r = client.post("/transactions/", json={"type": "EXPENSE", "amount": -1500, "category": "NEEDS"})
+    finally:
+        app.dependency_overrides[get_transaction_service] = mock_get_transaction_service
+    assert r.status_code == 201
+    assert r.json()["amount"] == 1500.0   # the response never shows a minus: the type tells it is an expense

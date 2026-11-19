@@ -15,3 +15,8 @@ class SQLAlchemyUnitOfWork(IUnitOfWork):
 
     def rollback(self) -> None:
         self.session.rollback()
+
+    def _release(self) -> None:
+        # Only reads can be pending here (writes go through transaction(), which has committed): ending the
+        # transaction returns the connection to the pool. Entities are detached dataclasses, so nothing goes stale.
+        self.session.rollback()

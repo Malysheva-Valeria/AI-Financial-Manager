@@ -10,7 +10,8 @@ from app.core.config import Settings
 from app.shared.helpers import mask_path
 from app.shared.logger import REDACTED, redact_sensitive
 
-BASE = dict(db_user="u", db_pass="p", db_name="n", secret_key="k" * 40, encryption_key="e")
+BASE = dict(db_user="u", db_pass="p", db_name="n", secret_key="k" * 40,
+            encryption_key="M3n0aG7ZbXl9n5bHq1F2c3VYb2p1c3RhdGVzdDEyMzQ=")   # a valid Fernet key
 
 
 @pytest.fixture(autouse=True)
@@ -36,10 +37,20 @@ class TestProductionConfigIsValidated:
         ({"secret_key": "changeme"}, "SECRET_KEY"),
         ({"cors_origins": ["*"]}, "CORS_ORIGINS"),
         ({"cors_origins": ["https://yourapp.com"]}, "placeholder"),
+        ({"encryption_key": "not-a-fernet-key"}, "ENCRYPTION_KEY"),   # validated at startup
     ])
     def test_unsafe_production_settings_stop_the_app_from_starting(self, override, message):
         with pytest.raises(ValidationError, match=message):
             settings(environment="production", **override)
+
+    @pytest.mark.parametrize("provider", ["gemini", "olama", ""])
+    def test_an_unknown_ai_provider_stops_the_app_in_any_environment(self, provider):
+        """Unknown AI provider is rejected."""
+        with pytest.raises(ValidationError, match="AI_PROVIDER"):
+            settings(environment="development", ai_provider=provider)
+
+    def test_ai_provider_is_case_insensitive(self):
+        assert settings(environment="development", ai_provider="Ollama").ai_provider == "ollama"
 
     def test_every_problem_is_reported_at_once(self):
         with pytest.raises(ValidationError) as exc:
@@ -88,3 +99,28 @@ class TestSecretsStayOutOfLogs:
         cleaned = redact_sensitive(None, "info", dict(event))
         assert cleaned["event"] == "login" and cleaned["email"] == "a@b.c" and cleaned["status"] == 200
         assert all(cleaned[k] == REDACTED for k in ("password", "mono_token", "webhook_hash", "Authorization", "api_key"))
+
+
+def test_database_errors_never_carry_query_parameters():
+    from app.core.database import engine
+    assert engine.hide_parameters is True
+
+
+def test_an_unknown_email_still_costs_a_password_check():
+    from app.application.dto.auth_dto import LoginUserDTO
+    from app.application.use_cases.auth.login_user import LoginUserUseCase
+
+    class Users:
+        def get_by_email(self, email):
+            return None
+
+    class Hasher:
+        calls = 0
+
+        def verify(self, password, hashed):
+            Hasher.calls += 1
+            assert hashed.startswith("$2b$12$")
+            return False
+
+    assert LoginUserUseCase(Users(), Hasher()).execute(LoginUserDTO(email="ghost@example.com", password="x")) is None
+    assert Hasher.calls == 1

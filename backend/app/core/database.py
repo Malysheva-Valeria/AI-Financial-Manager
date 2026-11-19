@@ -1,7 +1,4 @@
-"""
-Database engine setup and session management.
-Follows Dependency Inversion Principle.
-"""
+"""Database engine and session dependency."""
 from sqlmodel import create_engine, Session, SQLModel
 from typing import Generator
 from app.core.config import settings
@@ -11,6 +8,7 @@ engine = create_engine(
     settings.database_url,
     echo=settings.sql_echo,  # statements are logged with their parameters: opt-in only
     pool_pre_ping=True,  # Verify connections before using
+    hide_parameters=not settings.debug,  # error messages and logs never carry emails, amounts, descriptions
     pool_size=settings.db_pool_size,
     max_overflow=settings.db_max_overflow,
 )
@@ -22,13 +20,6 @@ def create_db_and_tables():
 
 
 def get_session() -> Generator[Session, None, None]:
-    """
-    Dependency injection for database session.
-
-    Usage in FastAPI:
-        @app.get("/users")
-        def get_users(session: Session = Depends(get_session)):
-            ...
-    """
+    """FastAPI dependency yielding a DB session."""
     with Session(engine) as session:
         yield session

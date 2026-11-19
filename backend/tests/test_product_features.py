@@ -1,6 +1,4 @@
-"""
-Tests for: validate-purchase, spending summary, budget history.
-"""
+"""Purchase validation, spending summary and budget history."""
 from datetime import date
 from decimal import Decimal
 from unittest.mock import MagicMock

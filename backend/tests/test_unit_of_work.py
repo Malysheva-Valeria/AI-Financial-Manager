@@ -1,5 +1,4 @@
-"""A business operation is atomic: all of it is committed, or none of it. Data is read back from a second,
-independent session, so only what was really committed is visible."""
+"""Atomicity of business operations, verified from an independent session."""
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -144,7 +143,7 @@ class TestChatIsAtomic:
             {"type": "add_obligation", "name": "Internet", "amount": 300},
         ], reply="ok")
         with Session(engine) as session:
-            out = plan_service(session, ai).chat(1, "додай платіж оренда 8000, ціль Trip 10000, відклав 500")
+            out = plan_service(session, ai).chat(1, "додай платіж rent 8000 і internet 300, ціль Trip 10000")
         assert [a["name"] for a in out["applied"]] == ["Rent", "Internet"]
         assert sorted(o.name for o in stored(engine, ObligationModel)) == ["Internet", "Rent"]
         assert stored(engine, GoalModel) == []
@@ -156,7 +155,7 @@ class TestChatIsAtomic:
             {"type": "contribute_goal", "name": "Trip", "amount": 500},
         ], reply="ok")
         with Session(engine) as session:
-            plan_service(session, ai).chat(1, "додай платіж оренда 8000, ціль Trip 10000, відклав 500")
+            plan_service(session, ai).chat(1, "додай платіж rent 8000, ціль Trip 10000, відклав 500 на Trip")
         assert [g.saved_amount for g in stored(engine, GoalModel)] == [Decimal("500.00")]
         assert len(stored(engine, ObligationModel)) == 1
 

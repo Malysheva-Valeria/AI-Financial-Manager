@@ -86,7 +86,7 @@ class TestFailureCooldown:
         assert service.narrate_plan("hi", {"currency": "UAH", "income": 0, "obligations": [], "goals": [],
                                            "daily_allowance": 0, "remaining_pool": 0, "days_left": 1,
                                            "status": "ok", "top_expenses": []}, [], []) is None
-        assert server.calls == 1                                    # the model was not touched again
+        assert server.calls == 1                                    # model not called again
 
     def test_recovers_after_the_cooldown(self, service, monkeypatch):
         clock = service._breaker._clock

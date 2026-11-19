@@ -7,7 +7,9 @@ from sqlmodel import Session
 
 from app.core.config import settings
 from app.core.database import engine, get_session                                  # re-exported for endpoints
-from app.domain.interfaces.repositories import IDeviceTokenRepository, IUserRepository, ITransactionRepository, IBudgetRepository
+from app.domain.interfaces.repositories import (
+    IBudgetRepository, IDeviceTokenRepository, IRefreshTokenRepository, ITransactionRepository, IUserRepository,
+)
 from app.domain.errors import InvalidTokenError
 from app.domain.interfaces.payment_gateway import IPaymentGateway
 from app.domain.interfaces.encryption_service import IEncryptionService
@@ -18,6 +20,8 @@ from app.domain.interfaces.unit_of_work import IUnitOfWork
 from app.domain.entities import User
 from app.infrastructure.persistence.unit_of_work import SQLAlchemyUnitOfWork
 from app.infrastructure.repositories.sqlalchemy_user_repo import SQLAlchemyUserRepository
+from app.infrastructure.repositories.sqlalchemy_refresh_token_repo import SQLAlchemyRefreshTokenRepository
+from app.application.use_cases.auth.session_tokens import SessionTokens
 from app.infrastructure.repositories.sqlalchemy_transaction_repo import SQLAlchemyTransactionRepository
 from app.infrastructure.repositories.sqlalchemy_budget_repo import SQLAlchemyBudgetRepository
 from app.domain.interfaces.rate_limiter import IRateLimiter
@@ -44,9 +48,7 @@ reusable_oauth2 = OAuth2PasswordBearer(
 )
 
 
-# ---------------------------------------------------------------------------
 # User dependencies
-# ---------------------------------------------------------------------------
 
 def get_unit_of_work(session: Session = Depends(get_session)) -> IUnitOfWork:
     """One per request, on the same session as the repositories."""
@@ -65,30 +67,35 @@ def get_token_service() -> ITokenService:
     return JwtTokenService()
 
 
-async def get_current_user(
+def get_refresh_token_repository(session: Session = Depends(get_session)) -> IRefreshTokenRepository:
+    return SQLAlchemyRefreshTokenRepository(session)
+
+
+def get_session_tokens(
+    users: IUserRepository = Depends(get_user_repository),
+    refresh_tokens: IRefreshTokenRepository = Depends(get_refresh_token_repository),
+    tokens: ITokenService = Depends(get_token_service),
+    uow: IUnitOfWork = Depends(get_unit_of_work),
+) -> SessionTokens:
+    return SessionTokens(users, refresh_tokens, tokens, uow)
+
+
+def get_current_user(
     token: Annotated[str, Depends(reusable_oauth2)],
-    user_repo: Annotated[IUserRepository, Depends(get_user_repository)],
-    tokens: Annotated[ITokenService, Depends(get_token_service)],
+    sessions: Annotated[SessionTokens, Depends(get_session_tokens)],
 ) -> User:
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    """A plain `def`: the user lookup is a blocking database call, so FastAPI runs it in the thread pool."""
     try:
-        email = tokens.decode_access_token(token)
+        return sessions.authenticate(token)
     except InvalidTokenError:
-        raise credentials_exception
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-    user = user_repo.get_by_email(email)
-    if user is None:
-        raise credentials_exception
-    return user
 
-
-# ---------------------------------------------------------------------------
 # Transaction dependencies
-# ---------------------------------------------------------------------------
 
 def get_transaction_repository(session: Session = Depends(get_session)) -> ITransactionRepository:
     return SQLAlchemyTransactionRepository(session)
@@ -200,8 +207,9 @@ def get_budget_service(
 def get_advisor_service(
     ai: LLMAdvisor = Depends(get_ai_service),
     budget: BudgetService = Depends(get_budget_service),
+    uow: IUnitOfWork = Depends(get_unit_of_work),
 ) -> AdvisorService:
-    return AdvisorService(ai_service=ai, budget_service=budget)
+    return AdvisorService(ai_service=ai, budget_service=budget, uow=uow)
 
 
 def get_plan_chat_service(

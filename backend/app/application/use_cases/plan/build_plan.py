@@ -1,14 +1,5 @@
-"""
-Personalised budget plan — pure, deterministic maths (no I/O, no AI).
-
-    income
-      - fixed obligations (rent, utilities, loans...)
-      - goal contributions (what must be set aside monthly to reach each goal)
-      = pool for day-to-day spending  ->  divided by days left = daily allowance
-
-The AI never does this arithmetic; it only edits the inputs (obligations/goals)
-from conversation and narrates the result.
-"""
+"""Pure budget plan calculation: income minus obligations and goal contributions,
+divided by the days left."""
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
@@ -26,6 +17,10 @@ OPEN_GOAL_SHARE = Decimal("0.20")
 _q = round_money
 
 
+def _contributed(goal: dict) -> Decimal:
+    return goal.get("contributed") or Decimal("0")
+
+
 def _months_between(today: date, deadline: date) -> Decimal:
     return max(Decimal((deadline - today).days) / DAYS_PER_MONTH, Decimal("1"))
 
@@ -41,21 +36,18 @@ def build_plan(
     period_start: date,
     period_end: date,
 ) -> dict:
-    """
-    obligations: [(id, name, amount)]
-    goals: [{id, name, target, saved, deadline|None}]
-    flexible_spent: everyday spending in the period (excluding obligation payments & savings)
-    """
+    """Build the plan for the period; all amounts are Decimal."""
     days_left = max((period_end - today).days + 1, 1)
     obligations_total = sum((a for _, _, a in obligations), Decimal("0"))
     available = max(income - obligations_total, Decimal("0"))
 
     # 1) What each goal asks for
-    open_goals = [g for g in goals if g["deadline"] is None and g["target"] > g["saved"]]
+    open_goals = [g for g in goals if g["deadline"] is None and g["target"] > g["saved"] - _contributed(g)]
     open_share = (available * OPEN_GOAL_SHARE / len(open_goals)) if open_goals else Decimal("0")
     requested: dict[int, Decimal] = {}
     for g in goals:
-        remaining = max(g["target"] - g["saved"], Decimal("0"))
+        # What the month asks for is fixed by where the goal stood when the period began.
+        remaining = max(g["target"] - (g["saved"] - _contributed(g)), Decimal("0"))
         if remaining == 0:
             requested[g["id"]] = Decimal("0")
         elif g["deadline"] is None:
@@ -73,7 +65,8 @@ def build_plan(
     for g in goals:
         remaining = max(g["target"] - g["saved"], Decimal("0"))
         monthly = _q(requested[g["id"]] * scale)
-        contributions_total += monthly
+        # Money already set aside this period has left the pool, even beyond the planned share.
+        contributions_total += max(monthly, _contributed(g))
         feasible = scale == 1
         achievable_by: Optional[date] = None
         if remaining > 0 and monthly > 0:

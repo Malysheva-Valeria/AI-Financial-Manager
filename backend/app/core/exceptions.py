@@ -1,7 +1,4 @@
-"""
-Custom application exceptions.
-Follows Single Responsibility Principle.
-"""
+"""Application exceptions."""
 from typing import Any, Dict, Optional
 
 

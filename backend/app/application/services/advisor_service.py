@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Optional
 
 from app.domain.interfaces.ai_service import IAIAdvisor
+from app.domain.interfaces.unit_of_work import IUnitOfWork
 from app.application.services.budget_service import BudgetService
 from app.application.use_cases.advisor.generate_advice import GenerateAdviceUseCase
 from app.application.use_cases.advisor.validate_purchase import ValidatePurchaseUseCase
@@ -12,8 +13,9 @@ logger = structlog.get_logger()
 
 
 class AdvisorService:
-    def __init__(self, ai_service: IAIAdvisor, budget_service: BudgetService):
+    def __init__(self, ai_service: IAIAdvisor, budget_service: BudgetService, uow: Optional[IUnitOfWork] = None):
         self.ai = ai_service
+        self.uow = uow
         self.budget = budget_service
         self._generate_advice = GenerateAdviceUseCase(ai_service)
 
@@ -21,6 +23,8 @@ class AdvisorService:
         context = self.budget.get_safe_to_spend(user_id)
         if context and tone:
             context = {**context, "tone": tone}
+        if self.uow:
+            self.uow.release()   # the budget is loaded: give the connection back before the model call
         return self._generate_advice.execute(question, context)
 
     def validate_purchase(self, user_id: int, amount: Decimal, tone: str = "ACCOUNTANT",

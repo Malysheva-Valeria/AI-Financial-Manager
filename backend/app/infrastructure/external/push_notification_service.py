@@ -1,10 +1,5 @@
-"""
-APNs push delivery (HTTP/2 + ES256 provider token). Inactive unless configured — see
-`ApnsConfig.is_configured` — in which case the app uses a no-op notifier.
-
-Sends happen on a short-lived background thread so a slow APNs response never blocks an API
-request. A 410 (Unregistered) / 400 BadDeviceToken response deletes the stale token.
-"""
+"""APNs delivery over HTTP/2 with an ES256 provider token.
+Sends on a background thread; dead device tokens are removed."""
 import threading
 import time
 from dataclasses import dataclass
@@ -12,7 +7,7 @@ from typing import Callable, Optional
 
 import httpx
 import structlog
-from jose import jwt
+import jwt
 
 from app.core.config import settings
 from app.domain.interfaces.notification_service import INotificationService

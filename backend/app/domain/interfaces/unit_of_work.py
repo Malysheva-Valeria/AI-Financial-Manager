@@ -1,9 +1,5 @@
-"""Unit of Work: the boundary of one business operation.
-
-Repositories only stage changes; the application layer decides what belongs together by wrapping it in
-`with uow.transaction():`. Everything inside commits together, or none of it does. Scopes nest: only the
-outermost one commits, so a service method can call another service method and stay atomic.
-"""
+"""Unit of Work: repositories stage changes, `with uow.transaction()` commits them.
+Nested scopes commit only at the outermost level."""
 import abc
 import logging
 from contextlib import contextmanager
@@ -50,6 +46,15 @@ class IUnitOfWork(abc.ABC):
                     callback()
                 except Exception:  # a failed side effect (e.g. a push) must not undo or hide the commit
                     logger.exception("after-commit callback failed")
+
+    def release(self) -> None:
+        """Return the DB connection to the pool before a slow external call.
+        No-op inside a transaction."""
+        if self._depth == 0:
+            self._release()
+
+    def _release(self) -> None:
+        """Adapter hook for release(); nothing to do for a unit of work without connections."""
 
     def after_commit(self, callback: Callable[[], None]) -> None:
         """Run `callback` once the outermost transaction has committed (immediately if none is open).

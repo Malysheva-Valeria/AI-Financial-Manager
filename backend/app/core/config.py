@@ -1,13 +1,25 @@
-"""
-Application configuration using Pydantic Settings.
-Follows Single Responsibility Principle - only handles configuration.
-"""
+"""Application settings (Pydantic Settings)."""
 from typing import List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from cryptography.fernet import Fernet
 from pydantic import field_validator, model_validator
 
 
+AI_PROVIDERS = ("ollama", "none")
 _PLACEHOLDER_SECRETS = {"changeme", "secret", "your-secret-key", "change-me", "supersecret", "password"}
+# Publicly known keys that must never be used in production.
+_PUBLIC_SECRETS = {
+    "ci-only-secret-key-not-used-in-production",
+    "zdkBmr5BlOBWRQH07sYgXMi-vmcYyr8xAe0oQbzdkyg=",
+    "your_secret_key_here_use_openssl_rand_hex_32",
+    "your_fernet_key_here",
+}
+_PLACEHOLDER_MARKERS = ("ci-only", "not-used-in-production", "your_", "your-", "changeme", "change-me", "placeholder")
+
+
+def _known_or_placeholder(value: str) -> bool:
+    v = (value or "").strip().lower()
+    return v in _PLACEHOLDER_SECRETS or v in {k.lower() for k in _PUBLIC_SECRETS} or any(m in v for m in _PLACEHOLDER_MARKERS)
 
 
 class Settings(BaseSettings):
@@ -106,6 +118,15 @@ class Settings(BaseSettings):
         return v
 
 
+    @field_validator("ai_provider")
+    @classmethod
+    def known_ai_provider(cls, v: str) -> str:
+        """Reject unknown AI providers instead of silently disabling the model."""
+        v = (v or "").strip().lower()
+        if v not in AI_PROVIDERS:
+            raise ValueError(f"AI_PROVIDER must be one of {', '.join(AI_PROVIDERS)}")
+        return v
+
     @model_validator(mode="after")
     def refuse_unsafe_production_config(self):
         """Fail at startup, loudly, rather than run production with a development configuration."""
@@ -116,12 +137,19 @@ class Settings(BaseSettings):
             problems.append("DEBUG must be false (it exposes error details and the API docs)")
         if self.sql_echo:
             problems.append("SQL_ECHO must be false (statements are logged with personal data)")
-        if len(self.secret_key) < 32 or self.secret_key.lower() in _PLACEHOLDER_SECRETS:
-            problems.append("SECRET_KEY must be a random string of at least 32 characters (openssl rand -hex 32)")
+        if len(self.secret_key) < 32 or _known_or_placeholder(self.secret_key):
+            problems.append("SECRET_KEY must be a random string of at least 32 characters (openssl rand -hex 32), "
+                            "not a placeholder or the public CI key")
         if "*" in self.cors_origins:
             problems.append("CORS_ORIGINS must not contain '*'")
         if any("yourapp.com" in origin for origin in self.cors_origins):
             problems.append("CORS_ORIGINS still contains the placeholder yourapp.com")
+        try:
+            Fernet(self.encryption_key)
+            if _known_or_placeholder(self.encryption_key):
+                raise ValueError("public key")
+        except (ValueError, TypeError):
+            problems.append("ENCRYPTION_KEY must be a Fernet key (Fernet.generate_key()), not the public CI key")
         if problems:
             raise ValueError("Unsafe production configuration: " + "; ".join(problems))
         return self

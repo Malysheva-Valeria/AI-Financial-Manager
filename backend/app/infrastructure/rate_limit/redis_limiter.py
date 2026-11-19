@@ -1,8 +1,5 @@
-"""Fixed one-minute window counters in Redis, so every API worker and instance shares one count.
-
-A client can burst up to twice the limit across a window boundary: acceptable for brute-force protection.
-If Redis fails, the request is counted by the fallback limiter instead of being refused or let through unchecked.
-"""
+"""Fixed one-minute window counters in Redis, shared across workers.
+Falls back to the in-memory limiter if Redis fails."""
 import redis
 import structlog
 

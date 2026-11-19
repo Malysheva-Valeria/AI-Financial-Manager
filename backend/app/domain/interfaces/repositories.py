@@ -2,19 +2,23 @@ import abc
 from datetime import date
 from typing import Optional
 
-from app.domain.entities import Budget, DeviceToken, Goal, Obligation, Transaction, User
+from datetime import datetime
+
+from app.domain.entities import Budget, DeviceToken, Goal, Obligation, RefreshToken, Transaction, User
 from app.domain.value_objects.budget_category import BudgetCategory
 
 
 class IUserRepository(abc.ABC):
-    """
-    User Repository Interface.
-    Follows Dependency Inversion Principle.
-    """
+    """User repository port."""
 
     @abc.abstractmethod
     def get_by_email(self, email: str) -> Optional[User]:
         """Find user by email."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def get_by_id(self, user_id: int) -> Optional[User]:
+        """Find user by id (what access and refresh tokens carry)."""
         raise NotImplementedError
 
     @abc.abstractmethod
@@ -39,10 +43,7 @@ class IUserRepository(abc.ABC):
 
 
 class ITransactionRepository(abc.ABC):
-    """
-    Transaction Repository Interface.
-    Follows Dependency Inversion Principle.
-    """
+    """Transaction repository port."""
 
     @abc.abstractmethod
     def add(self, transaction: Transaction) -> Transaction:
@@ -95,6 +96,11 @@ class ITransactionRepository(abc.ABC):
     @abc.abstractmethod
     def get_by_idempotency_key(self, user_id: int, key: str) -> Optional[Transaction]:
         """Find the user's non-deleted transaction created with this Idempotency-Key."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def mono_transaction_exists(self, mono_id: str) -> bool:
+        """True if the bank item was ever imported, including deleted rows."""
         raise NotImplementedError
 
     @abc.abstractmethod
@@ -186,4 +192,43 @@ class IDeviceTokenRepository(abc.ABC):
     @abc.abstractmethod
     def delete(self, token: str, user_id: int | None = None) -> bool:
         """Remove a token (optionally only if it belongs to user_id)."""
+        raise NotImplementedError
+
+
+class IRefreshTokenRepository(abc.ABC):
+    """Issued refresh tokens: a refresh token is accepted only while its record exists and is not revoked."""
+
+    @abc.abstractmethod
+    def add(self, token: RefreshToken) -> RefreshToken:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def get(self, jti: str) -> Optional[RefreshToken]:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def revoke(self, jti: str, at: datetime, replaced_by: Optional[str] = None) -> bool:
+        """Atomically revoke a token; False if unknown or already revoked."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def get_for_update(self, jti: str) -> Optional[RefreshToken]:
+        """Token row locked until the transaction ends."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def supersede(self, jti: str, at: datetime) -> bool:
+        """Revoke a live token as superseded; False if unknown or already revoked."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def set_replaced_by(self, jti: str, replaced_by: str) -> None:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def revoke_all(self, user_id: int, at: datetime) -> int:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def delete_expired(self, user_id: int, now: datetime) -> int:
         raise NotImplementedError

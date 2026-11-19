@@ -1,9 +1,9 @@
 """Plain-text replies built from the computed plan (no model involved)."""
 import re
 
+from app.application.use_cases.plan.amounts import amounts_in
 from app.shared.helpers import is_cyrillic
 
-_AMOUNT = re.compile(r"(\d[\d\s.,]*\d|\d)\s*(?:грн|гривень|₴|uah|hrn)?", re.IGNORECASE)
 _BUY_WORDS = ("купи", "купл", "придб", "витрат", "хочу", "хотіла", "хотів", "взяти", "взяв", "брати", "візьму",
               "buy", "purchase", "afford", "spend", "want", "get a")
 
@@ -27,14 +27,8 @@ def purchase_amount(message: str) -> float | None:
         return None
     if not any(w in text for w in _BUY_WORDS) and not re.search(r"(грн|₴|uah)", text):
         return None
-    amounts = []
-    for m in _AMOUNT.finditer(text):
-        raw = re.sub(r"\s", "", m.group(1)).replace(",", ".")
-        try:
-            amounts.append(float(raw))
-        except ValueError:
-            continue
-    return max(amounts) if amounts else None
+    amounts = amounts_in(text)   # "1,200" and "1.500" are thousands, "12,50" has kopecks
+    return float(max(amounts)) if amounts else None
 
 
 _PHRASES = {

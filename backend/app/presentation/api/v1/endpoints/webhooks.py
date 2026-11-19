@@ -1,30 +1,5 @@
-"""
-Monobank Webhook Endpoint
-
-Monobank calls POST /api/v1/webhooks/monobank/{webhook_hash} when a new
-transaction occurs on the user's account.  The webhook_hash is a unique
-per-user token generated when the user switches to AUTO_MONO tracking mode.
-
-Monobank payload shape:
-{
-  "type": "StatementItem",
-  "data": {
-    "account": "<account_id>",
-    "statementItem": {
-      "id": "<mono_tx_id>",
-      "time": <unix_timestamp>,
-      "description": "...",
-      "mcc": 5411,
-      "hold": false,
-      "amount": -95000,       # kopecks (1/100 UAH), negative = expense
-      "currencyCode": 980,    # ISO 4217 numeric
-      "balance": 10050000
-    }
-  }
-}
-
-Always respond with HTTP 200 — Monobank retries on any other status.
-"""
+"""Monobank webhook: receives new statement items per user.
+Always answers 200, since the bank disables failing webhooks."""
 from typing import Any
 
 from fastapi import APIRouter, Depends, status
@@ -38,9 +13,7 @@ from app.application.services.transaction_service import TransactionService
 router = APIRouter()
 
 
-# ---------------------------------------------------------------------------
-# Pydantic models for the incoming Monobank payload
-# ---------------------------------------------------------------------------
+# Monobank payload models
 
 class StatementItem(BaseModel):
     id: str
@@ -69,9 +42,7 @@ class MonobankWebhookPayload(BaseModel):
     data: WebhookData
 
 
-# ---------------------------------------------------------------------------
-# Endpoint
-# ---------------------------------------------------------------------------
+# Endpoints
 
 @router.get("/monobank/{webhook_hash}", status_code=status.HTTP_200_OK)
 async def monobank_webhook_check(webhook_hash: str) -> Any:
@@ -81,20 +52,13 @@ async def monobank_webhook_check(webhook_hash: str) -> Any:
 
 
 @router.post("/monobank/{webhook_hash}", status_code=status.HTTP_200_OK)
-async def monobank_webhook(
+def monobank_webhook(
     webhook_hash: str,
     payload: MonobankWebhookPayload,
     user_repo: IUserRepository = Depends(get_user_repository),
     transaction_service: TransactionService = Depends(get_transaction_service),
 ) -> Any:
-    """
-    Receives Monobank StatementItem webhook events.
-
-    - Looks up the user by webhook_hash
-    - Skips non-StatementItem events (e.g. heartbeat ping)
-    - Deduplicates by mono_transaction_id
-    - Persists the transaction with AI categorization and budget update
-    """
+    """Import a Monobank StatementItem event for the matching user."""
     # Monobank sends a ping with type "StatementItem" but also validation pings;
     # skip anything that isn't a real statement item
     if payload.type != "StatementItem":
@@ -110,8 +74,16 @@ async def monobank_webhook(
         # Return 200 to prevent Monobank from retrying; the hash is simply unknown
         return {"status": "ignored", "reason": "unknown webhook_hash"}
 
+    # The bank reports every account of the client (jars, currency cards); only the tracked one is imported,
+    # exactly like the manual sync.
+    if user.mono_account_id and payload.data.account != user.mono_account_id:
+        return {"status": "ignored", "reason": "not the tracked account"}
+
     statement = payload.data.statementItem.model_dump()
-    result = await transaction_service.import_bank_item(user.id, statement)
+    if not statement.get("amount"):
+        # Zero amount: acknowledge so the bank does not retry.
+        return {"status": "ignored", "reason": "zero amount"}
+    result = transaction_service.import_bank_item(user.id, statement)
 
     if result is None:
         return {"status": "duplicate", "mono_id": statement.get("id")}

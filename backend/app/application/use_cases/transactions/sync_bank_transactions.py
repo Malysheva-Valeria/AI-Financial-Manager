@@ -1,17 +1,16 @@
-"""
-SyncBankTransactionsUseCase — processes a single Monobank StatementItem
-received via webhook and persists it as a transaction.
-
-Monobank sends amounts in minimal currency units (kopecks for UAH),
-negative values for expenses and positive for income.
-"""
+"""Import one Monobank StatementItem as a transaction (amounts in kopecks)."""
 from decimal import Decimal
-from datetime import datetime, timezone
-from typing import Awaitable, Callable, Optional
+from typing import Callable, Optional
+
+import structlog
 
 from app.application.dto.transaction_dto import CreateTransactionDTO
 from app.domain.entities import Transaction
+from app.domain.errors import DomainValidationError, DuplicateError
 from app.domain.interfaces.repositories import ITransactionRepository
+from app.shared.helpers import local_date
+
+logger = structlog.get_logger()
 
 _CURRENCY_MAP: dict[int, str] = {
     980: "UAH",
@@ -46,45 +45,44 @@ def _mcc_to_category(mcc: int, amount: Decimal) -> str:
     return "NEEDS"
 
 
-class SyncBankTransactionsUseCase:
-    """
-    Processes a single Monobank webhook statement item.
+# Tracked account is the UAH card; amounts are in its currency.
+_ACCOUNT_CURRENCY = "UAH"
 
-    Returns the created Transaction, or None if the item is a duplicate.
-    """
+
+def _currency(statement_item: dict) -> str:
+    amount = statement_item.get("amount", 0)
+    operation_amount = statement_item.get("operationAmount")
+    if operation_amount is not None and operation_amount != amount:
+        return _ACCOUNT_CURRENCY   # a foreign purchase charged to the card: `amount` is the hryvnia charge
+    return _CURRENCY_MAP.get(statement_item.get("currencyCode", 980), _ACCOUNT_CURRENCY)
+
+
+class SyncBankTransactionsUseCase:
+    """Import a statement item; None if already imported or missing an id."""
 
     def __init__(
         self,
         transaction_repo: ITransactionRepository,
-        create_transaction: Callable[..., Awaitable[Transaction]],
+        create_transaction: Callable[..., Transaction],
     ):
         self.transaction_repo = transaction_repo
         self.create_transaction = create_transaction
 
-    async def execute(
-        self,
-        user_id: int,
-        statement_item: dict,
-    ) -> Optional[Transaction]:
-        """
-        Map a Monobank StatementItem to a transaction and persist it.
-
-        Returns None if the item has already been processed (duplicate).
-        """
+    def execute(self, user_id: int, statement_item: dict, notify: bool = True) -> Optional[Transaction]:
+        """Map a Monobank StatementItem to a transaction and persist it; None if it is a duplicate."""
         mono_id = statement_item.get("id")
         if not mono_id:
             return None
 
-        # Deduplication check
-        if self.transaction_repo.get_by_mono_transaction_id(mono_id):
+        # Deduplication: deleted rows count too (the id is UNIQUE, and a deleted import must stay deleted)
+        if self.transaction_repo.mono_transaction_exists(mono_id):
             return None
 
         # Amount: Monobank sends kopecks (1/100 of UAH), negative = expense
         amount_units = statement_item.get("amount", 0)
         amount = Decimal(str(amount_units)) / 100  # e.g. -9500 → -95.00
-
-        currency_code = statement_item.get("currencyCode", 980)
-        currency = _CURRENCY_MAP.get(currency_code, "UAH")
+        if amount == 0:
+            return None   # zero amount: skip and keep importing
 
         description = (
             statement_item.get("description")
@@ -96,12 +94,9 @@ class SyncBankTransactionsUseCase:
         category = _mcc_to_category(mcc, amount)
         transaction_type = "INCOME" if amount > 0 else "EXPENSE"
 
-        time_unix = statement_item.get("time", 0)
-        transaction_date = datetime.fromtimestamp(time_unix, tz=timezone.utc).date()
-
         dto = CreateTransactionDTO(
             amount=amount,
-            currency=currency,
+            currency=_currency(statement_item),
             description=description[:255],
             category=category,
             transaction_type=transaction_type,
@@ -110,8 +105,14 @@ class SyncBankTransactionsUseCase:
                 "CASH_WITHDRAWAL" if amount < 0 and mcc in _CASH_WITHDRAWAL_MCCS else "CARD"
             ),
             mono_transaction_id=mono_id,
-            transaction_date=transaction_date,
+            transaction_date=local_date(statement_item.get("time", 0)),
             is_ai_categorized=False,
         )
 
-        return await self.create_transaction(user_id=user_id, dto=dto)
+        try:
+            return self.create_transaction(user_id=user_id, dto=dto, notify=notify)
+        except DuplicateError:   # the webhook and a manual sync imported the same item at the same moment
+            return None
+        except DomainValidationError as exc:   # one malformed item must not stop the batch or fail the webhook
+            logger.warning("bank_item_skipped", mono_id=mono_id, error=str(exc))
+            return None

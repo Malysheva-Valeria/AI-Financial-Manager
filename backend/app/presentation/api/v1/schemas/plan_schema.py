@@ -7,18 +7,18 @@ from pydantic import BaseModel, Field
 
 class ObligationCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
-    amount: Decimal = Field(..., gt=0, max_digits=10, decimal_places=2)
+    amount: Decimal = Field(..., gt=0, allow_inf_nan=False, max_digits=10, decimal_places=2)
 
 
 class GoalCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
-    target_amount: Decimal = Field(..., gt=0, max_digits=12, decimal_places=2)
-    saved_amount: Decimal = Field(default=Decimal("0"), ge=0, max_digits=12, decimal_places=2)
+    target_amount: Decimal = Field(..., gt=0, allow_inf_nan=False, max_digits=12, decimal_places=2)
+    saved_amount: Decimal = Field(default=Decimal("0"), ge=0, allow_inf_nan=False, max_digits=12, decimal_places=2)
     deadline: Optional[date] = None
 
 
 class ContributeRequest(BaseModel):
-    amount: Decimal = Field(..., gt=0, max_digits=12, decimal_places=2)
+    amount: Decimal = Field(..., gt=0, allow_inf_nan=False, max_digits=12, decimal_places=2)
 
 
 class ObligationItem(BaseModel):

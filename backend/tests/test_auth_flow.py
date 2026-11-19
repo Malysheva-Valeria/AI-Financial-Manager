@@ -40,10 +40,9 @@ def test_register_user_success(mock_session):
     assert "access_token" in data
     assert data["token_type"] == "bearer"
     
-    # Verify DB call
+    # Verify DB call (the user row; the session's refresh token is stored too)
     assert mock_session.add.called
-    args = mock_session.add.call_args[0][0]
-    assert isinstance(args, UserModel)
+    args = next(c[0][0] for c in mock_session.add.call_args_list if isinstance(c[0][0], UserModel))
     assert args.email == payload["email"]
     assert args.tracking_mode == "MANUAL"
 
@@ -114,72 +113,13 @@ def test_login_invalid_credentials(mock_session):
         assert response.json()["detail"] == "Incorrect email or password"
 
 
-def test_register_returns_refresh_token(mock_session):
-    mock_exec_result = MagicMock()
-    mock_exec_result.first.return_value = None
-    mock_session.exec.return_value = mock_exec_result
-
-    response = client.post("/api/v1/auth/register", json={
-        "email": "newuser@example.com",
-        "password": "StrongPassword123"
-    })
-
-    assert response.status_code == 201
-    data = response.json()
-    assert "refresh_token" in data
-    assert data["refresh_token"] is not None
-    # A refresh token must not work as an access token: it decodes fine as a
-    # JWT, but decode_access_token doesn't check the "type" claim, so the
-    # meaningful check is that it's distinguishable via decode_refresh_token.
-    assert security.decode_refresh_token(data["refresh_token"]) == "newuser@example.com"
-
-
-def test_refresh_with_valid_token_issues_new_pair(mock_session):
-    refresh_token = security.create_refresh_token(email="user@example.com")
-    mock_user = UserModel(email="user@example.com", password_hash="x" * 60)
-
-    mock_exec_result = MagicMock()
-    mock_exec_result.first.return_value = mock_user
-    mock_session.exec.return_value = mock_exec_result
-
-    response = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token})
-
-    assert response.status_code == 200
-    data = response.json()
-    assert "access_token" in data
-    assert "refresh_token" in data
-    # Rotation: the new refresh token is not the same string as the one sent in
-    assert data["refresh_token"] != refresh_token
-    assert security.decode_access_token(data["access_token"]) == "user@example.com"
-
-
-def test_refresh_with_access_token_rejected(mock_session):
-    # An access token is a structurally valid JWT but has no "type": "refresh"
-    # claim, so it must be rejected by the refresh endpoint.
-    access_token = security.create_access_token(email="user@example.com")
-
-    response = client.post("/api/v1/auth/refresh", json={"refresh_token": access_token})
-
-    assert response.status_code == 401
+# Register/refresh/rotation/logout against a real database: tests/test_sessions.py
 
 
 def test_refresh_with_garbage_token_rejected(mock_session):
     response = client.post("/api/v1/auth/refresh", json={"refresh_token": "not.a.jwt"})
 
     assert response.status_code == 401
-
-
-def test_refresh_for_deleted_user_rejected(mock_session):
-    refresh_token = security.create_refresh_token(email="ghost@example.com")
-
-    mock_exec_result = MagicMock()
-    mock_exec_result.first.return_value = None  # user no longer exists
-    mock_session.exec.return_value = mock_exec_result
-
-    response = client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token})
-
-    assert response.status_code == 401
-    assert response.json()["detail"] == "User not found"
 
 
 @pytest.mark.parametrize("endpoint,kwargs", [

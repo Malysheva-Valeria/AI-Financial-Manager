@@ -1,7 +1,4 @@
-"""
-FastAPI Application Entry Point
-Follows Clean Architecture and Dependency Injection patterns
-"""
+"""FastAPI application entry point."""
 import threading
 
 from fastapi import FastAPI, status
@@ -12,7 +9,8 @@ from contextlib import asynccontextmanager
 import structlog
 from typing import Dict
 
-from app.core import engine, settings
+from app.core.config import settings
+from app.core.database import engine
 from app.infrastructure.rate_limit.factory import get_rate_limiter
 from app.infrastructure.security.jwt_handler import JwtTokenService
 from app.presentation.middleware.error_handler import register_exception_handlers
@@ -42,10 +40,7 @@ if settings.sentry_dsn:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """
-    Lifespan context manager for startup and shutdown events.
-    Replaces deprecated @app.on_event decorators.
-    """
+    """Startup and shutdown hooks."""
     # Startup
     set_timezone(settings.app_timezone)
     logger.info(
@@ -55,11 +50,9 @@ async def lifespan(app: FastAPI):
         environment=settings.environment
     )
 
-    # Initialize database connection (will be done in Alembic migrations)
-    # For now, just log that we're ready
     logger.info("database_connection_ready", db_host=settings.db_host)
 
-    # Pay the cold-start cost (AI client, imports) now instead of on the first user request.
+    # Warm up the AI client and imports before the first request.
     try:
         ai = get_ai_service()
         if hasattr(ai, "warm_up"):
@@ -88,6 +81,13 @@ app = FastAPI(
 # Middleware: the last one added is the outermost, so CORS wraps logging wraps rate limiting
 API_PREFIX = "/api/v1"
 
+def rate_limit_identity(token: str) -> str:
+    """The user id of a verified access token: every token of one user shares one bucket."""
+    return str(_tokens.decode_access_token(token).user_id)
+
+
+_tokens = JwtTokenService()
+
 if settings.rate_limit_enabled:
     app.add_middleware(
         RateLimitMiddleware,
@@ -97,7 +97,7 @@ if settings.rate_limit_enabled:
         # Never throttle the bank's webhook deliveries (a dropped one is a lost transaction) or health checks
         exempt_prefixes=(f"{API_PREFIX}/webhooks", "/health"),
         limiter=get_rate_limiter(),
-        identify_user=JwtTokenService().decode_access_token,
+        identify_user=rate_limit_identity,
     )
 
 app.add_middleware(RequestLoggingMiddleware)

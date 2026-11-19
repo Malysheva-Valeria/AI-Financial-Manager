@@ -1,8 +1,4 @@
-"""
-When to push a notification. Pure and stateless: an alert fires only when a threshold is
-*crossed* by a single action (compare the plan before and after), so nothing is sent twice
-and no "already notified" bookkeeping is needed.
-"""
+"""Push alert rules: fire only when one action crosses a threshold."""
 from typing import Optional
 
 SPEND_WARN = 0.8
@@ -16,12 +12,14 @@ _TEXT = {
         "warn": ("Використано 80% бюджету", "Витрачено {spent:.0f} з {pool:.0f} {cur}. До кінця місяця — {days} дн."),
         "goal_half": ("Ціль «{name}»: вже половина!", "Накопичено {saved:.0f} з {target:.0f} {cur}."),
         "goal_done": ("Ціль «{name}» досягнута 🎉", "Ви накопичили {target:.0f} {cur}."),
+        "large": ("Велика витрата", "Ви витратили {amount:.0f} {cur}: «{description}»."),
     },
     "en": {
         "limit": ("Monthly limit used up", "You've spent your whole everyday budget ({spent:.0f} of {pool:.0f} {cur})."),
         "warn": ("80% of your budget used", "Spent {spent:.0f} of {pool:.0f} {cur}. {days} days left this month."),
         "goal_half": ("Goal '{name}': halfway there!", "Saved {saved:.0f} of {target:.0f} {cur}."),
         "goal_done": ("Goal '{name}' reached 🎉", "You saved {target:.0f} {cur}."),
+        "large": ("Large expense", "You spent {amount:.0f} {cur}: \"{description}\"."),
     },
 }
 
@@ -42,6 +40,21 @@ def spending_alert(before: dict, after: dict, lang: str = "uk") -> Optional[tupl
     title, body = _TEXT[lang][kind]
     fmt = dict(spent=after["spent_flexible"], pool=after["daily_pool"], cur=after["currency"],
                days=after["days_left"])
+    return title.format(**fmt), body.format(**fmt)
+
+
+LARGE_EXPENSE = 1000.0
+
+
+def large_expense_alert(transaction, lang: str = "uk") -> Optional[tuple[str, str]]:
+    """An expense (never income or a transfer in) above LARGE_EXPENSE."""
+    if getattr(transaction.transaction_type, "value", transaction.transaction_type) != "EXPENSE":
+        return None
+    amount = float(abs(transaction.amount))
+    if amount <= LARGE_EXPENSE:
+        return None
+    title, body = _TEXT[lang]["large"]
+    fmt = dict(amount=amount, cur=transaction.currency, description=(transaction.description or "—")[:60])
     return title.format(**fmt), body.format(**fmt)
 
 

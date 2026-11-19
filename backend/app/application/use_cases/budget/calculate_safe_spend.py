@@ -2,11 +2,7 @@ from typing import Callable, Optional
 
 
 class CalculateSafeSpendUseCase:
-    """
-    "How much can I spend today" is the plan's daily allowance, so the dashboard,
-    the plan screen and the advisor all show the same number: income minus
-    obligations and goal contributions, minus what was already spent, per day left.
-    """
+    """Safe-to-spend equals the plan's daily allowance."""
 
     def __init__(self, get_plan: Callable[[int], Optional[dict]]):
         self.get_plan = get_plan
@@ -21,6 +17,6 @@ class CalculateSafeSpendUseCase:
             "currency": plan["currency"],
             "days_left": plan["days_left"],
             "remaining_month": plan["remaining_pool"],
-            # old name, same value: kept so released app versions keep working
+            # Legacy field name kept for older app versions.
             "remaining_wants": plan["remaining_pool"],
         }

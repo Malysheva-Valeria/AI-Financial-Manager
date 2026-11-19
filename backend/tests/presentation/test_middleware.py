@@ -167,3 +167,17 @@ class TestPerUserLimit:
         codes = [shared_ip_client.get("/api/data", headers={"Authorization": f"Bearer junk-{i}"}).status_code
                  for i in range(4)]
         assert codes == [200, 200, 200, 429]
+
+
+def test_rate_limit_counts_every_token_of_a_user_in_one_bucket():
+    """Tokens carry user id + issue time: the bucket must be the user, not the token string or its claims
+    (otherwise each refresh would open a fresh bucket)."""
+    import time
+    from app.main import rate_limit_identity
+    from app.infrastructure.security.jwt_handler import JwtTokenService
+    tokens = JwtTokenService()
+    first = tokens.create_access_token(42)
+    time.sleep(1.01)
+    second = tokens.create_access_token(42)
+    assert first != second
+    assert rate_limit_identity(first) == rate_limit_identity(second) == "42"

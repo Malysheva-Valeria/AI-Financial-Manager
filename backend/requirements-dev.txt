@@ -1,4 +1,6 @@
 # Dev/CI-only tooling — not part of the production runtime image.
 -r requirements.txt
+pytest==9.0.3
+pytest-asyncio==1.4.0
 ruff==0.16.6
 pip-audit==2.10.1

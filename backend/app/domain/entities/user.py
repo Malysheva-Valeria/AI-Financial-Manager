@@ -24,6 +24,7 @@ class User:
     cash_reminder_enabled: bool = False
     is_premium: bool = False
     advisor_tone: str = "ACCOUNTANT"   # ACCOUNTANT (formal) or BUDDY (casual, teasing)
+    token_version: int = 0             # stamped into tokens; bumping it signs the user out everywhere
     created_at: datetime = field(default_factory=utcnow)
     updated_at: datetime = field(default_factory=utcnow)
 

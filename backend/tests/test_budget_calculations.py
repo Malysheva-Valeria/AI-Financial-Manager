@@ -1,11 +1,4 @@
-"""
-Tests for the app's most critical financial math:
-  - apply_50_30_20() — how a paycheck gets split into needs/wants/savings
-  - CalculateSafeSpendUseCase — how much is safe to spend today
-
-These have real money implications if wrong, so edge cases (zero, negative,
-huge amounts, rounding) get more attention than most of the codebase.
-"""
+"""Tests for the 50/30/20 split and the safe-to-spend calculation."""
 from decimal import Decimal
 
 import pytest
@@ -14,9 +7,7 @@ from app.application.use_cases.budget.apply_50_30_20_rule import apply_50_30_20
 from app.application.use_cases.budget.calculate_safe_spend import CalculateSafeSpendUseCase
 
 
-# ---------------------------------------------------------------------------
 # apply_50_30_20
-# ---------------------------------------------------------------------------
 
 class TestApply503020:
     def test_typical_income_splits_exactly(self):
@@ -39,9 +30,7 @@ class TestApply503020:
         assert needs + wants + savings == income
 
     def test_needs_absorbs_rounding_remainder(self):
-        # 33.33 * 0.30 = 9.999 -> rounds to 10.00; 33.33 * 0.20 = 6.666 -> rounds to 6.67.
-        # needs must absorb whatever's left so the three always sum back to income exactly,
-        # regardless of how wants/savings independently round.
+        # needs absorbs the rounding so the parts sum to the income
         income = Decimal("33.33")
         needs, wants, savings = apply_50_30_20(income)
         assert wants == Decimal("10.00")
@@ -66,9 +55,7 @@ class TestApply503020:
             assert amount.as_tuple().exponent == -2
 
 
-# ---------------------------------------------------------------------------
 # CalculateSafeSpendUseCase
-# ---------------------------------------------------------------------------
 
 class TestCalculateSafeSpend:
     def test_no_active_budget_returns_none(self):
@@ -96,3 +83,49 @@ def test_budget_update_rejects_more_than_two_decimals():
         BudgetUpdate(monthly_income="12.345")
     from decimal import Decimal
     assert BudgetUpdate(monthly_income="12.35").monthly_income == Decimal("12.35")
+
+
+class TestEditingCategoryLimits:
+    @staticmethod
+    def _budget(income, needs, wants, savings):
+        from datetime import date
+        from app.domain.entities import Budget
+        return Budget(user_id=1, monthly_income=Decimal(income), needs_allocated=Decimal(needs),
+                      wants_allocated=Decimal(wants), savings_allocated=Decimal(savings),
+                      period_start_date=date(2026, 10, 1), period_end_date=date(2026, 10, 31))
+
+    def test_standard_split_stays_standard_when_the_income_changes(self):
+        from app.application.services.budget_service import BudgetService
+        b = self._budget("10000", "5000", "3000", "2000")
+        assert BudgetService._follow_income(b, Decimal("17000")) == (Decimal("8500.00"), Decimal("5100.00"), Decimal("3400.00"))
+
+    def test_custom_split_keeps_its_ratios_when_the_income_changes(self):
+        from app.application.services.budget_service import BudgetService
+        b = self._budget("10000", "6000", "2000", "2000")
+        assert BudgetService._follow_income(b, Decimal("20000")) == (Decimal("12000.00"), Decimal("4000.00"), Decimal("4000.00"))
+
+    def test_a_zero_limit_survives_rounding(self):
+        from app.application.services.budget_service import BudgetService
+        b = self._budget("10000", "0", "6000", "4000")
+        needs, wants, savings = BudgetService._follow_income(b, Decimal("333.33"))
+        assert needs >= 0 and abs(needs + wants + savings - Decimal("333.33")) <= Decimal("1")
+
+    def test_limits_must_be_sent_together_and_something_must_change(self):
+        import pytest
+        from pydantic import ValidationError
+        from app.presentation.api.v1.schemas.budget_schema import BudgetUpdate
+        with pytest.raises(ValidationError):
+            BudgetUpdate(allocated_needs="5000")                       # one limit alone
+        with pytest.raises(ValidationError):
+            BudgetUpdate()                                              # nothing to change
+        with pytest.raises(ValidationError):
+            BudgetUpdate(allocated_needs="-1", allocated_wants="1", allocated_savings="1")
+        assert BudgetUpdate(allocated_needs="6000", allocated_wants="2000", allocated_savings="2000")
+        assert BudgetUpdate(monthly_income="17000")
+
+    def test_limits_that_do_not_add_up_are_refused_by_the_entity(self):
+        import pytest
+        from app.domain.errors import DomainValidationError
+        b = self._budget("10000", "5000", "3000", "2000")
+        with pytest.raises(DomainValidationError):
+            b.reallocate(Decimal("10000"), Decimal("5000"), Decimal("3000"), Decimal("1000"))

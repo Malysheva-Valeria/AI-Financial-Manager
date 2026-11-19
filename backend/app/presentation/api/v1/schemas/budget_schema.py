@@ -1,5 +1,6 @@
 from decimal import Decimal
 from datetime import date
+from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 
@@ -10,7 +11,7 @@ from app.shared.validators import currency_code
 
 class BudgetCreate(BaseModel):
     """iOS CreateBudgetRequest."""
-    monthly_income: Decimal = Field(..., gt=0, le=MAX_AMOUNT, decimal_places=2, description="Monthly income (positive)")
+    monthly_income: Decimal = Field(..., gt=0, le=MAX_AMOUNT, allow_inf_nan=False, decimal_places=2, description="Monthly income (positive)")
     currency: str = Field(default="UAH", min_length=3, max_length=3)
     period_start_date: date = Field(..., description="First day of the budget month")
     period_end_date: date = Field(..., description="Last day of the budget month")
@@ -28,8 +29,22 @@ class BudgetCreate(BaseModel):
 
 
 class BudgetUpdate(BaseModel):
-    """iOS UpdateBudgetRequest — only income can change (50/30/20 auto-recalculates)."""
-    monthly_income: Decimal = Field(..., gt=0, le=MAX_AMOUNT, decimal_places=2)
+    """Budget update: either the income alone or all three allocations.
+    Custom allocations must add up to the income."""
+    monthly_income: Optional[Decimal] = Field(None, gt=0, le=MAX_AMOUNT, allow_inf_nan=False, decimal_places=2)
+    allocated_needs: Optional[Decimal] = Field(None, ge=0, le=MAX_AMOUNT, allow_inf_nan=False, decimal_places=2)
+    allocated_wants: Optional[Decimal] = Field(None, ge=0, le=MAX_AMOUNT, allow_inf_nan=False, decimal_places=2)
+    allocated_savings: Optional[Decimal] = Field(None, ge=0, le=MAX_AMOUNT, allow_inf_nan=False, decimal_places=2)
+
+    @model_validator(mode="after")
+    def valid_combination(self):
+        limits = (self.allocated_needs, self.allocated_wants, self.allocated_savings)
+        given = [v is not None for v in limits]
+        if any(given) and not all(given):
+            raise ValueError("allocated_needs, allocated_wants and allocated_savings must be sent together")
+        if self.monthly_income is None and not all(given):
+            raise ValueError("send monthly_income, the three allocated_* limits, or both")
+        return self
 
 
 class BudgetResponse(BaseModel):

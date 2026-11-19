@@ -1,8 +1,4 @@
-"""bcrypt password hashing.
-
-bcrypt is used directly: passlib 1.7.4 relies on `bcrypt.__about__.__version__`, which bcrypt>=4.1 no
-longer provides, and that breaks every hash/verify call.
-"""
+"""bcrypt password hashing."""
 import bcrypt
 
 from app.domain.interfaces.password_hasher import IPasswordHasher

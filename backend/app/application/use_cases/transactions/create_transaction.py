@@ -13,7 +13,7 @@ class CreateTransactionUseCase:
     def __init__(self, transaction_repo: ITransactionRepository):
         self.transaction_repo = transaction_repo
 
-    async def execute(self, user_id: int, dto: CreateTransactionDTO) -> Transaction:
+    def execute(self, user_id: int, dto: CreateTransactionDTO) -> Transaction:
         """Build and persist a Transaction from the incoming DTO."""
         transaction = Transaction(
             user_id=user_id,

@@ -1,10 +1,5 @@
-"""The dependency rule of Clean Architecture, enforced on the source tree.
-
-    presentation -> application -> domain <- infrastructure
-
-Inner layers never import outer ones. The only place where presentation may name a concrete
-infrastructure class is the composition root, presentation/api/dependencies.py.
-"""
+"""Enforces the Clean Architecture dependency rule:
+presentation -> application -> domain <- infrastructure."""
 import ast
 from pathlib import Path
 
@@ -21,11 +16,28 @@ FORBIDDEN = {
 }
 
 
+def _module_name(path: Path) -> str:
+    parts = ("app",) + path.relative_to(APP).with_suffix("").parts
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
 def _imports(path: Path) -> set[str]:
+    """Absolute names of every module the file imports: relative imports are resolved against the file's package,
+    and `from app import presentation` counts as importing `app.presentation`."""
+    package = _module_name(path)
+    if path.name != "__init__.py":
+        package = package.rsplit(".", 1)[0]
     found = set()
     for node in ast.walk(ast.parse(path.read_text())):
-        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
-            found.add(node.module)
+        if isinstance(node, ast.ImportFrom):
+            if node.level:
+                base = package.split(".")
+                base = base[: len(base) - (node.level - 1)] if node.level > 1 else base
+                module = ".".join(base + ([node.module] if node.module else []))
+            else:
+                module = node.module or ""
+            found.add(module)
+            found.update(f"{module}.{alias.name}" for alias in node.names)   # `from app import presentation`
         elif isinstance(node, ast.Import):
             found.update(alias.name for alias in node.names)
     return found
@@ -102,3 +114,22 @@ def test_endpoints_do_not_reach_into_service_internals():
         and node.value.id.endswith("service")
     ]
     assert problems == []
+
+
+def test_the_import_scanner_sees_relative_and_package_imports(tmp_path):
+    """Relative imports and `from app import X` are checked too."""
+    fake_app = tmp_path / "app"
+    (fake_app / "domain").mkdir(parents=True)
+    (fake_app / "domain" / "bad.py").write_text(
+        "from ..infrastructure.persistence import user_model\n"
+        "from app import presentation\n"
+        "from . import entities\n"
+    )
+    globals()["APP"], original = fake_app, APP
+    try:
+        problems = _violations("domain", FORBIDDEN["domain"])
+    finally:
+        globals()["APP"] = original
+    assert "domain/bad.py imports app.infrastructure.persistence" in problems
+    assert "domain/bad.py imports app.presentation" in problems
+    assert not any("entities" in p for p in problems)

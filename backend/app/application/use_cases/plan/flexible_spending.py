@@ -6,6 +6,7 @@ from typing import Optional
 
 from app.application.use_cases.plan.cash import is_cash_expense, is_withdrawal, period_cash_spent, wallet
 from app.domain.value_objects.budget_category import BudgetCategory
+from app.domain.value_objects.money import round_money
 from app.domain.value_objects.transaction_type import TransactionType
 from app.shared.helpers import fold
 
@@ -17,12 +18,7 @@ def flexible_spending(
     today: date,
     exclude_tx_id: Optional[int] = None,
 ):
-    """
-    Everyday spending so far. Excludes savings, payments matching an obligation name and ATM
-    withdrawals (cash moves to the wallet); cash spending is estimated by use_cases.plan.cash.
-
-    Returns (spent, top five spending lines, cash summary).
-    """
+    """Everyday spending excluding savings, obligations and ATM withdrawals."""
     names = [n.lower() for n in obligation_names]
     txs = list(transactions)
     wallet_txs = wallet_transactions
@@ -63,9 +59,9 @@ def flexible_spending(
 
     w = wallet(wallet_txs, today)
     cash = {
-        "withdrawn_this_period": float(period_cash["withdrawn"]),
-        "logged_this_period": float(period_cash["logged"]),
-        "unlogged_this_period": float(unlogged_period),
+        "withdrawn_this_period": float(round_money(period_cash["withdrawn"])),
+        "logged_this_period": float(round_money(period_cash["logged"])),
+        "unlogged_this_period": float(round_money(unlogged_period)),
         "on_hand": float(w["on_hand"].quantize(Decimal("0.01"))),
     }
     top = sorted(by_desc.items(), key=lambda kv: kv[1], reverse=True)[:5]

@@ -1,7 +1,4 @@
-"""
-SQLModel Budget - ORM model for database.
-Separate from domain entity (Dependency Inversion Principle).
-"""
+"""Budget ORM model."""
 from decimal import Decimal
 from datetime import datetime, timezone, date
 from typing import Optional, TYPE_CHECKING
@@ -14,12 +11,7 @@ if TYPE_CHECKING:
 
 
 class BudgetModel(SQLModel, table=True):
-    """
-    Budget database model with Pydantic validation.
-    
-    Represents monthly budgets with 50/30/20 rule.
-    One budget per month per user (enforced by unique constraint).
-    """
+    """Monthly budgets table; one per user and period."""
     __tablename__ = "budgets"
     
     # Unique constraint: one budget per month per user
@@ -115,11 +107,7 @@ class BudgetModel(SQLModel, table=True):
 
     @model_validator(mode='after')
     def validate_50_30_20_sum(self):
-        """
-        Validate that allocated amounts sum to monthly income.
-        
-        Allows small rounding differences (up to 1 UAH).
-        """
+        """Allocations must sum to the income (1 UAH tolerance)."""
         total_allocated = (
             self.needs_allocated + 
             self.wants_allocated + 

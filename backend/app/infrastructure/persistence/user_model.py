@@ -1,11 +1,8 @@
-"""
-SQLModel User - ORM model for database.
-Separate from domain entity (Dependency Inversion Principle).
-"""
+"""User ORM model."""
 from datetime import datetime, timezone
 from typing import Optional, List, TYPE_CHECKING
 from sqlmodel import SQLModel, Field, Column, Relationship
-from sqlalchemy import String, Enum as SQLEnum, DateTime
+from sqlalchemy import Integer, String, Enum as SQLEnum, DateTime
 from pydantic import EmailStr, field_validator
 
 from app.domain.value_objects.tracking_mode import TrackingMode
@@ -16,12 +13,7 @@ if TYPE_CHECKING:
 
 
 class UserModel(SQLModel, table=True):
-    """
-    User database model with Pydantic validation.
-    
-    Fields match specification from project documentation.
-    Includes validators for data integrity and security.
-    """
+    """Users table."""
     __tablename__ = "users"
 
     # Primary Key
@@ -87,6 +79,13 @@ class UserModel(SQLModel, table=True):
     is_premium: bool = Field(
         default=False,
         description="Premium subscription status"
+    )
+
+    # Bumped to invalidate every token issued so far (refresh-token reuse, sign out everywhere)
+    token_version: int = Field(
+        default=0,
+        sa_column=Column(Integer, nullable=False, server_default="0"),
+        description="Version stamped into tokens; a token with an older version is rejected",
     )
 
     # Timestamps (using timezone-aware datetime)

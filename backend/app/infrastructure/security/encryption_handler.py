@@ -3,10 +3,7 @@ from app.core.config import settings
 from app.domain.interfaces.encryption_service import IEncryptionService
 
 class EncryptionHandler(IEncryptionService):
-    """
-    Handles symmetric encryption using Fernet (AES-128 via CBC).
-    Used for securing sensitive tokens in the database.
-    """
+    """Fernet encryption for sensitive values stored in the database."""
     
     def __init__(self):
         # Fernet requires a 32-byte url-safe base64-encoded key

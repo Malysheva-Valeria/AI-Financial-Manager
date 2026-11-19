@@ -56,7 +56,7 @@ class TestUser:
 class TestTransaction:
     def test_normalises_input(self):
         tx = _tx(description="  Coffee  ", currency="uah", amount=-12.5)
-        assert (tx.description, tx.currency, tx.amount) == ("Coffee", "UAH", Decimal("-12.5"))
+        assert (tx.description, tx.currency, tx.amount) == ("Coffee", "UAH", Decimal("12.5"))   # the sign is dropped: type gives the direction
 
     @pytest.mark.parametrize("kwargs", [{"amount": 0}, {"currency": "UA"}])
     def test_invalid_values_are_rejected(self, kwargs):
@@ -67,13 +67,13 @@ class TestTransaction:
         tx = _tx()
         tx.apply_user_edit(amount=Decimal("-50"), description="Tea", category=BudgetCategory.NEEDS,
                            payment_method="CASH", transaction_date=date(2026, 10, 2))
-        assert (tx.amount, tx.description, tx.category) == (Decimal("-50"), "Tea", BudgetCategory.NEEDS)
+        assert (tx.amount, tx.description, tx.category) == (Decimal("50"), "Tea", BudgetCategory.NEEDS)
         assert tx.payment_method == "CASH" and tx.transaction_date == date(2026, 10, 2)
 
     def test_bank_imported_amount_and_date_are_locked(self):
         tx = _tx(mono_transaction_id="abc", transaction_date=date(2026, 9, 1))
         tx.apply_user_edit(amount=Decimal("-5"), transaction_date=date(2026, 9, 9), description="Renamed")
-        assert tx.amount == Decimal("-100") and tx.transaction_date == date(2026, 9, 1)
+        assert tx.amount == Decimal("100") and tx.transaction_date == date(2026, 9, 1)
         assert tx.description == "Renamed"
 
     def test_cash_withdrawal_cannot_be_set_by_the_user(self):
@@ -94,7 +94,7 @@ class TestBudget:
         {"monthly_income": Decimal("-5")},
         {"needs_allocated": Decimal("-1"), "wants_allocated": Decimal("16000")},
         {"period_end_date": date(2026, 10, 1)},
-        {"savings_allocated": Decimal("1000")},  # allocations no longer add up to the income
+        {"savings_allocated": Decimal("1000")},  # allocations do not sum to the income
     ])
     def test_invalid_values_are_rejected(self, kwargs):
         with pytest.raises(ValueError):
@@ -184,3 +184,9 @@ def test_transaction_allows_empty_description():
     tx = Transaction(user_id=1, amount=10, description="  ", category=BudgetCategory.NEEDS,
                      transaction_type=TransactionType.EXPENSE)
     assert tx.description == ""
+
+
+class TestOneSignForEveryAmount:
+    @pytest.mark.parametrize("raw", [Decimal("-1500"), Decimal("1500"), "-1500", -1500.0])
+    def test_negative_and_positive_input_are_stored_the_same(self, raw):
+        assert _tx(amount=raw).amount == Decimal("1500")

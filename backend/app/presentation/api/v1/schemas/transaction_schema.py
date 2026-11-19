@@ -11,12 +11,9 @@ from app.presentation.api.v1.schemas.common import PaginatedResponse
 
 
 class TransactionCreate(BaseModel):
-    """
-    Request body for creating a transaction.
-    Aligned with iOS CreateTransactionRequest DTO.
-    """
+    """Request body for creating a transaction."""
     type: str = Field(..., description="INCOME or EXPENSE")
-    amount: float = Field(..., description="Transaction amount (positive value)")
+    amount: float = Field(..., allow_inf_nan=False, description="Transaction amount (positive value)")
     currency: str = Field(default="UAH", max_length=3)
     source: str = Field(default="MANUAL", description="MANUAL, MONOBANK, CASH_MANUAL, CARD_AUTO")
     category: Optional[str] = Field(None, description="NEEDS, WANTS, SAVINGS. AI categorizes if omitted.")
@@ -30,7 +27,7 @@ class TransactionCreate(BaseModel):
     def amount_not_zero(cls, v: float) -> float:
         if v == 0:
             raise ValueError("Amount cannot be zero")
-        return within_limit(v, MAX_AMOUNT)  # NUMERIC(10, 2): anything larger used to overflow in Postgres as a 500
+        return within_limit(v, MAX_AMOUNT)  # NUMERIC(10, 2) upper bound
 
     @field_validator("payment_method")
     @classmethod
@@ -62,10 +59,7 @@ class TransactionCreate(BaseModel):
 
 
 class TransactionResponse(BaseModel):
-    """
-    Response body for a single transaction.
-    Aligned with iOS TransactionDTO.
-    """
+    """Single transaction in API responses."""
     id: str
     user_id: str
     type: str
@@ -125,6 +119,7 @@ class TransactionSummaryResponse(BaseModel):
     """GET /transactions/summary — totals and breakdowns for a date range."""
     start_date: str
     end_date: str
+    currency: str = "UAH"   # totals include only transactions in this currency (the current budget's)
     total_income: float
     total_expense: float
     net: float

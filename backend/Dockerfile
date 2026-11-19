@@ -31,9 +31,7 @@ COPY ./alembic /app/alembic
 COPY alembic.ini /app/
 COPY docker-entrypoint.sh /app/
 
-# /app/backups must exist and be owned by the app user *before* the named volume is first
-# mounted on it (a new volume inherits the image directory's ownership); otherwise the
-# pre-migration backup fails with "Permission denied" and the container crash-loops.
+# Backup dir owned by the app user before the volume mounts on it.
 RUN mkdir -p /app/backups && chmod +x /app/docker-entrypoint.sh && chown -R app:app /app
 
 USER app
@@ -54,9 +52,7 @@ COPY ./alembic /app/alembic
 COPY alembic.ini /app/
 COPY docker-entrypoint.sh /app/
 
-# /app/backups must exist and be owned by the app user *before* the named volume is first
-# mounted on it (a new volume inherits the image directory's ownership); otherwise the
-# pre-migration backup fails with "Permission denied" and the container crash-loops.
+# Backup dir owned by the app user before the volume mounts on it.
 RUN mkdir -p /app/backups && chmod +x /app/docker-entrypoint.sh && chown -R app:app /app
 
 USER app

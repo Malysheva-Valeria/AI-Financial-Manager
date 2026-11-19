@@ -20,6 +20,12 @@ router = APIRouter()
 _NO_BUDGET = "No active budget for today. Create one first."
 
 
+def _require_budget(service: PlanService, user_id: int) -> None:
+    """Check before writing so a 404 never follows a saved change."""
+    if not service.has_budget(user_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=_NO_BUDGET)
+
+
 def _plan_or_404(service: PlanService, user_id: int) -> dict:
     try:
         return service.get_plan(user_id)
@@ -42,6 +48,7 @@ def add_obligation(
     current_user: User = Depends(get_current_user),
     service: PlanService = Depends(get_plan_service),
 ) -> Any:
+    _require_budget(service, current_user.id)
     service.add_obligation(current_user.id, body.name, body.amount)
     return _plan_or_404(service, current_user.id)
 
@@ -63,6 +70,7 @@ def add_goal(
     current_user: User = Depends(get_current_user),
     service: PlanService = Depends(get_plan_service),
 ) -> Any:
+    _require_budget(service, current_user.id)
     try:
         service.add_goal(current_user.id, body.name, body.target_amount, body.deadline, body.saved_amount)
     except ValueError as exc:
@@ -77,6 +85,7 @@ def contribute_to_goal(
     current_user: User = Depends(get_current_user),
     service: PlanService = Depends(get_plan_service),
 ) -> Any:
+    _require_budget(service, current_user.id)
     if service.contribute(current_user.id, goal_id, body.amount) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Goal not found")
     return _plan_or_404(service, current_user.id)
@@ -99,10 +108,7 @@ def plan_chat(
     current_user: User = Depends(get_current_user),
     service: PlanChatService = Depends(get_plan_chat_service),
 ) -> Any:
-    """
-    Talk to the budget coach. It records obligations/goals you mention, recomputes the plan,
-    and answers (what to buy, where to save, how much to set aside, daily allowance).
-    """
+    """Budget coach chat: applies the requested plan edits and replies."""
     try:
         return service.chat(current_user.id, body.message, current_user.advisor_tone)
     except NoActiveBudget:

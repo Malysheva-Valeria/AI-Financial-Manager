@@ -1,16 +1,5 @@
-"""
-Cash handling.
-
-Monobank only sees card transactions. Cash shows up in two ways:
-  * an ATM withdrawal (payment_method CASH_WITHDRAWAL) — money moves into a "cash wallet",
-    it is NOT spending by itself;
-  * cash purchases the user logs by hand (payment_method CASH).
-
-Because people rarely log every coffee, un-logged cash is assumed to be spent gradually:
-a withdrawal counts as spent linearly over CASH_SPEND_DAYS. Cash spending in a period is
-therefore max(what the user logged, what the withdrawals imply) — diligent logging is
-trusted, lazy logging is never taken as "I spent nothing".
-"""
+"""Cash handling: ATM withdrawals fill a cash wallet that is spent down over time.
+Cash spending is the larger of logged cash and the estimate."""
 from datetime import date
 from decimal import Decimal
 
@@ -58,10 +47,7 @@ def period_cash_spent(transactions: list, today: date) -> dict:
 
 
 def wallet(transactions: list, today: date) -> dict:
-    """
-    Cash on hand estimated from a longer window (cash carries over between months).
-    `transactions` should cover WALLET_LOOKBACK_DAYS.
-    """
+    """Cash on hand estimated over WALLET_LOOKBACK_DAYS."""
     withdrawals = [t for t in transactions if is_withdrawal(t)]
     cash_in = sum((abs(w.amount) for w in withdrawals), Decimal("0")) + sum(
         (abs(t.amount) for t in transactions if is_cash_income(t)), Decimal("0")

@@ -46,10 +46,6 @@ def test_decrypt_with_wrong_key(mock_settings_key):
     # Create new handler with different key (key B)
     new_key = Fernet.generate_key().decode()
     with unittest.mock.patch.object(settings, 'encryption_key', new_key):
-        # We need to re-init handler to pick up new key from settings? 
-        # Actually EncryptionHandler reads settings in __init__.
-        # So providing a different key setting usually requires careful patching or just new instance if settings global is patched.
-        # But here we verify behavior across two handlers with different keys.
         
         # Manually create a handler with a different cipher suite to simulate "Wrong Key"
         handler_b = EncryptionHandler()

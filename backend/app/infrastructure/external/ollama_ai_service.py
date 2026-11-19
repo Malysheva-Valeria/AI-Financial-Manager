@@ -1,8 +1,4 @@
-"""The advisor's words from a local model served by Ollama: no cloud account, no API key, no quota.
-
-Prompts, caching, fallbacks and the "AI never computes money" rule live in LLMAdvisor; this class is the
-transport. Ollama runs on the host (it uses the Mac's GPU), the API container reaches it over HTTP.
-"""
+"""Ollama transport for LLMAdvisor (local model, no API key)."""
 from types import SimpleNamespace
 
 import httpx
@@ -32,7 +28,7 @@ class OllamaAIService(LLMAdvisor):
         self.max_requests_per_minute = 600   # a local model has no quota; this only stops a runaway loop
 
     def warm_up(self) -> None:
-        """Load the model into memory now: the first request after a pause would otherwise wait ~10 s for it."""
+        """Load the model into memory to avoid a slow first request."""
         try:
             self._generate("ok", GenerationConfig(temperature=0.0, max_tokens=1))
         except Exception as exc:   # Ollama may simply not be running; the rules answer meanwhile
