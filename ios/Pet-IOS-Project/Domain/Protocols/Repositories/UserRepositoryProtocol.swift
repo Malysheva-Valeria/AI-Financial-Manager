@@ -11,6 +11,25 @@ struct UserProfile {
     var cashReminderEnabled: Bool = false
     /// How the AI advisor talks to the user (the numbers and verdicts do not change).
     var advisorTone: AdvisorTone = .accountant
+    /// Monthly salary or irregular money (pocket money, gigs).
+    var incomeMode: IncomeMode = .monthly
+}
+
+/// How money comes in, stored on the server (`income_mode`).
+enum IncomeMode: String, CaseIterable, Identifiable {
+    /// A salary once a month: the plan uses the budget's monthly income.
+    case monthly = "MONTHLY"
+    /// Pocket money, gigs: the plan uses the money actually received.
+    case irregular = "IRREGULAR"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .monthly: return "Monthly".localized
+        case .irregular: return "Irregular".localized
+        }
+    }
 }
 
 /// Advisor voice, stored on the server (`advisor_tone`).
@@ -37,5 +56,13 @@ protocol UserRepositoryProtocol {
     func updateCashReminder(enabled: Bool) async throws -> Bool
     /// Saves only the advisor tone; returns the tone the server stored.
     func updateAdvisorTone(_ tone: AdvisorTone) async throws -> AdvisorTone
+    /// Saves only the income mode; returns the mode the server stored.
+    func updateIncomeMode(_ mode: IncomeMode) async throws -> IncomeMode
     func deleteAccount() async throws
+}
+
+extension UserRepositoryProtocol {
+    func updateIncomeMode(_ mode: IncomeMode) async throws -> IncomeMode {
+        throw NetworkError.unknown
+    }
 }

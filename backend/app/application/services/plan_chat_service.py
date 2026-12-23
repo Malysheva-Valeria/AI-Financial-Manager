@@ -8,9 +8,13 @@ import structlog
 
 from app.application.services.plan_service import PlanService, _money
 from app.application.use_cases.plan.action_guard import evidenced, item_named, target_mentioned
-from app.application.use_cases.plan.replies import fallback_reply, message_language, purchase_amount
+from app.application.use_cases.plan.replies import (
+    fallback_reply, follow_up_amount, message_language, purchase_amount,
+)
 from app.application.use_cases.plan.rule_parser import parse_message
+from app.domain.entities import ChatMessage
 from app.domain.interfaces.ai_service import IAIAdvisor
+from app.domain.interfaces.repositories import IChatHistoryRepository
 from app.domain.interfaces.unit_of_work import IUnitOfWork
 from app.shared.helpers import fold
 
@@ -38,6 +42,18 @@ def _style_samples(user_id: int, message: str, tone: str) -> list[str]:
     return samples
 
 
+HISTORY_LIMIT = 500      # stored lines per user; older ones are deleted
+CONTEXT_MESSAGES = 10    # recent lines the advisor sees with a new message
+
+
+def _last_purchase_total(previous: list[ChatMessage]):
+    """Running total of the purchase question the advisor answered last, if its last reply was one."""
+    last_reply = next((m for m in reversed(previous) if m.role == "assistant"), None)
+    if last_reply is None or not last_reply.meta:
+        return None
+    return last_reply.meta.get("purchase_total")
+
+
 _MAY_EDIT = re.compile(r"\d|видал|прибер|скасу|remove|delete|cancel", re.IGNORECASE)
 
 
@@ -45,23 +61,59 @@ class PlanChatService:
     """Budget coach chat: the model extracts edits, PlanService applies them,
     and the reply is built from the recomputed plan."""
 
-    def __init__(self, plans: PlanService, ai_service: IAIAdvisor, uow: IUnitOfWork):
+    def __init__(self, plans: PlanService, ai_service: IAIAdvisor, uow: IUnitOfWork,
+                 history: IChatHistoryRepository | None = None):
         self.plans = plans
         self.ai = ai_service
         self.uow = uow
+        self.history = history
 
     def chat(self, user_id: int, message: str, tone: str = "ACCOUNTANT") -> dict:
-        """Extract edits, apply them, recompute the plan and reply."""
+        """Extract edits, apply them, recompute the plan and reply; the exchange is saved to the history."""
         before = self.plans.get_plan(user_id)   # raises NoActiveBudget without a budget
-        actions = self._extract_actions(message, before)
+        previous = self.history.page(user_id, CONTEXT_MESSAGES) if self.history else []
+        purchase = self._purchase(message, previous)
+        actions = [] if purchase and purchase.get("previous") is not None else self._extract_actions(message, before)
         applied, rejected = self._apply_actions(user_id, actions, message)
         plan = self.plans.get_plan(user_id) if applied else before
 
         reply = self._write_reply(
             message, {**plan, "tone": tone, "language": message_language(message),
                        "style_samples": _style_samples(user_id, message, tone),
-                       "purchase_question": purchase_amount(message) is not None}, applied, rejected)
+                       "conversation": [{"role": m.role, "text": m.text[:300]} for m in previous[-6:]],
+                       "purchase": purchase, "purchase_question": purchase is not None}, applied, rejected)
+        self._remember(user_id, message, reply, purchase)
         return {"reply": reply, "applied": applied, "plan": plan}
+
+    @staticmethod
+    def _purchase(message: str, previous: list[ChatMessage]) -> dict | None:
+        """The purchase being asked about; "and also X for N" adds to the previous question's total."""
+        last_total = _last_purchase_total(previous)
+        extra = follow_up_amount(message)
+        if last_total is not None and extra:
+            return {"amount": float(last_total) + extra, "previous": float(last_total)}
+        amount = purchase_amount(message)
+        return {"amount": amount} if amount else None
+
+    def _remember(self, user_id: int, message: str, reply: str, purchase: dict | None) -> None:
+        if self.history is None:
+            return
+        try:
+            with self.uow.transaction():
+                self.history.add(ChatMessage(user_id=user_id, role="user", text=message))
+                self.history.add(ChatMessage(user_id=user_id, role="assistant", text=reply,
+                                             meta={"purchase_total": purchase["amount"]} if purchase else None))
+                self.history.trim(user_id, HISTORY_LIMIT)
+        except Exception as exc:   # the answer matters more than its copy in the history
+            logger.error("advisor_history_save_failed", error=str(exc))
+
+    def messages(self, user_id: int, limit: int = 50, before_id: int | None = None) -> list[ChatMessage]:
+        return self.history.page(user_id, limit, before_id) if self.history else []
+
+    def clear(self, user_id: int) -> None:
+        if self.history is not None:
+            with self.uow.transaction():
+                self.history.clear(user_id)
 
     def _extract_actions(self, message: str, plan: dict) -> list[dict]:
         # Every edit needs an amount (or is a removal): a plain question costs no extraction call.
@@ -143,6 +195,10 @@ class PlanChatService:
                 elif kind == "set_income":
                     b = self.plans.set_income(user_id, a["amount"])
                     applied.append({"type": kind, "amount": float(b.monthly_income)})
+                elif kind == "log_income":
+                    t = self.plans.log_income(user_id, str(a.get("description") or ""), a["amount"],
+                                              cash=bool(a.get("cash")))
+                    applied.append({"type": kind, "name": t.description, "amount": float(abs(t.amount))})
                 elif kind == "log_cash_expense":
                     t = self.plans.log_cash_expense(user_id, str(a["description"]), a["amount"], a.get("category"))
                     applied.append({"type": kind, "name": t.description, "amount": float(abs(t.amount))})

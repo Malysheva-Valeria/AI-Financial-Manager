@@ -22,6 +22,19 @@ class AdvisorEndpoint: AdvisorEndpointProtocol {
 
     // MARK: Personal plan (maps to /api/v1/plan/*)
 
+    /// GET /api/v1/plan/chat/history — saved conversation, oldest first; older pages via beforeId.
+    func chatHistory(limit: Int, beforeId: Int?) async throws -> ChatHistoryDTO {
+        var path = "/plan/chat/history?limit=\(limit)"
+        if let beforeId { path += "&before_id=\(beforeId)" }
+        return try await client.request(path, method: .get)
+    }
+
+    /// DELETE /api/v1/plan/chat/history
+    func clearChatHistory() async throws {
+        struct EmptyResponse: Codable {}
+        let _: EmptyResponse = try await client.request("/plan/chat/history", method: .delete)
+    }
+
     /// POST /api/v1/plan/chat — budget coach: records obligations/goals, recomputes plan, replies
     func planChat(message: String) async throws -> PlanChatResponseDTO {
         struct Request: Codable { let message: String }
@@ -153,6 +166,35 @@ struct ValidatePurchaseResponse: Decodable {
 
 // MARK: - Plan DTOs — match /api/v1/plan/*
 
+struct ChatHistoryDTO: Codable {
+    struct Message: Codable {
+        let id: Int
+        let role: String
+        let text: String
+        let createdAt: String
+
+        enum CodingKeys: String, CodingKey {
+            case id, role, text
+            case createdAt = "created_at"
+        }
+    }
+    let messages: [Message]
+    let hasMore: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case messages
+        case hasMore = "has_more"
+    }
+}
+
+/// The saved advisor conversation.
+protocol AdvisorHistoryServiceProtocol {
+    func chatHistory(limit: Int, beforeId: Int?) async throws -> ChatHistoryDTO
+    func clearChatHistory() async throws
+}
+
+extension AdvisorEndpoint: AdvisorHistoryServiceProtocol {}
+
 struct PlanChatResponseDTO: Codable {
     struct AppliedAction: Codable {
         /// "set_income", "add_obligation", "log_cash_expense", ...
@@ -215,6 +257,25 @@ struct PlanDTO: Codable {
     let history: History?
     let suggestedObligations: [Suggested]?
     let cash: Cash?
+    let incomeMode: String?
+    let allowanceDays: Int?
+    let receivedThisPeriod: Decimal?
+    let carriedOver: Decimal?
+    let incomeRhythm: Rhythm?
+
+    struct Rhythm: Codable {
+        let intervalDays: Int
+        let typicalAmount: Decimal
+        let nextExpected: String
+        let overdue: Bool
+
+        enum CodingKeys: String, CodingKey {
+            case overdue
+            case intervalDays = "interval_days"
+            case typicalAmount = "typical_amount"
+            case nextExpected = "next_expected"
+        }
+    }
 
     struct Cash: Codable {
         let withdrawnThisPeriod: Decimal
@@ -251,6 +312,11 @@ struct PlanDTO: Codable {
         case dailyAllowance = "daily_allowance"
         case remainingPool = "remaining_pool"
         case daysLeft = "days_left"
+        case incomeMode = "income_mode"
+        case allowanceDays = "allowance_days"
+        case receivedThisPeriod = "received_this_period"
+        case carriedOver = "carried_over"
+        case incomeRhythm = "income_rhythm"
     }
 
     func toDomain() -> PersonalPlan {
@@ -275,6 +341,14 @@ struct PlanDTO: Codable {
             cash: cash.map {
                 CashSummary(withdrawnThisPeriod: $0.withdrawnThisPeriod, loggedThisPeriod: $0.loggedThisPeriod,
                             unloggedThisPeriod: $0.unloggedThisPeriod, onHand: $0.onHand)
+            },
+            incomeMode: IncomeMode(rawValue: incomeMode ?? "") ?? .monthly,
+            allowanceDays: allowanceDays,
+            receivedThisPeriod: receivedThisPeriod,
+            carriedOver: carriedOver,
+            incomeRhythm: incomeRhythm.map {
+                PersonalPlan.IncomeRhythm(intervalDays: $0.intervalDays, typicalAmount: $0.typicalAmount,
+                                          nextExpected: $0.nextExpected, overdue: $0.overdue)
             }
         )
     }

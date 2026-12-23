@@ -27,7 +27,8 @@ class UserRepository: UserRepositoryProtocol {
             trackingMode: mode,
             createdAt: parseDate(dto.createdAt),
             cashReminderEnabled: dto.cashReminderEnabled ?? false,
-            advisorTone: dto.advisorTone.flatMap(AdvisorTone.init(rawValue:)) ?? .accountant
+            advisorTone: dto.advisorTone.flatMap(AdvisorTone.init(rawValue:)) ?? .accountant,
+            incomeMode: dto.incomeMode.flatMap(IncomeMode.init(rawValue:)) ?? .monthly
         )
     }
 
@@ -39,6 +40,11 @@ class UserRepository: UserRepositoryProtocol {
     func updateAdvisorTone(_ tone: AdvisorTone) async throws -> AdvisorTone {
         let dto = try await endpoint.updateAdvisorTone(tone)
         return dto.advisorTone.flatMap(AdvisorTone.init(rawValue:)) ?? tone
+    }
+
+    func updateIncomeMode(_ mode: IncomeMode) async throws -> IncomeMode {
+        let dto = try await endpoint.updateIncomeMode(mode)
+        return dto.incomeMode.flatMap(IncomeMode.init(rawValue:)) ?? mode
     }
 
     func updateSettings(trackingMode: TrackingMode, monobankToken: String?) async throws {

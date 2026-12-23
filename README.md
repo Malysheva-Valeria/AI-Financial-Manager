@@ -18,9 +18,12 @@ messages into plan edits and phrases the answer, and every AI path has a rule-ba
 
 - **Daily allowance.** Income minus obligations minus goal contributions, spread over the days left in the month,
   with a forecast of when each goal is really reachable from the user's history.
+- **Irregular income.** For pocket money and gigs the plan uses the money actually received plus what is left
+  from last month, and stretches it until the next payment predicted from the user's own rhythm.
 - **Purchase verdicts.** `OK` / `CAUTION` / `NOT_RECOMMENDED` from a pure function of the plan.
 - **Budget coach chat.** "Rent 8000 and save 15000 for a trip" becomes plan edits, each validated against the
-  user's own words before it is applied. Two tones: *Accountant* and *Buddy*.
+  user's own words before it is applied. The conversation is saved and follow-ups like "and a cola for 100"
+  add up. Two tones: *Accountant* and *Buddy*.
 - **Bank import.** Monobank webhook and statement sync, tokens encrypted at rest; manual and cash tracking
   (ATM withdrawals become a cash wallet) for people who do not connect a bank.
 - **50/30/20 budgeting** with AI categorisation, Redis caching, a circuit breaker and a keyword fallback.

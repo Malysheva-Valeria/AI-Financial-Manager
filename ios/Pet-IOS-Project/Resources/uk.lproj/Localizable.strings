@@ -374,3 +374,23 @@
 "Back to Login" = "Назад до входу";
 "If an account with this email exists, we sent a 6-digit code to it." = "Якщо акаунт з цим емейлом існує, ми надіслали на нього 6-значний код.";
 "Invalid or expired code" = "Невірний або прострочений код";
+
+/* Advisor history, irregular income */
+"Load earlier messages" = "Показати попередні повідомлення";
+"Clear conversation" = "Очистити розмову";
+"Clear the whole conversation?" = "Очистити всю розмову?";
+"Couldn't clear the conversation." = "Не вдалося очистити розмову.";
+"No money has come in this month yet." = "Цього місяця грошей ще не надходило.";
+"Monthly" = "Щомісяця";
+"Irregular" = "Нерегулярно";
+"How money comes in" = "Як надходять гроші";
+"The plan uses the money you actually received and stretches it until the next expected payment." = "План рахує гроші, які реально надійшли, і розподіляє їх до наступного очікуваного надходження.";
+"The plan uses your monthly income from the budget." = "План рахує місячний дохід з бюджету.";
+"Couldn't save the income type: %@" = "Не вдалося зберегти тип доходу: %@";
+"Received this month_format" = "Цього місяця отримано: %@";
+"Left from last month_format" = "Лишилось з минулого місяця: %@";
+"Next money expected_format" = "Наступні гроші орієнтовно %@ (зазвичай ~%@)";
+"The money is later than usual: the allowance lasts until the end of the month." = "Гроші запізнюються: денний ліміт розраховано до кінця місяця.";
+"After a few payments I'll learn when your money usually comes." = "Після кількох надходжень я зрозумію, як часто приходять гроші.";
+"Got money …" = "Отримано гроші …";
+"Got money %@" = "Отримано %@ грн";

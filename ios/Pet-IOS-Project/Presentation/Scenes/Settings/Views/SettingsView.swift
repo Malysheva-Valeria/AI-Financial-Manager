@@ -73,7 +73,30 @@ struct SettingsView: View {
                             }
                         }
                         
-                        // Notifications
+                        SettingsSection(title: "Income") {
+                            Picker("How money comes in".localized, selection: Binding(
+                                get: { viewModel.incomeMode },
+                                set: { mode in Task { await viewModel.setIncomeMode(mode) } }
+                            )) {
+                                ForEach(IncomeMode.allCases) { mode in
+                                    Text(mode.title).tag(mode)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            .disabled(!viewModel.profileLoaded || viewModel.isSavingIncomeMode)
+                            .accessibilityLabel("How money comes in".localized)
+                            Text(viewModel.incomeMode == .irregular
+                                 ? "The plan uses the money you actually received and stretches it until the next expected payment.".localized
+                                 : "The plan uses your monthly income from the budget.".localized)
+                                .font(.caption)
+                                .foregroundColor(.appTextSecondary)
+                            if let error = viewModel.incomeModeError {
+                                Text(error)
+                                    .font(.caption)
+                                    .foregroundColor(.appError)
+                            }
+                        }
+
                         // Advisor tone
                         SettingsSection(title: "Advisor") {
                             Picker("Advisor tone".localized, selection: Binding(

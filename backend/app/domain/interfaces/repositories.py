@@ -5,7 +5,7 @@ from typing import Optional
 from datetime import datetime
 
 from app.domain.entities import (
-    Budget, DeviceToken, Goal, Obligation, PasswordResetCode, RefreshToken, Transaction, User,
+    Budget, ChatMessage, DeviceToken, Goal, Obligation, PasswordResetCode, RefreshToken, Transaction, User,
 )
 from app.domain.value_objects.budget_category import BudgetCategory
 
@@ -254,4 +254,26 @@ class IPasswordResetRepository(abc.ABC):
 
     @abc.abstractmethod
     def delete_for_user(self, user_id: int) -> None:
+        raise NotImplementedError
+
+
+class IChatHistoryRepository(abc.ABC):
+    """The advisor conversation of each user."""
+
+    @abc.abstractmethod
+    def add(self, message: ChatMessage) -> ChatMessage:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def page(self, user_id: int, limit: int, before_id: Optional[int] = None) -> list[ChatMessage]:
+        """Up to `limit` messages older than `before_id` (newest page when None), oldest first."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def clear(self, user_id: int) -> None:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def trim(self, user_id: int, keep: int) -> None:
+        """Delete everything but the newest `keep` messages."""
         raise NotImplementedError

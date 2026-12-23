@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
@@ -75,6 +75,14 @@ class TopExpense(BaseModel):
     count: int
 
 
+class IncomeRhythm(BaseModel):
+    interval_days: int          # money usually comes every N days
+    typical_amount: float
+    last_received: str
+    next_expected: str          # ISO date
+    overdue: bool
+
+
 class PlanResponse(BaseModel):
     currency: str
     period_start: str
@@ -94,6 +102,11 @@ class PlanResponse(BaseModel):
     history: Optional[HistorySummary] = None
     cash: Optional[CashSummary] = None
     suggested_obligations: list[SuggestedObligation] = []
+    income_mode: str = "MONTHLY"                    # MONTHLY or IRREGULAR
+    allowance_days: Optional[int] = None            # days the daily allowance is spread over
+    received_this_period: Optional[float] = None    # IRREGULAR: money that came in this period
+    carried_over: Optional[float] = None            # IRREGULAR: left over from the previous period
+    income_rhythm: Optional[IncomeRhythm] = None    # IRREGULAR: predicted from the last 90 days
 
 
 class PlanChatRequest(BaseModel):
@@ -104,3 +117,15 @@ class PlanChatResponse(BaseModel):
     reply: str
     applied: list[dict]
     plan: PlanResponse
+
+
+class ChatMessageResponse(BaseModel):
+    id: int
+    role: str          # "user" or "assistant"
+    text: str
+    created_at: datetime
+
+
+class ChatHistoryResponse(BaseModel):
+    messages: list[ChatMessageResponse]   # oldest first
+    has_more: bool                        # older messages exist: ask again with before_id

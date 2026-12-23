@@ -81,6 +81,7 @@ class SettingsViewModel: ObservableObject {
             serverMode = profile.trackingMode
             cashReminder = profile.cashReminderEnabled
             advisorTone = profile.advisorTone
+            incomeMode = profile.incomeMode
             profileLoaded = true
         } catch {
             // Keep defaults from overwriting the real mode on save.
@@ -94,6 +95,30 @@ class SettingsViewModel: ObservableObject {
     var hasChanges: Bool {
         trackingMode != serverMode
             || (trackingMode == .autoMono && !monobankToken.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+
+    // MARK: Income mode
+
+    @Published private(set) var incomeMode: IncomeMode = .monthly
+    @Published private(set) var isSavingIncomeMode = false
+    @Published var incomeModeError: String?
+
+    /// Saved right away; the plan and the daily allowance follow it on the next load.
+    func setIncomeMode(_ mode: IncomeMode) async {
+        guard mode != incomeMode, !isSavingIncomeMode, profileLoaded else { return }
+        let previous = incomeMode
+        incomeMode = mode
+        isSavingIncomeMode = true
+        incomeModeError = nil
+        defer { isSavingIncomeMode = false }
+        do {
+            incomeMode = try await userRepository.updateIncomeMode(mode)
+            NotificationCenter.default.post(name: .budgetDidChange, object: nil)
+        } catch {
+            incomeMode = previous
+            incomeModeError = String(format: "Couldn't save the income type: %@".localized,
+                                     error.userMessage(fallback: "Something went wrong. Please try again.".localized))
+        }
     }
 
     // MARK: Advisor tone

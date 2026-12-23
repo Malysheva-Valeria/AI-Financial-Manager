@@ -86,6 +86,9 @@ class UpdateTrackingModeUseCase:
                 raise ValueError("advisor_tone must be ACCOUNTANT or BUDDY")
             user.advisor_tone = tone
 
+        if dto.income_mode is not None:
+            user.income_mode = dto.income_mode
+
         if dto.tracking_mode is None:
             pass
 

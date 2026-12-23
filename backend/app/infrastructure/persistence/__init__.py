@@ -7,6 +7,7 @@ from app.infrastructure.persistence.plan_model import ObligationModel, GoalModel
 from app.infrastructure.persistence.device_token_model import DeviceTokenModel
 from app.infrastructure.persistence.refresh_token_model import RefreshTokenModel
 from app.infrastructure.persistence.password_reset_model import PasswordResetCodeModel
+from app.infrastructure.persistence.chat_message_model import ChatMessageModel
 
 __all__ = [
     "UserModel",
@@ -17,4 +18,5 @@ __all__ = [
     "DeviceTokenModel",
     "RefreshTokenModel",
     "PasswordResetCodeModel",
+    "ChatMessageModel",
 ]

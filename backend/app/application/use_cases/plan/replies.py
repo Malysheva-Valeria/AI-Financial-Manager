@@ -20,15 +20,45 @@ def money(value: float, currency: str) -> str:
     return text.replace(",", "\u00a0").replace(".", ",") + f"\u00a0{sign}"
 
 
-def purchase_amount(message: str) -> float | None:
-    """The sum of a 'can I buy X for N' question, or None when the message is not one."""
+# "піца за 340", "coffee for 90": a price after "за"/"for", not a period ("за 6 місяців").
+_PRICE_AFTER_ZA = re.compile(
+    r"(?:^|\s)(?:за|for)\s+\d[\d\s.,]*(?:грн|₴|uah|hrn)?\s*[?!.]?\s*$", re.IGNORECASE)
+# "і ще кока-колу за 100", "а ще 50 на каву", "plus 100": adds to the previous purchase question.
+_FOLLOW_UP = re.compile(r"^\s*(?:(?:і|й|та|а|ну)\s+)?(?:(?:ще|також|плюс|and|also|plus)\b|\+)", re.IGNORECASE)
+_EDIT_CUES = re.compile(r"готівк|cash|ціль|goal|платіж|payment|відклав|відклала|бюджет|дохід|income|budget|"
+                        r"видал|прибер|remove|delete", re.IGNORECASE)
+
+
+def follow_up_amount(message: str) -> float | None:
+    """The amount of an "and also X for N" message that continues a purchase question, else None."""
     text = message.lower()
+    if not _FOLLOW_UP.search(text) or _EDIT_CUES.search(text):
+        return None
+    amounts = amounts_in(text)
+    return float(max(amounts)) if amounts else None
+
+
+def _clause_purchase(text: str) -> float | None:
+    if _PRICE_AFTER_ZA.search(text) and not _EDIT_CUES.search(text):
+        amounts = amounts_in(text)
+        return float(max(amounts)) if amounts else None
     if "?" not in text and not any(w in text for w in _BUY_WORDS):
         return None
     if not any(w in text for w in _BUY_WORDS) and not re.search(r"(грн|₴|uah)", text):
         return None
     amounts = amounts_in(text)   # "1,200" and "1.500" are thousands, "12,50" has kopecks
     return float(max(amounts)) if amounts else None
+
+
+def purchase_amount(message: str) -> float | None:
+    """The sum of a 'can I buy X for N' question, or None when the message is not one.
+    "Mom gave me 500, can I buy sneakers for 400?" asks about 400: the clause with the question wins."""
+    text = message.lower()
+    for clause in re.split(r"[;\n]|,\s+", text):
+        amount = _clause_purchase(clause)
+        if amount:
+            return amount
+    return _clause_purchase(text)
 
 
 _PHRASES = {
@@ -65,7 +95,7 @@ def verdict_text(verdict: str, amount: float, remaining: float, daily: float, cu
 def _purchase_verdict(amount: float, plan: dict, uk: bool, tone: str = "ACCOUNTANT") -> str:
     cur = plan["currency"]
     remaining, daily = plan["remaining_pool"], plan["daily_allowance"]
-    if plan["status"] in ("OBLIGATIONS_EXCEED_INCOME", "OVERSPENT"):
+    if plan["status"] in ("OBLIGATIONS_EXCEED_INCOME", "OVERSPENT", "WAITING_FOR_INCOME"):
         verdict = "BROKE"
     elif amount > remaining:
         verdict = "NOT_RECOMMENDED"
@@ -77,6 +107,9 @@ def _purchase_verdict(amount: float, plan: dict, uk: bool, tone: str = "ACCOUNTA
 
 
 def _label(action: dict, cur: str, uk: bool) -> str:
+    if action.get("type") == "log_income":
+        return (f"надходження {money(action['amount'], cur)}" if uk
+                else f"income of {money(action['amount'], cur)}")
     if action.get("type") == "set_income":
         return (f"місячний дохід тепер {money(action['amount'], cur)}" if uk
                 else f"monthly income is now {money(action['amount'], cur)}")
@@ -94,8 +127,12 @@ def fallback_reply(message: str, plan: dict, applied: list[dict], rejected: list
     uk = message_language(message) == "uk"
     cur = plan["currency"]
     parts: list[str] = []
-    amount = purchase_amount(message)
+    purchase = plan["purchase"] if "purchase" in plan else (
+        {"amount": a} if (a := purchase_amount(message)) else None)
+    amount = purchase["amount"] if purchase else None
     verdict = _purchase_verdict(amount, plan, uk, plan.get("tone", "ACCOUNTANT")) if amount else None
+    if verdict and purchase.get("previous") is not None:
+        parts.append(f"Разом з попереднім: {money(amount, cur)}." if uk else f"Together with the previous one: {money(amount, cur)}.")
     if verdict:
         parts.append(verdict)
     if hint and not verdict and not applied and not rejected:
@@ -107,7 +144,13 @@ def fallback_reply(message: str, plan: dict, applied: list[dict], rejected: list
         parts.append("Не вдалося застосувати частину змін." if uk
                      else "Some changes could not be applied.")
 
-    if plan["status"] == "OBLIGATIONS_EXCEED_INCOME":
+    if plan["status"] == "WAITING_FOR_INCOME":
+        parts.append("Цього місяця грошей ще не надходило. Напишіть, коли щось отримаєте, наприклад «батьки дали 500»."
+                     if uk else "No money has come in this month yet. Tell me when it does, e.g. \"got 500 from mom\".")
+    elif plan["status"] == "OBLIGATIONS_EXCEED_INCOME" and plan.get("income_mode") == "IRREGULAR":
+        parts.append("Поки що отримано менше, ніж потрібно на обов'язкові платежі." if uk
+                     else "So far less has come in than your fixed payments need.")
+    elif plan["status"] == "OBLIGATIONS_EXCEED_INCOME":
         parts.append("Обов'язкові платежі перевищують дохід — їх треба переглянути." if uk
                      else "Your fixed obligations exceed your income — they need a review.")
     elif verdict:
@@ -118,6 +161,11 @@ def fallback_reply(message: str, plan: dict, applied: list[dict], rejected: list
     else:
         parts.append(f"Можна витрачати близько {money(plan['daily_allowance'], cur)} на день." if uk
                      else f"You can spend about {money(plan['daily_allowance'], cur)} per day.")
+        rhythm = plan.get("income_rhythm")
+        if plan.get("income_mode") == "IRREGULAR" and rhythm and not rhythm["overdue"]:
+            parts.append(f"Наступні гроші орієнтовно {rhythm['next_expected']} (зазвичай ~{money(rhythm['typical_amount'], cur)})."
+                         if uk else
+                         f"Next money is expected around {rhythm['next_expected']} (usually ~{money(rhythm['typical_amount'], cur)}).")
 
     for g in plan["goals"]:
         if g["remaining"] <= 0:

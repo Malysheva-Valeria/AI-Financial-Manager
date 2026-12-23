@@ -46,6 +46,7 @@ from app.application.use_cases.auth.password_reset import PasswordReset
 from app.domain.interfaces.email_sender import IEmailSender
 from app.infrastructure.external.email_sender import LogEmailSender, SmtpEmailSender
 from app.infrastructure.repositories.sqlalchemy_password_reset_repo import SQLAlchemyPasswordResetRepository
+from app.infrastructure.repositories.sqlalchemy_chat_history_repo import SQLAlchemyChatHistoryRepository
 
 reusable_oauth2 = OAuth2PasswordBearer(
     tokenUrl=f"{settings.api_v1_str}/auth/token"
@@ -183,9 +184,15 @@ def get_plan_service(
     notifications: INotificationService = Depends(get_notification_service),
     tokens: IDeviceTokenRepository = Depends(get_device_token_repository),
     uow: IUnitOfWork = Depends(get_unit_of_work),
+    users: IUserRepository = Depends(get_user_repository),
 ) -> PlanService:
+    def income_mode_for(user_id: int):
+        user = users.get_by_id(user_id)
+        return user.income_mode if user else None
+
     return PlanService(plan_repo, budget_repo, transaction_repo, ai, notifications,
-                       settings.notification_language, tokens.language_for, uow=uow)
+                       settings.notification_language, tokens.language_for, uow=uow,
+                       income_mode_for=income_mode_for)
 
 
 def _plan_or_none(plans: PlanService):
@@ -220,8 +227,9 @@ def get_plan_chat_service(
     plans: PlanService = Depends(get_plan_service),
     ai: LLMAdvisor = Depends(get_ai_service),
     uow: IUnitOfWork = Depends(get_unit_of_work),
+    session: Session = Depends(get_session),
 ) -> PlanChatService:
-    return PlanChatService(plans, ai, uow)
+    return PlanChatService(plans, ai, uow, SQLAlchemyChatHistoryRepository(session))
 
 
 def get_transaction_service(

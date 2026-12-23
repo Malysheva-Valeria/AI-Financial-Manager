@@ -378,3 +378,23 @@
 "Back to Login" = "Back to Login";
 "If an account with this email exists, we sent a 6-digit code to it." = "If an account with this email exists, we sent a 6-digit code to it.";
 "Invalid or expired code" = "Invalid or expired code";
+
+/* Advisor history, irregular income */
+"Load earlier messages" = "Load earlier messages";
+"Clear conversation" = "Clear conversation";
+"Clear the whole conversation?" = "Clear the whole conversation?";
+"Couldn't clear the conversation." = "Couldn't clear the conversation.";
+"No money has come in this month yet." = "No money has come in this month yet.";
+"Monthly" = "Monthly";
+"Irregular" = "Irregular";
+"How money comes in" = "How money comes in";
+"The plan uses the money you actually received and stretches it until the next expected payment." = "The plan uses the money you actually received and stretches it until the next expected payment.";
+"The plan uses your monthly income from the budget." = "The plan uses your monthly income from the budget.";
+"Couldn't save the income type: %@" = "Couldn't save the income type: %@";
+"Received this month_format" = "Received this month: %@";
+"Left from last month_format" = "Left from last month: %@";
+"Next money expected_format" = "Next money expected around %@ (usually ~%@)";
+"The money is later than usual: the allowance lasts until the end of the month." = "The money is later than usual: the allowance lasts until the end of the month.";
+"After a few payments I'll learn when your money usually comes." = "After a few payments I'll learn when your money usually comes.";
+"Got money …" = "Got money …";
+"Got money %@" = "Got %@";

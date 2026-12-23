@@ -12,6 +12,8 @@ struct UserSettingsResponse: Decodable {
     let cashReminderEnabled: Bool?
     /// "ACCOUNTANT" or "BUDDY"; optional for an older API.
     let advisorTone: String?
+    /// "MONTHLY" or "IRREGULAR"; optional for an older API.
+    let incomeMode: String?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -20,6 +22,7 @@ struct UserSettingsResponse: Decodable {
         case createdAt = "created_at"
         case cashReminderEnabled = "cash_reminder_enabled"
         case advisorTone = "advisor_tone"
+        case incomeMode = "income_mode"
     }
 }
 
@@ -69,6 +72,15 @@ class UserEndpoint {
             enum CodingKeys: String, CodingKey { case advisorTone = "advisor_tone" }
         }
         return try await client.request("/users/me/settings", method: .put, body: Body(advisorTone: tone.rawValue))
+    }
+
+    /// PUT /api/v1/users/me/settings with only `income_mode`.
+    func updateIncomeMode(_ mode: IncomeMode) async throws -> UserSettingsResponse {
+        struct Body: Encodable {
+            let incomeMode: String
+            enum CodingKeys: String, CodingKey { case incomeMode = "income_mode" }
+        }
+        return try await client.request("/users/me/settings", method: .put, body: Body(incomeMode: mode.rawValue))
     }
 
     /// GET /api/v1/users/me — fetch current user profile

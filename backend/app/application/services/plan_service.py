@@ -9,6 +9,9 @@ from app.application.use_cases.plan.flexible_spending import flexible_spending
 from app.application.use_cases.plan.cash import (
     WALLET_LOOKBACK_DAYS,
 )
+from app.application.use_cases.plan.irregular_income import (
+    IRREGULAR, MONTHLY, carried_over, income_rhythm, received, stretch_allowance,
+)
 from app.application.use_cases.plan.alerts import goal_alert, large_expense_alert, spending_alert
 from app.application.use_cases.plan.forecast import (
     analyze_history,
@@ -68,8 +71,10 @@ class PlanService:
         language_for=None,
         *,
         uow: IUnitOfWork,
+        income_mode_for=None,
     ):
         self.uow = uow
+        self._income_mode_for = income_mode_for   # user_id -> "MONTHLY" | "IRREGULAR"
         self.notifier = notifier
         self.default_language = language if language in ("uk", "en") else "uk"
         self._language_for = language_for
@@ -91,9 +96,14 @@ class PlanService:
         obligations = self.plan_repo.list_obligations(user_id)
         goals = self.plan_repo.list_goals(user_id)
         spent, top, cash = self._flexible_spending(user_id, budget, obligations, today, exclude_tx_id, previous)
+        irregular = self._income_mode(user_id) == IRREGULAR
+        income, got, carry, rhythm = budget.monthly_income, None, None, None
+        if irregular:
+            got, carry, rhythm = self._actual_income(user_id, budget, today)
+            income = got + carry
 
         plan = build_plan(
-            income=budget.monthly_income,
+            income=income,
             currency=budget.currency,
             obligations=[(o.id, o.name, o.amount) for o in obligations],
             goals=[
@@ -109,6 +119,15 @@ class PlanService:
         )
         plan["top_expenses"] = top
         plan["cash"] = cash
+        plan["income_mode"] = IRREGULAR if irregular else MONTHLY
+        plan["allowance_days"] = plan["days_left"]
+        if irregular:
+            plan["received_this_period"] = float(got)
+            plan["carried_over"] = float(carry)
+            plan["income_rhythm"] = rhythm
+            if income <= 0:
+                plan["status"] = "WAITING_FOR_INCOME"
+            stretch_allowance(plan, rhythm, today)
 
         h_start, h_end = history_window(today)
         history_txs = _in_currency(self.transaction_repo.get_by_user_between(user_id, h_start, h_end), budget.currency)
@@ -117,6 +136,21 @@ class PlanService:
         plan["history"] = history
         plan["suggested_obligations"] = detect_recurring(history_txs, [o.name for o in obligations])
         return plan
+
+    def _income_mode(self, user_id: int) -> str:
+        return (self._income_mode_for(user_id) if self._income_mode_for else None) or MONTHLY
+
+    def _actual_income(self, user_id: int, budget, today: date):
+        """Money received this period, what is left from the previous one, and the usual payment rhythm."""
+        start = budget.period_start_date
+        prev_end = start - timedelta(days=1)
+        prev_start = prev_end.replace(day=1)
+        this_period = _in_currency(self.transaction_repo.get_by_user_between(user_id, start, today), budget.currency)
+        last_period = _in_currency(self.transaction_repo.get_by_user_between(user_id, prev_start, prev_end),
+                                   budget.currency)
+        recent = _in_currency(self.transaction_repo.get_by_user_between(user_id, today - timedelta(days=90), today),
+                              budget.currency)
+        return received(this_period), carried_over(last_period), income_rhythm(recent, today)
 
     def has_budget(self, user_id: int) -> bool:
         return self.budget_repo.get_current(user_id) is not None
@@ -196,6 +230,23 @@ class PlanService:
             saved = self.transaction_repo.add(expense)
             self.uow.after_commit(lambda: self.check_spending_alert(user_id, saved))
             return saved
+
+    def log_income(self, user_id: int, description: str, amount, cash: bool = False) -> Transaction:
+        """Money the user says they received ("parents gave me 500")."""
+        budget = self.budget_repo.get_current(user_id)
+        income = Transaction(
+            user_id=user_id,
+            amount=_money(amount),
+            currency=budget.currency if budget else "UAH",
+            description=(description.strip() or "Income")[:255],
+            category=BudgetCategory.SAVINGS,   # income rows carry SAVINGS, as the app creates them
+            transaction_type=TransactionType.INCOME,
+            source=TransactionSource.MANUAL,
+            payment_method="CASH" if cash else "CARD",
+            transaction_date=local_today(),
+        )
+        with self.uow.transaction():
+            return self.transaction_repo.add(income)
 
     def contribute(self, user_id: int, goal_id: int, amount) -> Optional[Goal]:
         """Raises NoActiveBudget before saving: contributions belong to a budget period."""

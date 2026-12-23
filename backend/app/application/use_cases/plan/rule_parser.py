@@ -33,6 +33,12 @@ _INCOME_CHANGE = re.compile(
 _CASH_WORDS = ("готівк", "cash")
 _SPEND_WORDS = ("витрат", "купив", "купила", "заплатив", "заплатила", "записав", "записала", "віддав", "віддала",
                 "spent", "paid", "bought", "logged")
+# "батьки дали 500", "отримала 500 стипендії", "прийшло 500", "got 500 from mom"
+_INCOME_RECEIVED = re.compile(
+    r"\b(?:дали|дав|дала|подарува\w*|отрима\w*|отримав|прийшл\w*|прийшов|заробив|заробила|перекину\w*|скину\w*|"
+    r"got|received|earned|was given|gave me)\b", re.IGNORECASE)
+_INCOME_NOT = re.compile(r"\b(?:чи|можу|купи\w*|витрат\w*|заплати\w*|віддав|віддала|позичи\w*|борг\w*|"
+                         r"can i|buy|spend|paid|owe)\b|\?", re.IGNORECASE)
 _NEEDS_WORDS = ("продукт", "ринок", "ринк", "аптек", "проїзд", "groceries", "market", "pharmacy", "transport")
 
 
@@ -100,6 +106,14 @@ def _parse_clause(message: str, goal_names: list[str], today: date) -> list[dict
         return []
 
     has = lambda words: any(w in low for w in words)  # noqa: E731
+
+    # Money received
+    if _INCOME_RECEIVED.search(low) and not _INCOME_NOT.search(low):
+        desc = _clean_name(low, ("дали", "дав", "дала", "отрима", "прийшл", "прийшов", "заробив", "заробила",
+                                 "перекину", "скину", "подарува", "got", "received", "earned", "gave", "from",
+                                 "від", "мені", "me")) or "Income"
+        return [{"type": "log_income", "description": desc.capitalize(), "amount": amount,
+                 "cash": has(_CASH_WORDS)}]
 
     # Cash purchase
     if has(_CASH_WORDS) and has(_SPEND_WORDS):

@@ -10,6 +10,7 @@ struct AdvisorView: View {
     @State private var showingPlan = false
     /// "?" in the header: the command chips above the input, also in a chat that has messages.
     @State private var showingPrompts = false
+    @State private var confirmingClear = false
     @Environment(\.customTabBarInset) private var tabBarInset
 
     /// Templates end at the amount slot, so focusing puts the cursor there.
@@ -54,6 +55,14 @@ struct AdvisorView: View {
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(spacing: 12) {
+                                if viewModel.hasEarlierMessages {
+                                    Button("Load earlier messages") {
+                                        Task { await viewModel.loadEarlierMessages() }
+                                    }
+                                    .font(.footnote)
+                                    .foregroundColor(.appAccent)
+                                }
+
                                 ForEach(viewModel.messages) { message in
                                     ChatBubble(message: message)
                                         .id(message.id)
@@ -146,8 +155,18 @@ struct AdvisorView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showingPlan = true
+                    Menu {
+                        Button {
+                            showingPlan = true
+                        } label: {
+                            Label("My plan".localized, systemImage: "target")
+                        }
+                        Button(role: .destructive) {
+                            confirmingClear = true
+                        } label: {
+                            Label("Clear conversation".localized, systemImage: "trash")
+                        }
+                        .disabled(viewModel.isEmptyChat && !viewModel.hasEarlierMessages)
                     } label: {
                         Label("My plan".localized, systemImage: "target")
                     }
@@ -173,6 +192,13 @@ struct AdvisorView: View {
             .sheet(isPresented: $showingPurchaseCheck) {
                 PurchaseCheckView()
             }
+            .confirmationDialog("Clear the whole conversation?".localized, isPresented: $confirmingClear,
+                                titleVisibility: .visible) {
+                Button("Clear conversation".localized, role: .destructive) {
+                    Task { await viewModel.clearHistory() }
+                }
+            }
+            .task { await viewModel.loadHistory() }
             // Income edited on the Budget tab: the allowance strip above the chat follows.
             .onReceive(NotificationCenter.default.publisher(for: .budgetDidChange)) { _ in
                 if viewModel.plan != nil { Task { await viewModel.refreshPlan() } }
@@ -326,11 +352,48 @@ private struct PlanView: View {
                     .minimumScaleFactor(0.4).lineLimit(1).foregroundColor(.white)
             Text(String(format: "Days left_format".localized, plan.daysLeft, Money(amount: plan.remainingPool, currency: plan.currency).formatted))
                 .font(.footnote).foregroundColor(.appTextSecondary)
+            if plan.incomeMode == .irregular {
+                irregularIncomeInfo(plan)
+            }
             if let warning = statusMessage(plan.status) {
                 Label(warning, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote).foregroundColor(.appAccent)
             }
         }
+    }
+
+    /// Irregular income: what came in, what is left from last month, and when the next money is expected.
+    @ViewBuilder
+    private func irregularIncomeInfo(_ plan: PersonalPlan) -> some View {
+        let money = { (amount: Decimal) in Money(amount: amount, currency: plan.currency).formatted }
+        Text(String(format: "Received this month_format".localized, money(plan.receivedThisPeriod ?? 0)))
+            .font(.footnote).foregroundColor(.appTextSecondary)
+        if let carried = plan.carriedOver, carried > 0 {
+            Text(String(format: "Left from last month_format".localized, money(carried)))
+                .font(.footnote).foregroundColor(.appTextSecondary)
+        }
+        if let rhythm = plan.incomeRhythm {
+            if rhythm.overdue {
+                Text("The money is later than usual: the allowance lasts until the end of the month.".localized)
+                    .font(.footnote).foregroundColor(.appAccent)
+            } else {
+                Text(String(format: "Next money expected_format".localized,
+                            Self.shortDate(rhythm.nextExpected), money(rhythm.typicalAmount)))
+                    .font(.footnote).foregroundColor(.appTextSecondary)
+            }
+        } else {
+            Text("After a few payments I'll learn when your money usually comes.".localized)
+                .font(.caption).foregroundColor(.appTextSecondary)
+        }
+    }
+
+    private static func shortDate(_ iso: String) -> String {
+        let parser = DateFormatter()
+        parser.calendar = Calendar(identifier: .gregorian)
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let date = parser.date(from: iso) else { return iso }
+        return date.formatted(.dateTime.day().month(.wide))
     }
 
     private func cashCard(_ cash: CashSummary, currency: String) -> some View {
@@ -351,6 +414,7 @@ private struct PlanView: View {
         case .overspent: return "You have overspent this month's limit.".localized
         case .goalsTooAggressive: return "Your goals are too ambitious: contributions were reduced.".localized
         case .obligationsExceedIncome: return "Your obligations exceed your income.".localized
+        case .waitingForIncome: return "No money has come in this month yet.".localized
         }
     }
 

@@ -75,6 +75,7 @@ class UserResponse(BaseModel):
     tracking_mode: str 
     cash_reminder_enabled: bool = False
     advisor_tone: str = "ACCOUNTANT"
+    income_mode: str = "MONTHLY"
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

@@ -52,6 +52,16 @@ struct PersonalPlan: Equatable {
         case overspent = "OVERSPENT"
         case goalsTooAggressive = "GOALS_TOO_AGGRESSIVE"
         case obligationsExceedIncome = "OBLIGATIONS_EXCEED_INCOME"
+        /// Irregular income and nothing received yet this period.
+        case waitingForIncome = "WAITING_FOR_INCOME"
+    }
+
+    /// Irregular income: how often money usually comes, predicted by the server.
+    struct IncomeRhythm: Equatable {
+        let intervalDays: Int
+        let typicalAmount: Decimal
+        let nextExpected: String
+        let overdue: Bool
     }
 
     let currency: String
@@ -67,6 +77,12 @@ struct PersonalPlan: Equatable {
     var avgMonthlySurplus: Decimal? = nil
     var suggestedObligations: [SuggestedObligation] = []
     var cash: CashSummary? = nil
+    var incomeMode: IncomeMode = .monthly
+    /// Days the daily allowance is spread over (to the next expected payment for irregular income).
+    var allowanceDays: Int? = nil
+    var receivedThisPeriod: Decimal? = nil
+    var carriedOver: Decimal? = nil
+    var incomeRhythm: IncomeRhythm? = nil
 }
 
 enum PurchaseVerdict: String {

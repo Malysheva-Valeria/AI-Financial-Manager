@@ -5,6 +5,8 @@ from sqlmodel import select
 from app.domain.entities import User
 from app.domain.interfaces.repositories import IUserRepository
 from app.infrastructure.persistence.mappers import to_entity
+from app.infrastructure.persistence.chat_message_model import ChatMessageModel
+from app.infrastructure.persistence.password_reset_model import PasswordResetCodeModel
 from app.infrastructure.persistence.refresh_token_model import RefreshTokenModel
 from app.infrastructure.persistence.user_model import UserModel
 from app.infrastructure.repositories._base import SQLAlchemyRepository
@@ -32,11 +34,12 @@ class SQLAlchemyUserRepository(SQLAlchemyRepository, IUserRepository):
         return self._save(user, UserModel)
 
     def delete(self, user_id: int) -> None:
-        """Permanently delete the user row. Transactions and budgets cascade via FK ondelete=CASCADE; the sessions
-        are deleted explicitly as well, so they end even where foreign keys are not enforced (SQLite)."""
+        """Permanently delete the user row. Transactions and budgets cascade via FK ondelete=CASCADE; the sessions,
+        advisor history and reset codes are deleted explicitly as well, so they end even where foreign keys are not enforced (SQLite)."""
         row = self.session.get(UserModel, user_id)
         if row is not None:
-            for token in self.session.exec(select(RefreshTokenModel).where(RefreshTokenModel.user_id == user_id)):
-                self.session.delete(token)
+            for model in (RefreshTokenModel, ChatMessageModel, PasswordResetCodeModel):
+                for item in self.session.exec(select(model).where(model.user_id == user_id)):
+                    self.session.delete(item)
             self.session.delete(row)
             self.session.flush()

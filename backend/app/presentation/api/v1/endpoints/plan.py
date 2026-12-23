@@ -1,12 +1,13 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from app.application.services.plan_chat_service import PlanChatService
 from app.application.services.plan_service import NoActiveBudget, PlanService
 from app.domain.entities import User
 from app.presentation.api.dependencies import get_current_user, get_plan_service, get_plan_chat_service
 from app.presentation.api.v1.schemas.plan_schema import (
+    ChatHistoryResponse,
     ContributeRequest,
     GoalCreate,
     ObligationCreate,
@@ -113,3 +114,28 @@ def plan_chat(
         return service.chat(current_user.id, body.message, current_user.advisor_tone)
     except NoActiveBudget:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=_NO_BUDGET)
+
+
+@router.get("/chat/history", response_model=ChatHistoryResponse)
+def chat_history(
+    limit: int = Query(50, ge=1, le=100),
+    before_id: int | None = Query(None, ge=1),
+    current_user: User = Depends(get_current_user),
+    service: PlanChatService = Depends(get_plan_chat_service),
+) -> Any:
+    """The saved conversation, newest page first; pass the oldest id as before_id for older lines."""
+    page = service.messages(current_user.id, limit + 1, before_id)
+    has_more = len(page) > limit
+    page = page[1:] if has_more else page
+    return {"messages": [{"id": m.id, "role": m.role, "text": m.text, "created_at": m.created_at} for m in page],
+            "has_more": has_more}
+
+
+@router.delete("/chat/history", status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
+def clear_chat_history(
+    current_user: User = Depends(get_current_user),
+    service: PlanChatService = Depends(get_plan_chat_service),
+) -> Response:
+    """Delete the whole conversation."""
+    service.clear(current_user.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -11,6 +11,8 @@ _EVIDENCE: dict[str, re.Pattern] = {
         r"(?:змін|постав|зроби|оновит|встанов|change|set|update|make|мій|моя|my)\w*.*?"
         r"(?:бюджет|дохід|доход|income|budget|salary|зарплат)", re.IGNORECASE),
     "log_cash_expense": re.compile(r"готівк|налом|налич|cash", re.IGNORECASE),
+    "log_income": re.compile(r"дали|дав|дала|отрима|прийшл|прийшов|заробив|заробила|перекину|скину|подарува|"
+                             r"got|received|earned|gave", re.IGNORECASE),
     "add_obligation": re.compile(
         r"обов.?язков|платіж|платеж|комуналк|оренд|кредит|іпотек|підписк|інтернет|щоміся[чц]|"
         r"obligation|payment|rent|utilit|loan|mortgage|subscription|internet|monthly", re.IGNORECASE),
@@ -26,6 +28,7 @@ _EVIDENCE: dict[str, re.Pattern] = {
 _AMOUNT_FIELDS = {
     "set_income": ("amount",),
     "log_cash_expense": ("amount",),
+    "log_income": ("amount",),
     "add_obligation": ("amount",),
     "add_goal": ("target_amount", "saved_amount"),
     "contribute_goal": ("amount",),

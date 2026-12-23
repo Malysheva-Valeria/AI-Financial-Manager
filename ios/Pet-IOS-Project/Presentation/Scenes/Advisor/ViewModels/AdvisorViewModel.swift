@@ -42,6 +42,8 @@ struct ChatPrompt: Identifiable, Equatable {
                        template: "Add a goal %@".localized),
             ChatPrompt(id: "cash", label: "Paid in cash …".localized,
                        template: "Paid in cash %@".localized),
+            ChatPrompt(id: "received", label: "Got money …".localized,
+                       template: "Got money %@".localized),
             ChatPrompt(id: "buy", label: "Can I buy … for … UAH?".localized,
                        template: "Can I buy something for %@".localized),
         ]
@@ -65,20 +67,85 @@ class AdvisorViewModel: ObservableObject {
 
     private let getAIAdviceUseCase: GetAIAdviceUseCaseProtocol
     private let notifications: NotificationCenter
+    private let historyService: AdvisorHistoryServiceProtocol?
+
+    /// Older saved messages exist on the server (shown with "Load earlier").
+    @Published private(set) var hasEarlierMessages = false
+    private var oldestSavedId: Int?
+    private var historyLoaded = false
+    private static let historyPage = 50
 
     convenience init() {
-        self.init(useCase: GetAIAdviceUseCase())
+        self.init(useCase: GetAIAdviceUseCase(), history: AdvisorEndpoint())
     }
 
-    init(useCase: GetAIAdviceUseCaseProtocol, notifications: NotificationCenter = .default) {
+    init(useCase: GetAIAdviceUseCaseProtocol, notifications: NotificationCenter = .default,
+         history: AdvisorHistoryServiceProtocol? = nil) {
         self.getAIAdviceUseCase = useCase
         self.notifications = notifications
-        // Welcome message
-        messages.append(ChatMessage(
+        self.historyService = history
+        messages.append(Self.greeting())
+    }
+
+    private static func greeting() -> ChatMessage {
+        ChatMessage(
             content: "Hi! I'm your AI financial advisor. Ask me about purchases or spending decisions!".localized,
             isUser: false,
             timestamp: Date()
-        ))
+        )
+    }
+
+    private static func toMessages(_ saved: [ChatHistoryDTO.Message]) -> [ChatMessage] {
+        saved.map { ChatMessage(content: $0.text, isUser: $0.role == "user", timestamp: parseDate($0.createdAt)) }
+    }
+
+    private static func parseDate(_ raw: String) -> Date {
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plain = ISO8601DateFormatter()
+        // SQLite returns times without a zone: they are UTC.
+        let zoned = raw.contains("Z") || raw.contains("+") ? raw : raw + "Z"
+        return withFraction.date(from: zoned) ?? plain.date(from: zoned) ?? Date()
+    }
+
+    // MARK: - History
+
+    /// Loads the saved conversation once, under the greeting.
+    func loadHistory() async {
+        guard !historyLoaded, let historyService else { return }
+        historyLoaded = true
+        guard let page = try? await historyService.chatHistory(limit: Self.historyPage, beforeId: nil) else {
+            historyLoaded = false   // offline: try again next time the screen opens
+            return
+        }
+        let sentMeanwhile = messages.dropFirst()   // typed before the history arrived
+        messages = [Self.greeting()] + Self.toMessages(page.messages) + sentMeanwhile
+        oldestSavedId = page.messages.first?.id
+        hasEarlierMessages = page.hasMore
+    }
+
+    func loadEarlierMessages() async {
+        guard let historyService, let oldest = oldestSavedId, hasEarlierMessages else { return }
+        guard let page = try? await historyService.chatHistory(limit: Self.historyPage, beforeId: oldest) else { return }
+        messages.insert(contentsOf: Self.toMessages(page.messages), at: 1)
+        oldestSavedId = page.messages.first?.id ?? oldest
+        hasEarlierMessages = page.hasMore
+    }
+
+    func clearHistory() async {
+        guard let historyService else { return }
+        do {
+            try await historyService.clearChatHistory()
+            messages = [Self.greeting()]
+            oldestSavedId = nil
+            hasEarlierMessages = false
+        } catch {
+            messages.append(ChatMessage(
+                content: (error as? NetworkError)?.errorDescription ?? "Couldn't clear the conversation.".localized,
+                isUser: false,
+                timestamp: Date()
+            ))
+        }
     }
     
     // MARK: - Actions

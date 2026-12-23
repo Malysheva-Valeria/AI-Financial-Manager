@@ -250,6 +250,7 @@ Allowed actions (JSON objects):
 - {{"type":"contribute_goal","name":str,"amount":number}}   money the user just put aside
 - {{"type":"set_income","amount":number}}   the user's monthly income / monthly budget total becomes this amount ("change my monthly budget from 10000 to 17000" -> amount 17000)
 - {{"type":"log_cash_expense","description":str,"amount":number,"category":"NEEDS"|"WANTS"}}   something the user says they paid for in CASH
+- {{"type":"log_income","description":str,"amount":number,"cash":bool}}   money the user says they just received ("parents gave me 500")
 
 Questions ("can I buy...", "where can I save") need NO action. Reply with JSON: {{"actions":[...]}}
 
@@ -282,6 +283,11 @@ User message: {message}"""
                   "same language mix (including Russian-mixed speech if that is how they write). Do not copy their "
                   "sentences, never mock mistakes, mild slang only, no slurs and no insults aimed at them.\n"
             )
+        conversation = plan.get("conversation") or []
+        earlier = ""
+        if conversation:
+            earlier = "\nEARLIER IN THIS CONVERSATION (oldest first, for context only):\n" + "\n".join(
+                f"{'User' if m['role'] == 'user' else 'You'}: {m['text']}" for m in conversation) + "\n"
         context = {
             "plan_status": plan["status"],
             "user_asked_to_buy_something": bool(plan.get("purchase_question")),
@@ -297,7 +303,7 @@ not repeat facts and never invent facts about the user. If the user is just chat
 If they asked to buy something, react to the idea of the purchase without saying whether it fits the budget.
 
 CONTEXT: {json.dumps(context)}
-{mirror}
+{mirror}{earlier}
 User: {message}"""
         try:
             response = self._generate(prompt, GenerationConfig(temperature=0.8, max_tokens=90))

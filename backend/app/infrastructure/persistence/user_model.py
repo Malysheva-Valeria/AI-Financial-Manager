@@ -75,6 +75,13 @@ class UserModel(SQLModel, table=True):
         description="How the advisor talks: ACCOUNTANT or BUDDY"
     )
 
+    income_mode: str = Field(
+        default="MONTHLY",
+        sa_column=Column(String(20), nullable=False, server_default="MONTHLY"),
+        max_length=20,
+        description="MONTHLY salary or IRREGULAR income (pocket money, gigs)"
+    )
+
     # Subscription
     is_premium: bool = Field(
         default=False,
