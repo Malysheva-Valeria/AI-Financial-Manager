@@ -41,6 +41,26 @@ class AuthEndpoint {
         )
     }
 
+    /// POST /api/v1/auth/password/forgot — emails a 6-digit code (same answer for unknown emails).
+    func requestPasswordReset(email: String) async throws {
+        let _: DetailResponse = try await client.request(
+            "/auth/password/forgot",
+            method: .post,
+            body: ForgotPasswordRequest(email: email),
+            requiresAuth: false
+        )
+    }
+
+    /// POST /api/v1/auth/password/reset — sets the new password and signs in.
+    func resetPassword(email: String, code: String, newPassword: String) async throws -> TokenResponse {
+        try await client.request(
+            "/auth/password/reset",
+            method: .post,
+            body: ResetPasswordRequest(email: email, code: code, newPassword: newPassword),
+            requiresAuth: false
+        )
+    }
+
     /// POST /api/v1/auth/logout — revokes this device's refresh token on the server (204, safe to
     /// repeat). Not authenticated: it only needs the refresh token itself.
     func logout(refreshToken: String) async throws {

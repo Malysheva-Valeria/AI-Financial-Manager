@@ -6,6 +6,7 @@ import SwiftUI
 
 enum AuthRoute: Hashable {
     case register
+    case forgotPassword(email: String)
 }
 
 @MainActor
@@ -17,6 +18,10 @@ final class NavigationRouter: ObservableObject {
 
     func goToRegister() {
         authPath.append(AuthRoute.register)
+    }
+
+    func goToForgotPassword(email: String) {
+        authPath.append(AuthRoute.forgotPassword(email: email))
     }
 
     func goBack() {

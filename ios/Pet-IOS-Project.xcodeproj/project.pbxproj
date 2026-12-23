@@ -88,8 +88,10 @@
 		D796706F2F1A460D00FF58D0 /* TrackingMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966FE72F1A460D00FF58D0 /* TrackingMode.swift */; };
 		D79670722F1A460D00FF58D0 /* EmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7966FEC2F1A460D00FF58D0 /* EmptyStateView.swift */; };
 		D79670812F1A460D00FF58D0 /* LoginViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79670042F1A460D00FF58D0 /* LoginViewModel.swift */; };
+		F439F49AA99DB0EF9F41FD93 /* ForgotPasswordViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5340DEF10AA38469C26EB46 /* ForgotPasswordViewModel.swift */; };
 		D79670822F1A460D00FF58D0 /* RegisterViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79670052F1A460D00FF58D0 /* RegisterViewModel.swift */; };
 		D79670832F1A460D00FF58D0 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79670072F1A460D00FF58D0 /* LoginView.swift */; };
+		E37E0A02F9FB0627ECE708BD /* ForgotPasswordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E83856A30A2883E97522ED5 /* ForgotPasswordView.swift */; };
 		D79670842F1A460D00FF58D0 /* RegisterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79670082F1A460D00FF58D0 /* RegisterView.swift */; };
 		D79670872F1A460D00FF58D0 /* BudgetViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D796700E2F1A460D00FF58D0 /* BudgetViewModel.swift */; };
 		D79670892F1A460D00FF58D0 /* BudgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D79670112F1A460D00FF58D0 /* BudgetView.swift */; };
@@ -245,8 +247,10 @@
 		D79670002F1A460D00FF58D0 /* AdvisorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdvisorView.swift; sourceTree = "<group>"; };
 		D79670012F1A460D00FF58D0 /* ChatBubbleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatBubbleView.swift; sourceTree = "<group>"; };
 		D79670042F1A460D00FF58D0 /* LoginViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginViewModel.swift; sourceTree = "<group>"; };
+		A5340DEF10AA38469C26EB46 /* ForgotPasswordViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForgotPasswordViewModel.swift; sourceTree = "<group>"; };
 		D79670052F1A460D00FF58D0 /* RegisterViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegisterViewModel.swift; sourceTree = "<group>"; };
 		D79670072F1A460D00FF58D0 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		9E83856A30A2883E97522ED5 /* ForgotPasswordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForgotPasswordView.swift; sourceTree = "<group>"; };
 		D79670082F1A460D00FF58D0 /* RegisterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegisterView.swift; sourceTree = "<group>"; };
 		D796700E2F1A460D00FF58D0 /* BudgetViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetViewModel.swift; sourceTree = "<group>"; };
 		D79670112F1A460D00FF58D0 /* BudgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetView.swift; sourceTree = "<group>"; };
@@ -836,6 +840,7 @@
 			isa = PBXGroup;
 			children = (
 				D79670042F1A460D00FF58D0 /* LoginViewModel.swift */,
+				A5340DEF10AA38469C26EB46 /* ForgotPasswordViewModel.swift */,
 				D79670052F1A460D00FF58D0 /* RegisterViewModel.swift */,
 			);
 			path = ViewModels;
@@ -846,6 +851,7 @@
 			children = (
 				D79670072F1A460D00FF58D0 /* LoginView.swift */,
 				78B6FDEDEB45C2D7F8AAFC4D /* LockedView.swift */,
+				9E83856A30A2883E97522ED5 /* ForgotPasswordView.swift */,
 				D79670082F1A460D00FF58D0 /* RegisterView.swift */,
 			);
 			path = Views;
@@ -1413,9 +1419,11 @@
 				D7A77A292F20DBFD00B98469 /* AdvisorViewModel.swift in Sources */,
 				D79670722F1A460D00FF58D0 /* EmptyStateView.swift in Sources */,
 				D79670812F1A460D00FF58D0 /* LoginViewModel.swift in Sources */,
+				F439F49AA99DB0EF9F41FD93 /* ForgotPasswordViewModel.swift in Sources */,
 				D79670822F1A460D00FF58D0 /* RegisterViewModel.swift in Sources */,
 				D79670832F1A460D00FF58D0 /* LoginView.swift in Sources */,
 				1E4EB845C2B8EDC4E0787987 /* LockedView.swift in Sources */,
+				E37E0A02F9FB0627ECE708BD /* ForgotPasswordView.swift in Sources */,
 				D79670842F1A460D00FF58D0 /* RegisterView.swift in Sources */,
 				D79670872F1A460D00FF58D0 /* BudgetViewModel.swift in Sources */,
 				D79670892F1A460D00FF58D0 /* BudgetView.swift in Sources */,

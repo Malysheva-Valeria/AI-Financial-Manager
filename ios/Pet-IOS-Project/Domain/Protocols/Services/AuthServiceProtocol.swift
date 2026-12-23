@@ -8,4 +8,10 @@ protocol AuthServiceProtocol {
     func refresh(refreshToken: String) async throws -> TokenResponse
 }
 
+protocol PasswordResetServiceProtocol {
+    func requestPasswordReset(email: String) async throws
+    func resetPassword(email: String, code: String, newPassword: String) async throws -> TokenResponse
+}
+
 extension AuthEndpoint: AuthServiceProtocol {}
+extension AuthEndpoint: PasswordResetServiceProtocol {}

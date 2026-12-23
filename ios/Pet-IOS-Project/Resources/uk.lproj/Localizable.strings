@@ -360,3 +360,17 @@
 "Check the limits and try again." = "Перевірте ліміти й спробуйте ще раз.";
 "Your limits keep their current shares of the income." = "Ваші ліміти збережуть свої частки доходу.";
 "Couldn't schedule the reminder. Please try again." = "Не вдалося запланувати нагадування. Спробуйте ще раз.";
+
+/* Password reset */
+"Forgot password?" = "Забули пароль?";
+"Reset Password" = "Відновлення пароля";
+"Enter your email and we'll send you a code" = "Введіть емейл, і ми надішлемо код";
+"Enter the code from the email and a new password" = "Введіть код з листа і новий пароль";
+"Code" = "Код";
+"New Password" = "Новий пароль";
+"Send Code" = "Надіслати код";
+"Change Password" = "Змінити пароль";
+"Send a new code" = "Надіслати новий код";
+"Back to Login" = "Назад до входу";
+"If an account with this email exists, we sent a 6-digit code to it." = "Якщо акаунт з цим емейлом існує, ми надіслали на нього 6-значний код.";
+"Invalid or expired code" = "Невірний або прострочений код";

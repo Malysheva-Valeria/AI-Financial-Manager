@@ -194,6 +194,8 @@ struct AuthFlowView: View {
                     switch route {
                     case .register:
                         RegisterView()
+                    case .forgotPassword(let email):
+                        ForgotPasswordView(email: email)
                     }
                 }
         }

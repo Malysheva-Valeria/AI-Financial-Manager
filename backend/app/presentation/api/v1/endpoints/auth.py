@@ -7,7 +7,9 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from app.presentation.api.v1.schemas.auth_schema import (
     UserRegisterRequest, TokenResponse, UserLoginRequest, RefreshTokenRequest,
+    ForgotPasswordRequest, ResetPasswordRequest,
 )
+from app.application.use_cases.auth.password_reset import InvalidResetCodeError, PasswordReset
 from app.application.dto.auth_dto import RegisterUserDTO, LoginUserDTO
 from app.application.use_cases.auth.register_user import RegisterUserUseCase
 from app.application.use_cases.auth.login_user import LoginUserUseCase
@@ -19,8 +21,12 @@ from app.domain.interfaces.rate_limiter import IRateLimiter
 from app.domain.interfaces.repositories import IUserRepository
 from app.domain.interfaces.unit_of_work import IUnitOfWork
 from app.presentation.api.dependencies import (
-    get_login_limiter, get_password_hasher, get_session_tokens, get_unit_of_work, get_user_repository,
+    get_login_limiter, get_password_hasher, get_password_reset, get_session_tokens, get_unit_of_work,
+    get_user_repository,
 )
+import structlog
+
+logger = structlog.get_logger()
 
 router = APIRouter()
 
@@ -146,3 +152,37 @@ def logout(
     """Sign out this device: its refresh token is revoked on the server. Always 204 (safe to repeat)."""
     sessions.revoke(request.refresh_token)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/password/forgot", status_code=status.HTTP_202_ACCEPTED)
+def forgot_password(
+    request: ForgotPasswordRequest,
+    reset: PasswordReset = Depends(get_password_reset),
+    limiter: IRateLimiter = Depends(get_login_limiter),
+) -> dict:
+    """Email a reset code. Same answer for unknown emails, so accounts can't be enumerated."""
+    retry_after = limiter.check(f"reset:{request.email}", settings.login_attempts_per_minute)
+    if retry_after:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many requests",
+                            headers={"Retry-After": str(int(retry_after) + 1)})
+    try:
+        reset.request(request.email)
+    except Exception as exc:   # SMTP down: the user just asks again; don't leak which emails exist
+        logger.error("password_reset_email_failed", error=str(exc))
+    return {"detail": "If the account exists, a code has been sent"}
+
+
+@router.post("/password/reset", response_model=TokenResponse)
+def reset_password(
+    request: ResetPasswordRequest,
+    reset: PasswordReset = Depends(get_password_reset),
+    sessions: SessionTokens = Depends(get_session_tokens),
+    limiter: IRateLimiter = Depends(get_login_limiter),
+) -> TokenResponse:
+    """Set a new password with the emailed code; signs out other devices and signs this one in."""
+    _throttle_login(limiter, request.email)
+    try:
+        user = reset.confirm(request.email, request.code, request.new_password)
+    except InvalidResetCodeError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired code")
+    return _response(sessions.issue(user))

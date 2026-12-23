@@ -95,6 +95,15 @@ class Settings(BaseSettings):
     login_attempts_per_minute: int = 8      # per account (email), on top of the per-IP limit on /auth
     auth_rate_limit_per_minute: int = 10    # login / register / refresh: brute-force protection
 
+    # Email for password reset codes (optional). Without SMTP the code is only written to the log,
+    # and only when password_reset_log_codes is true (local development).
+    smtp_host: Optional[str] = None
+    smtp_port: int = 587               # 587 STARTTLS, 465 SSL
+    smtp_user: Optional[str] = None
+    smtp_password: Optional[str] = None
+    smtp_from: Optional[str] = None    # defaults to smtp_user
+    password_reset_log_codes: bool = False
+
     # Error tracking (optional — inactive unless set; see app/main.py)
     sentry_dsn: Optional[str] = None
 

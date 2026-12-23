@@ -27,6 +27,31 @@ class UserRegisterRequest(BaseModel):
             raise ValueError("Password must contain at least one uppercase letter")
         return v
 
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(..., description="Account email; the answer is the same whether it exists or not")
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return v.strip().lower()
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    code: str = Field(..., min_length=6, max_length=6, description="6-digit code from the email")
+    new_password: str = Field(..., min_length=8)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return v.strip().lower()
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        return UserRegisterRequest.validate_password(v)
+
+
 class UserLoginRequest(BaseModel):
     email: str = Field(..., description="User email address")
     password: str = Field(..., description="User password")

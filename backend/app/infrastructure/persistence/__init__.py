@@ -6,6 +6,7 @@ from app.infrastructure.persistence.budget_model import BudgetModel
 from app.infrastructure.persistence.plan_model import ObligationModel, GoalModel
 from app.infrastructure.persistence.device_token_model import DeviceTokenModel
 from app.infrastructure.persistence.refresh_token_model import RefreshTokenModel
+from app.infrastructure.persistence.password_reset_model import PasswordResetCodeModel
 
 __all__ = [
     "UserModel",
@@ -15,4 +16,5 @@ __all__ = [
     "GoalModel",
     "DeviceTokenModel",
     "RefreshTokenModel",
+    "PasswordResetCodeModel",
 ]

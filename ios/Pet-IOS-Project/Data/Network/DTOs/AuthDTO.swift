@@ -22,6 +22,28 @@ struct RefreshTokenRequest: Encodable {
     }
 }
 
+// MARK: - Password Reset
+
+struct ForgotPasswordRequest: Encodable {
+    let email: String
+}
+
+struct ResetPasswordRequest: Encodable {
+    let email: String
+    let code: String
+    let newPassword: String
+
+    enum CodingKeys: String, CodingKey {
+        case email, code
+        case newPassword = "new_password"
+    }
+}
+
+/// `{"detail": "..."}` answers without other data.
+struct DetailResponse: Decodable {
+    let detail: String
+}
+
 // MARK: - Token Response
 
 /// Shared response shape for /auth/register, /auth/login, and /auth/refresh.

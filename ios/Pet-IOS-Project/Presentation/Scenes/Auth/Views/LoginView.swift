@@ -80,6 +80,13 @@ struct LoginView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
 
+                        Button("Forgot password?") {
+                            router.goToForgotPassword(email: viewModel.email.trimmingCharacters(in: .whitespaces))
+                        }
+                        .font(.footnote)
+                        .foregroundColor(.appAccent)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+
                         Button(action: {
                             Task { await viewModel.login() }
                         }) {

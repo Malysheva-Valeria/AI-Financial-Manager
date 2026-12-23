@@ -42,6 +42,10 @@ from app.application.services.plan_service import NoActiveBudget, PlanService
 from app.application.services.user_service import UserService
 from app.domain.interfaces.repositories import IPlanRepository
 from app.infrastructure.repositories.sqlalchemy_plan_repo import SQLAlchemyPlanRepository
+from app.application.use_cases.auth.password_reset import PasswordReset
+from app.domain.interfaces.email_sender import IEmailSender
+from app.infrastructure.external.email_sender import LogEmailSender, SmtpEmailSender
+from app.infrastructure.repositories.sqlalchemy_password_reset_repo import SQLAlchemyPasswordResetRepository
 
 reusable_oauth2 = OAuth2PasswordBearer(
     tokenUrl=f"{settings.api_v1_str}/auth/token"
@@ -235,4 +239,27 @@ def get_transaction_service(
         notification_service=notifications,
         spending_alert=plan.check_spending_alert,
         uow=uow,
+    )
+
+
+def get_email_sender() -> IEmailSender:
+    if settings.smtp_host:
+        return SmtpEmailSender(
+            settings.smtp_host, settings.smtp_port, settings.smtp_user, settings.smtp_password,
+            settings.smtp_from or settings.smtp_user or "no-reply@localhost",
+        )
+    return LogEmailSender(show_body=settings.password_reset_log_codes)
+
+
+def get_password_reset(
+    users: IUserRepository = Depends(get_user_repository),
+    refresh_tokens: IRefreshTokenRepository = Depends(get_refresh_token_repository),
+    hasher: IPasswordHasher = Depends(get_password_hasher),
+    email: IEmailSender = Depends(get_email_sender),
+    uow: IUnitOfWork = Depends(get_unit_of_work),
+    session: Session = Depends(get_session),
+) -> PasswordReset:
+    return PasswordReset(
+        users, SQLAlchemyPasswordResetRepository(session), refresh_tokens, hasher, email, uow,
+        code_key=settings.secret_key,
     )

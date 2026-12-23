@@ -27,7 +27,7 @@ messages into plan edits and phrases the answer, and every AI path has a rule-ba
 - **iOS app.** SwiftUI, MVVM + Clean Architecture, home-screen widget, Face ID lock, push notifications,
   Ukrainian and English localisation, dark burgundy design.
 - **Security.** bcrypt, short-lived JWTs, rotating refresh tokens with reuse detection, rate limiting,
-  idempotent writes, account deletion.
+  idempotent writes, password reset with an emailed one-time code, account deletion.
 
 ## Architecture
 

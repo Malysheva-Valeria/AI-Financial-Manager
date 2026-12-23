@@ -364,3 +364,17 @@
 "Check the limits and try again." = "Check the limits and try again.";
 "Your limits keep their current shares of the income." = "Your limits keep their current shares of the income.";
 "Couldn't schedule the reminder. Please try again." = "Couldn't schedule the reminder. Please try again.";
+
+/* Password reset */
+"Forgot password?" = "Forgot password?";
+"Reset Password" = "Reset Password";
+"Enter your email and we'll send you a code" = "Enter your email and we'll send you a code";
+"Enter the code from the email and a new password" = "Enter the code from the email and a new password";
+"Code" = "Code";
+"New Password" = "New Password";
+"Send Code" = "Send Code";
+"Change Password" = "Change Password";
+"Send a new code" = "Send a new code";
+"Back to Login" = "Back to Login";
+"If an account with this email exists, we sent a 6-digit code to it." = "If an account with this email exists, we sent a 6-digit code to it.";
+"Invalid or expired code" = "Invalid or expired code";

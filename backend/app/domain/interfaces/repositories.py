@@ -4,7 +4,9 @@ from typing import Optional
 
 from datetime import datetime
 
-from app.domain.entities import Budget, DeviceToken, Goal, Obligation, RefreshToken, Transaction, User
+from app.domain.entities import (
+    Budget, DeviceToken, Goal, Obligation, PasswordResetCode, RefreshToken, Transaction, User,
+)
 from app.domain.value_objects.budget_category import BudgetCategory
 
 
@@ -231,4 +233,25 @@ class IRefreshTokenRepository(abc.ABC):
 
     @abc.abstractmethod
     def delete_expired(self, user_id: int, now: datetime) -> int:
+        raise NotImplementedError
+
+
+class IPasswordResetRepository(abc.ABC):
+    """One-time password reset codes."""
+
+    @abc.abstractmethod
+    def add(self, code: PasswordResetCode) -> PasswordResetCode:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def latest(self, user_id: int) -> Optional[PasswordResetCode]:
+        """The most recently issued code of the user, used or not."""
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def update(self, code: PasswordResetCode) -> PasswordResetCode:
+        raise NotImplementedError
+
+    @abc.abstractmethod
+    def delete_for_user(self, user_id: int) -> None:
         raise NotImplementedError
